@@ -245,11 +245,11 @@ public class PartnershipServiceImpl implements PartnershipService {
             throw new DatabaseException(ErrorStatus._BAD_REQUEST);
 
         duplicateRequestGuard.acquire("partnership-manual", adminId, DuplicateRequestGuard.DEFAULT_TTL,
-                request.storeName(), request.storeDetailAddress(), request.selectedPlace().getPlaceId(),
-                request.selectedPlace().getRoadAddress(), request.selectedPlace().getAddress(),
+                request.storeName(), request.storeDetailAddress(), request.selectedPlace().placeId(),
+                request.selectedPlace().roadAddress(), request.selectedPlace().address(),
                 request.partnershipPeriodStart(), request.partnershipPeriodEnd(), request.options(),
                 contractImage == null ? null : contractImage.getOriginalFilename() + ":" + contractImage.getSize());
-        String address = pickDisplayAddress(request.selectedPlace().getRoadAddress(), request.selectedPlace().getAddress());
+        String address = pickDisplayAddress(request.selectedPlace().roadAddress(), request.selectedPlace().address());
         // InnoDB REPEATABLE READ 스냅샷은 첫 SELECT 시점에 잡히므로 락은 어떤 조회보다 먼저 획득해야 선행 요청이 커밋한 가게가 보인다
         storeRegistrationLock.acquire(request.storeName(), address, request.storeDetailAddress());
 
