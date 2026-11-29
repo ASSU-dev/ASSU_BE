@@ -17,6 +17,13 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "io.spring.dependency-management*"
         update-types: ["version-update:semver-major"]
+      # 아래 메이저 버전은 Spring Boot 4(Spring 7)가 필요해 Boot 전환 때 함께 올림
+      - dependency-name: "org.hibernate.orm*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.springdoc:springdoc-openapi-starter-webmvc-ui"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "net.ttddyy.observation:datasource-micrometer-spring-boot"
+        update-types: ["version-update:semver-major"]
     groups:
       spring-boot:
         patterns:
