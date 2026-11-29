@@ -21,7 +21,7 @@ jobs:
     steps:
       # --- 소스 코드 체크아웃 ---
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: true
           token: ${{ secrets.ACTION_TOKEN }}
@@ -52,7 +52,7 @@ jobs:
 
       # --- manifest repo 갱신 (prod) ---
       - name: Checkout manifest repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ASSU-dev/ASSU_BE_manifest
           ref: main
