@@ -1,6 +1,6 @@
 package com.assu.server.domain.qr.service;
 
-import static com.assu.server.domain.qr.dto.TemporaryQrRequestDTO.*;
+import static com.assu.server.domain.qr.dto.TemporaryQrRequestDTO.toQr;
 
 import java.util.List;
 import java.util.stream.Collectors;

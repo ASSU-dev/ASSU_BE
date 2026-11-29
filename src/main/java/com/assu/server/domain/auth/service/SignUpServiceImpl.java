@@ -3,7 +3,6 @@ package com.assu.server.domain.auth.service;
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.dto.common.TokensDTO;
-import com.assu.server.domain.auth.dto.signup.*;
 import com.assu.server.domain.auth.dto.signup.common.CommonInfoPayloadDTO;
 import com.assu.server.domain.auth.dto.ssu.USaintAuthResponseDTO;
 import com.assu.server.domain.auth.entity.CommonAuth;
@@ -43,6 +42,11 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Optional;
+import com.assu.server.domain.auth.dto.signup.AdminSignUpRequestDTO;
+import com.assu.server.domain.auth.dto.signup.PartnerBatchSignUpItemDTO;
+import com.assu.server.domain.auth.dto.signup.PartnerSignUpRequestDTO;
+import com.assu.server.domain.auth.dto.signup.SignUpResponseDTO;
+import com.assu.server.domain.auth.dto.signup.StudentTokenSignUpRequestDTO;
 
 @Slf4j
 @Service

@@ -4,7 +4,6 @@ package com.assu.server.domain.notification.service;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
-import com.assu.server.domain.notification.entity.*;
 import com.assu.server.domain.notification.entity.enums.NotificationType;
 import com.assu.server.domain.notification.repository.NotificationOutboxRepository;
 import com.assu.server.domain.notification.repository.NotificationRepository;
@@ -15,8 +14,15 @@ import com.assu.server.global.exception.GeneralException;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import com.assu.server.domain.notification.entity.Notification;
+import java.util.Map;
+import com.assu.server.domain.notification.entity.NotificationOutbox;
+import com.assu.server.domain.notification.entity.NotificationSetting;
+import com.assu.server.domain.notification.entity.OutboxCreatedEvent;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 
-import java.util.*;
 
 @Service
 @Transactional

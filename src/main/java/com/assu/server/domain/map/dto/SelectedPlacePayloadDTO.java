@@ -1,7 +1,7 @@
 package com.assu.server.domain.map.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.*;
+import lombok.Builder;
 
 @Builder
 public record SelectedPlacePayloadDTO(

@@ -2,7 +2,6 @@ package com.assu.server.domain.chat.service;
 
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
-import com.assu.server.domain.chat.dto.*;
 import com.assu.server.domain.chat.entity.ChattingRoom;
 import com.assu.server.domain.chat.entity.Message;
 import com.assu.server.domain.chat.repository.BlockRepository;
@@ -36,6 +35,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.assu.server.domain.chat.dto.ChatRoomListResultDTO;
+import com.assu.server.domain.chat.dto.MessageHandlingResultDTO;
+import com.assu.server.domain.chat.dto.ChatRequestDTO;
+import com.assu.server.domain.chat.dto.ChatResponseDTO;
+import com.assu.server.domain.chat.dto.ChatMessageDTO;
+import com.assu.server.domain.chat.dto.ChatRoomUpdateDTO;
 
 @Slf4j
 @Service

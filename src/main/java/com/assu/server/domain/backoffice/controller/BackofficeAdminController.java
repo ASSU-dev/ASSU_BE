@@ -1,7 +1,6 @@
 package com.assu.server.domain.backoffice.controller;
 
 import com.assu.server.domain.backoffice.annotation.BackofficeAudited;
-import com.assu.server.domain.backoffice.dto.*;
 import com.assu.server.domain.backoffice.service.BackofficeAdminService;
 import com.assu.server.domain.backoffice.service.BackofficeMemberService;
 import com.assu.server.global.apiPayload.BaseResponse;
@@ -13,8 +12,21 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
+import com.assu.server.domain.backoffice.dto.BackofficeAdminCreateRequestDTO;
+import com.assu.server.domain.backoffice.dto.BackofficeAdminCreateResponseDTO;
+import com.assu.server.domain.backoffice.dto.BackofficeAdminFetchResponseDTO;
+import com.assu.server.domain.backoffice.dto.BackofficeAdminUpdateRequestDTO;
+import com.assu.server.domain.backoffice.dto.BackofficeAdminUpdateResponseDTO;
+import com.assu.server.domain.backoffice.dto.BackofficeDocumentUrlResponseDTO;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Backoffice", description = "백오피스 운영 API")
 @RestController

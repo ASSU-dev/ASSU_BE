@@ -1,7 +1,6 @@
 package com.assu.server.domain.map.controller;
 
 import com.assu.server.domain.common.enums.UserRole;
-import com.assu.server.domain.map.dto.*;
 import com.assu.server.domain.map.service.MapService;
 import com.assu.server.domain.map.service.PlaceSearchService;
 import com.assu.server.domain.store.entity.enums.StoreCategory;
@@ -15,9 +14,18 @@ import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import com.assu.server.domain.map.dto.MapRequestDTO;
+import com.assu.server.domain.map.dto.PlaceSuggestionDTO;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import com.assu.server.domain.map.dto.AdminMapResponseDTO;
+import com.assu.server.domain.map.dto.PartnerMapResponseDTO;
+import com.assu.server.domain.map.dto.StoreMapResponseDTO;
 
 @Tag(name = "Map", description = "지도 API")
 @RestController

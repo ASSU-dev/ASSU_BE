@@ -1,6 +1,5 @@
 package com.assu.server.domain.auth.service;
 
-import static org.mockito.Mockito.*;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +11,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
 
 import io.jsonwebtoken.Claims;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class LogoutServiceImplTest {
