@@ -10,6 +10,8 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface BackofficeAudited {
     String action();
+
     String targetId() default "";
+
     BackofficeAuditType type() default BackofficeAuditType.WRITE;
 }

@@ -2,13 +2,11 @@ package com.assu.server.domain.notification.dto;
 
 import com.assu.server.domain.notification.entity.Notification;
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.Duration;
 import java.time.LocalDateTime;
 
-public record NotificationResponseDTO (
-        @Schema(description = "알림 ID", example = "101")
-        Long id,
+public record NotificationResponseDTO(
+        @Schema(description = "알림 ID", example = "101") Long id,
 
         @Schema(description = "알림 유형", example = "INQUIRY_ANSWER")
         String type,
@@ -25,8 +23,7 @@ public record NotificationResponseDTO (
         @Schema(description = "알림 클릭 시 이동하는 딥링크", example = "/inquiries/12")
         String deeplink,
 
-        @Schema(description = "읽음 여부", example = "false")
-        boolean isRead,
+        @Schema(description = "읽음 여부", example = "false") boolean isRead,
 
         @Schema(description = "알림 생성 일시", example = "2026-01-20T14:30:00")
         LocalDateTime createdAt,
@@ -35,8 +32,7 @@ public record NotificationResponseDTO (
         LocalDateTime readAt,
 
         @Schema(description = "현재 시각 기준 상대 시간 표현", example = "5분 전")
-        String timeAgo
-){
+        String timeAgo) {
     public static NotificationResponseDTO from(Notification notification) {
         return new NotificationResponseDTO(
                 notification.getId(),
@@ -48,8 +44,7 @@ public record NotificationResponseDTO (
                 notification.isRead(),
                 notification.getCreatedAt(),
                 notification.getReadAt(),
-                toTimeAgo(notification.getCreatedAt())
-        );
+                toTimeAgo(notification.getCreatedAt()));
     }
 
     private static String toTimeAgo(LocalDateTime createdAt) {
@@ -68,4 +63,3 @@ public record NotificationResponseDTO (
         return hours / 24 + "일 전";
     }
 }
-

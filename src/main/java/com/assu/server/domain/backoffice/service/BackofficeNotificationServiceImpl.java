@@ -9,15 +9,18 @@ import com.assu.server.domain.backoffice.repository.BackofficePushLogRepository;
 import com.assu.server.domain.common.dto.PageResponseDTO;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.repository.MemberRepository;
+import com.assu.server.domain.notification.entity.Notification;
 import com.assu.server.domain.notification.entity.NotificationOutbox;
 import com.assu.server.domain.notification.entity.OutboxCreatedEvent;
-import com.assu.server.domain.notification.entity.Notification;
 import com.assu.server.domain.notification.repository.NotificationOutboxRepository;
 import com.assu.server.domain.notification.service.NotificationBackofficeService;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
 import com.assu.server.global.exception.GeneralException;
 import com.assu.server.global.util.DuplicateRequestGuard;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -26,10 +29,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.List;
 
 @Service
 @Transactional
@@ -48,18 +47,20 @@ public class BackofficeNotificationServiceImpl implements BackofficeNotification
 
     @Override
     public void sendPush(BackofficePushSendRequestDTO request, Long sentByMemberId) {
-        duplicateRequestGuard.acquire("backoffice-push", sentByMemberId, PUSH_DUPLICATE_TTL,
-                request.targetType(), request.receiverId(), request.title(), request.body(), request.deepLink());
+        duplicateRequestGuard.acquire(
+                "backoffice-push",
+                sentByMemberId,
+                PUSH_DUPLICATE_TTL,
+                request.targetType(),
+                request.receiverId(),
+                request.title(),
+                request.body(),
+                request.deepLink());
 
         List<Long> recipientIds = resolveRecipientIds(request);
 
         for (Long id : recipientIds) {
-            notificationBackofficeService.createAndQueue(
-                    id,
-                    request.title(),
-                    request.body(),
-                    request.deepLink()
-            );
+            notificationBackofficeService.createAndQueue(id, request.title(), request.body(), request.deepLink());
         }
 
         pushLogRepository.save(BackofficePushLog.builder()
@@ -80,7 +81,8 @@ public class BackofficeNotificationServiceImpl implements BackofficeNotification
                 if (request.receiverId() == null) {
                     throw new GeneralException(ErrorStatus.RECEIVER_ID_REQUIRED);
                 }
-                memberRepository.findMemberById(request.receiverId())
+                memberRepository
+                        .findMemberById(request.receiverId())
                         .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_MEMBER));
                 yield List.of(request.receiverId());
             }
@@ -124,7 +126,8 @@ public class BackofficeNotificationServiceImpl implements BackofficeNotification
 
     @Override
     public void retryOutbox(Long outboxId) {
-        NotificationOutbox outbox = outboxRepository.findById(outboxId)
+        NotificationOutbox outbox = outboxRepository
+                .findById(outboxId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.OUTBOX_NOT_FOUND));
 
         if (outbox.getStatus() != NotificationOutbox.Status.FAILED) {
@@ -142,7 +145,6 @@ public class BackofficeNotificationServiceImpl implements BackofficeNotification
                 n.getType().name(),
                 n.getRefId(),
                 n.getDeeplink(),
-                n.getId()
-        ));
+                n.getId()));
     }
 }

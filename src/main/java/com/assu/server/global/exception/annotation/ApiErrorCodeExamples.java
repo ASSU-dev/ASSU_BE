@@ -1,7 +1,6 @@
 package com.assu.server.global.exception.annotation;
 
 import com.assu.server.global.apiPayload.code.status.SwaggerErrorCodes;
-
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;

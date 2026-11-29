@@ -4,26 +4,24 @@ import com.assu.server.domain.deviceToken.entity.DeviceToken;
 import com.assu.server.domain.deviceToken.repository.DeviceTokenRepository;
 import com.assu.server.domain.deviceToken.service.DeviceTokenService;
 import com.google.api.core.ApiFuture;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.EnumSet;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import com.google.firebase.messaging.AndroidConfig;
+import com.google.firebase.messaging.BatchResponse;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingException;
 import com.google.firebase.messaging.MessagingErrorCode;
-import com.google.firebase.messaging.AndroidConfig;
-import com.google.firebase.messaging.BatchResponse;
 import com.google.firebase.messaging.SendResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
@@ -36,15 +34,14 @@ public class FcmClient {
     private final DeviceTokenService deviceTokenService;
 
     private static final Duration SEND_TIMEOUT = Duration.ofSeconds(5);
-    private static final Set<MessagingErrorCode> RETRYABLE_CODES = EnumSet.of(
-            MessagingErrorCode.UNAVAILABLE, MessagingErrorCode.INTERNAL, MessagingErrorCode.QUOTA_EXCEEDED);
+    private static final Set<MessagingErrorCode> RETRYABLE_CODES =
+            EnumSet.of(MessagingErrorCode.UNAVAILABLE, MessagingErrorCode.INTERNAL, MessagingErrorCode.QUOTA_EXCEEDED);
 
     /**
      * 멤버의 활성 토큰 전체에 멀티캐스트 전송.
      * - 실패 토큰(UNREGISTERED/INVALID_ARGUMENT)은 즉시 비활성화
      * - 결과 요약을 반환
      */
-
     public FcmResult sendToMemberId(Long memberId, String title, String body, Map<String, String> data)
             throws TimeoutException, InterruptedException, FirebaseMessagingException, ExecutionException {
         if (memberId == null) throw new IllegalArgumentException("receiverId is null");
@@ -58,26 +55,25 @@ public class FcmClient {
 
         // 2) 널 세이프
         final String _title = title == null ? "" : title;
-        final String _body  = body  == null ? "" : body;
+        final String _body = body == null ? "" : body;
 
-        String type           = data != null ? data.getOrDefault("type", "") : "";
-        String refId          = data != null ? data.getOrDefault("refId", "") : "";
-        String deeplink       = data != null ? data.getOrDefault("deeplink", "") : "";
+        String type = data != null ? data.getOrDefault("type", "") : "";
+        String refId = data != null ? data.getOrDefault("refId", "") : "";
+        String deeplink = data != null ? data.getOrDefault("deeplink", "") : "";
         String notificationId = data != null ? data.getOrDefault("notificationId", "") : "";
 
-        com.google.firebase.messaging.MulticastMessage msg =
-                com.google.firebase.messaging.MulticastMessage.builder()
-                        .addAllTokens(tokens)
-                        .setAndroidConfig(AndroidConfig.builder()
-                                .setPriority(AndroidConfig.Priority.HIGH)
-                                .build())
-                        .putData("title", _title)
-                        .putData("body",  _body)
-                        .putData("type",  type)
-                        .putData("refId", refId)
-                        .putData("deeplink", deeplink)
-                        .putData("notificationId", notificationId)
-                        .build();
+        com.google.firebase.messaging.MulticastMessage msg = com.google.firebase.messaging.MulticastMessage.builder()
+                .addAllTokens(tokens)
+                .setAndroidConfig(AndroidConfig.builder()
+                        .setPriority(AndroidConfig.Priority.HIGH)
+                        .build())
+                .putData("title", _title)
+                .putData("body", _body)
+                .putData("type", type)
+                .putData("refId", refId)
+                .putData("deeplink", deeplink)
+                .putData("notificationId", notificationId)
+                .build();
 
         try {
             ApiFuture<BatchResponse> future = messaging.sendEachForMulticastAsync(msg);
@@ -97,13 +93,15 @@ public class FcmClient {
                     if (fme != null && RETRYABLE_CODES.contains(fme.getMessagingErrorCode())) {
                         retryableFail++;
                     }
-                    if (fme != null && (
-                            fme.getMessagingErrorCode() == MessagingErrorCode.UNREGISTERED ||
-                                    fme.getMessagingErrorCode() == MessagingErrorCode.INVALID_ARGUMENT)) {
+                    if (fme != null
+                            && (fme.getMessagingErrorCode() == MessagingErrorCode.UNREGISTERED
+                                    || fme.getMessagingErrorCode() == MessagingErrorCode.INVALID_ARGUMENT)) {
                         invalidTokens.add(tokens.get(i));
                     }
-                    log.warn("[FCM] per-token fail memberId={} idx={} code={} root={}",
-                            memberId, i,
+                    log.warn(
+                            "[FCM] per-token fail memberId={} idx={} code={} root={}",
+                            memberId,
+                            i,
                             (fme != null ? fme.getMessagingErrorCode() : null),
                             rootSummary(fme));
                 }
@@ -113,8 +111,12 @@ public class FcmClient {
                 try {
                     deviceTokenService.deactivateTokens(invalidTokens);
                 } catch (Exception e) {
-                    log.error("[FCM] deactivateTokens failed size={} memberId={} root={}",
-                            invalidTokens.size(), memberId, rootSummary(e), e);
+                    log.error(
+                            "[FCM] deactivateTokens failed size={} memberId={} root={}",
+                            invalidTokens.size(),
+                            memberId,
+                            rootSummary(e),
+                            e);
                 }
             }
 
@@ -128,8 +130,13 @@ public class FcmClient {
             // Future가 싸서 던진 예외를 원형으로 복원
             Throwable c = ee.getCause();
             if (c instanceof FirebaseMessagingException fme) {
-                log.error("[FCM] FirebaseMessagingException memberId={} http={} code={} root={}",
-                        memberId, httpStatusOf(fme), fme.getMessagingErrorCode(), rootSummary(fme), fme);
+                log.error(
+                        "[FCM] FirebaseMessagingException memberId={} http={} code={} root={}",
+                        memberId,
+                        httpStatusOf(fme),
+                        fme.getMessagingErrorCode(),
+                        rootSummary(fme),
+                        fme);
                 throw fme; // 리스너에서 코드/HTTP 기반 분류 가능
             }
             throw ee; // 그 외는 그대로 위로
@@ -144,17 +151,22 @@ public class FcmClient {
         try {
             var resp = fme.getHttpResponse();
             return resp != null ? resp.getStatusCode() : null;
-        } catch (Throwable ignore) { return null; }
+        } catch (Throwable ignore) {
+            return null;
+        }
     }
 
     private String rootSummary(Throwable t) {
         if (t == null) return "null";
-        Throwable r = t; while (r.getCause() != null) r = r.getCause();
+        Throwable r = t;
+        while (r.getCause() != null) r = r.getCause();
         return r.getClass().getName() + ": " + r.getMessage();
     }
 
     public record FcmResult(int successCount, int failureCount, int retryableFailureCount, List<String> invalidTokens) {
-        static FcmResult empty() { return new FcmResult(0, 0, 0, java.util.List.of()); }
+        static FcmResult empty() {
+            return new FcmResult(0, 0, 0, java.util.List.of());
+        }
 
         // 일부라도 성공했으면 이미 받은 기기에 중복 발송하지 않도록 재시도하지 않는다.
         public boolean shouldRetry() {

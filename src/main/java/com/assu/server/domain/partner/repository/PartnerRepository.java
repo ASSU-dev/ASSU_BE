@@ -1,13 +1,12 @@
 package com.assu.server.domain.partner.repository;
 
 import com.assu.server.domain.partner.entity.Partner;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import java.util.List;
-import java.util.Optional;
 
 public interface PartnerRepository extends JpaRepository<Partner, Long> {
 
@@ -28,7 +27,9 @@ public interface PartnerRepository extends JpaRepository<Partner, Long> {
               AND pa.isActivated = :status
         )
         """)
-    long countUnpartneredActiveByAdmin(@Param("adminId") Long adminId, @Param("status") com.assu.server.domain.common.enums.ActivationStatus status);
+    long countUnpartneredActiveByAdmin(
+            @Param("adminId") Long adminId,
+            @Param("status") com.assu.server.domain.common.enums.ActivationStatus status);
 
     @Query("""
         SELECT p
@@ -41,7 +42,10 @@ public interface PartnerRepository extends JpaRepository<Partner, Long> {
               AND pa.isActivated = :status
         )
         """)
-    List<Partner> findUnpartneredActiveByAdminWithOffset(@Param("adminId") Long adminId, @Param("status") com.assu.server.domain.common.enums.ActivationStatus status, Pageable pageable);
+    List<Partner> findUnpartneredActiveByAdminWithOffset(
+            @Param("adminId") Long adminId,
+            @Param("status") com.assu.server.domain.common.enums.ActivationStatus status,
+            Pageable pageable);
 
     // 반경 내 제휴업체 조회
     @Query("""
@@ -62,7 +66,5 @@ public interface PartnerRepository extends JpaRepository<Partner, Long> {
         WHERE m.deletedAt IS NULL
           AND p.name LIKE CONCAT('%', :keyword, '%')
         """)
-    List<Partner> searchPartnerByKeywordWithMember(
-            @Param("keyword") String keyword
-    );
+    List<Partner> searchPartnerByKeywordWithMember(@Param("keyword") String keyword);
 }

@@ -13,11 +13,10 @@ import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -35,24 +34,18 @@ public class BackofficeOperatorServiceImpl implements BackofficeOperatorService 
             throw new CustomAuthException(ErrorStatus.EXISTED_EMAIL);
         }
 
-        Member member = memberRepository.save(
-                Member.builder()
-                        .isLocationTermAgreed(true)
-                        .isMarketingTermAgreed(false)
-                        .role(UserRole.BACKOFFICE)
-                        .isActivated(ActivationStatus.ACTIVE)
-                        .build()
-        );
+        Member member = memberRepository.save(Member.builder()
+                .isLocationTermAgreed(true)
+                .isMarketingTermAgreed(false)
+                .role(UserRole.BACKOFFICE)
+                .isActivated(ActivationStatus.ACTIVE)
+                .build());
 
         RealmAuthAdapter adapter = pickAdapter(AuthRealm.COMMON);
         adapter.registerCredentials(member, request.email(), request.password());
 
         BackofficeUser backofficeUser = backofficeUserRepository.save(
-                BackofficeUser.builder()
-                        .member(member)
-                        .name(request.name())
-                        .build()
-        );
+                BackofficeUser.builder().member(member).name(request.name()).build());
         member.linkProfile(backofficeUser);
 
         return BackofficeOperatorResponseDTO.from(member, backofficeUser);

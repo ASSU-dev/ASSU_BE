@@ -1,15 +1,9 @@
 package com.assu.server.domain.admin.entity;
 
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.common.entity.enums.Department;
 import com.assu.server.domain.common.entity.enums.Major;
 import com.assu.server.domain.common.entity.enums.University;
-import jakarta.validation.constraints.NotNull;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-import org.locationtech.jts.geom.Point;
-
-import java.time.LocalDateTime;
+import com.assu.server.domain.member.entity.Member;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -21,11 +15,16 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotNull;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import org.locationtech.jts.geom.Point;
 
 @Entity
 @Table(indexes = @Index(name = "idx_admin_phone_num", columnList = "phone_num"))
@@ -36,7 +35,7 @@ import lombok.NoArgsConstructor;
 public class Admin {
 
     @Id
-    private Long id;  // member_id와 동일
+    private Long id; // member_id와 동일
 
     @OneToOne(fetch = FetchType.LAZY)
     @MapsId
@@ -85,9 +84,18 @@ public class Admin {
         this.member = member;
     }
 
-    public void updateOrganizationInfo(String name, String phoneNum, String officeAddress, String detailAddress,
-                                       String signImageUrl, Major major, Department department, University university,
-                                       Point point, Double latitude, Double longitude) {
+    public void updateOrganizationInfo(
+            String name,
+            String phoneNum,
+            String officeAddress,
+            String detailAddress,
+            String signImageUrl,
+            Major major,
+            Department department,
+            University university,
+            Point point,
+            Double latitude,
+            Double longitude) {
         this.name = name;
         this.phoneNum = phoneNum;
         this.isPhoneVerified = true;
@@ -112,8 +120,13 @@ public class Admin {
         this.isPhoneVerified = phoneNum != null;
     }
 
-    public void updateProfile(String name, University university, Department department, Major major,
-                                  String officeAddress, String detailAddress) {
+    public void updateProfile(
+            String name,
+            University university,
+            Department department,
+            Major major,
+            String officeAddress,
+            String detailAddress) {
         if (name != null && !name.isBlank()) this.name = name;
         if (university != null) this.university = university;
         if (department != null) this.department = department;

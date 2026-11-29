@@ -1,9 +1,7 @@
 package com.assu.server.domain.qr.entity;
 
-import com.assu.server.domain.qr.entity.enums.SortByMethod;
-
 import com.assu.server.domain.common.entity.BaseEntity;
-
+import com.assu.server.domain.qr.entity.enums.SortByMethod;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -21,14 +19,14 @@ import lombok.NoArgsConstructor;
 @Builder
 @AllArgsConstructor
 public class Qr extends BaseEntity {
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	private Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-	private Long userId;
+    private Long userId;
 
-	@Enumerated(EnumType.STRING)
-	private SortByMethod sort;
+    @Enumerated(EnumType.STRING)
+    private SortByMethod sort;
 
-	private String adminName;
+    private String adminName;
 }

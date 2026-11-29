@@ -5,8 +5,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 public final class TransactionCallbacks {
 
-    private TransactionCallbacks() {
-    }
+    private TransactionCallbacks() {}
 
     public static void runAfterCommit(Runnable task) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {

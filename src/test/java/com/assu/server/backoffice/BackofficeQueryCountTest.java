@@ -1,5 +1,7 @@
 package com.assu.server.backoffice;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.auth.entity.CommonAuth;
 import com.assu.server.domain.auth.entity.SSUAuth;
@@ -20,6 +22,11 @@ import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.student.entity.Student;
 import com.assu.server.support.CommonMockConfig;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,14 +38,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.function.Supplier;
-import java.util.stream.Collectors;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @ActiveProfiles("test")
@@ -69,11 +68,13 @@ class BackofficeQueryCountTest {
     void listMembers_queryCountDoesNotGrowWithMembers() {
         // given
         persistMembersOfEachRole(2);
-        long small = countQueries("listMembers(k=2)", () -> backofficeMemberService.listMembers(null, null, null, firstPage()));
+        long small = countQueries(
+                "listMembers(k=2)", () -> backofficeMemberService.listMembers(null, null, null, firstPage()));
         persistMembersOfEachRole(2);
 
         // when
-        long large = countQueries("listMembers(k=4)", () -> backofficeMemberService.listMembers(null, null, null, firstPage()));
+        long large = countQueries(
+                "listMembers(k=4)", () -> backofficeMemberService.listMembers(null, null, null, firstPage()));
 
         // then
         assertThat(large).isEqualTo(small);
@@ -120,13 +121,13 @@ class BackofficeQueryCountTest {
     void getAutoRecommendedCuration_queryCountDoesNotGrowWithStores() {
         // given
         persistRatedStores(2);
-        long small = countQueries("getAutoRecommendedCuration(k=2)",
-                () -> backofficeHomeCurationService.getAutoRecommendedCuration());
+        long small = countQueries(
+                "getAutoRecommendedCuration(k=2)", () -> backofficeHomeCurationService.getAutoRecommendedCuration());
         persistRatedStores(2);
 
         // when
-        long large = countQueries("getAutoRecommendedCuration(k=4)",
-                () -> backofficeHomeCurationService.getAutoRecommendedCuration());
+        long large = countQueries(
+                "getAutoRecommendedCuration(k=4)", () -> backofficeHomeCurationService.getAutoRecommendedCuration());
 
         // then
         assertThat(large).isEqualTo(small);
@@ -156,11 +157,13 @@ class BackofficeQueryCountTest {
         assertThat(result.curationLists().get(0).stores())
                 .extracting(BackofficeHomeAutoRecommendResponseDTO.AutoStoreDTO::storeId)
                 .containsExactly(withdrawn.getId(), tiedFirst.getId());
-        assertThat(result.curationLists().get(0).stores().get(0).discountContent()).isEqualTo("탈퇴 업체 혜택");
+        assertThat(result.curationLists().get(0).stores().get(0).discountContent())
+                .isEqualTo("탈퇴 업체 혜택");
         assertThat(result.curationLists().get(1).stores())
                 .extracting(BackofficeHomeAutoRecommendResponseDTO.AutoStoreDTO::storeId)
                 .containsExactly(tiedSecond.getId(), fifth.getId());
-        assertThat(result.curationLists().get(1).stores().get(0).discountContent()).isEqualTo("제휴 혜택 제공");
+        assertThat(result.curationLists().get(1).stores().get(0).discountContent())
+                .isEqualTo("제휴 혜택 제공");
     }
 
     private PageRequest firstPage() {

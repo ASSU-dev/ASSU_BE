@@ -1,13 +1,6 @@
 package com.assu.server.domain.partner.entity;
 
-
 import com.assu.server.domain.member.entity.Member;
-import jakarta.validation.constraints.NotNull;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-import org.locationtech.jts.geom.Point;
-
-import java.time.LocalDateTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -17,11 +10,16 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotNull;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import org.locationtech.jts.geom.Point;
 
 @Entity
 @Table(indexes = @Index(name = "idx_partner_phone_num", columnList = "phone_num"))
@@ -32,7 +30,7 @@ import lombok.NoArgsConstructor;
 public class Partner {
 
     @Id
-    private Long id;  // member_id와 동일
+    private Long id; // member_id와 동일
 
     @OneToOne(fetch = FetchType.LAZY)
     @MapsId
@@ -67,8 +65,15 @@ public class Partner {
     private double latitude;
     private double longitude;
 
-    public void updateBusinessInfo(String name, String phoneNum, String address, String detailAddress,
-                                   String licenseUrl, Point point, Double latitude, Double longitude) {
+    public void updateBusinessInfo(
+            String name,
+            String phoneNum,
+            String address,
+            String detailAddress,
+            String licenseUrl,
+            Point point,
+            Double latitude,
+            Double longitude) {
         this.name = name;
         this.phoneNum = phoneNum;
         this.isPhoneVerified = true;

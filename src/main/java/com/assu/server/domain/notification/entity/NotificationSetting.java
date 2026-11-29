@@ -24,8 +24,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
 @Builder
-@Table(name = "notification_setting",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"member_id", "type"}))
+@Table(name = "notification_setting", uniqueConstraints = @UniqueConstraint(columnNames = {"member_id", "type"}))
 public class NotificationSetting {
 
     @Id

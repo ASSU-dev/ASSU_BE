@@ -4,14 +4,12 @@ import com.assu.server.global.apiPayload.BaseResponse;
 import com.assu.server.global.apiPayload.code.ErrorReasonDTO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.http.MediaType;
-
 import java.io.IOException;
+import org.springframework.http.MediaType;
 
 public final class SecurityErrorResponseWriter {
 
-    private SecurityErrorResponseWriter() {
-    }
+    private SecurityErrorResponseWriter() {}
 
     public static void write(HttpServletResponse response, ObjectMapper objectMapper, ErrorReasonDTO reason)
             throws IOException {

@@ -1,21 +1,14 @@
 package com.assu.server.domain.member.entity;
 
-import com.assu.server.domain.backoffice.entity.BackofficeUser;
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.auth.entity.CommonAuth;
 import com.assu.server.domain.auth.entity.SSUAuth;
+import com.assu.server.domain.backoffice.entity.BackofficeUser;
 import com.assu.server.domain.common.entity.BaseEntity;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.student.entity.Student;
-import jakarta.validation.constraints.NotNull;
-import org.hibernate.annotations.DynamicInsert;
-import org.hibernate.annotations.DynamicUpdate;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-
-import java.time.LocalDateTime;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -28,10 +21,16 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotNull;
+import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicInsert;
+import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @DynamicUpdate
@@ -62,7 +61,7 @@ public class Member extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @NotNull
-    private ActivationStatus isActivated;  // ACTIVE, INACTIVE, SUSPEND
+    private ActivationStatus isActivated; // ACTIVE, INACTIVE, SUSPEND
 
     private String profileUrl;
 

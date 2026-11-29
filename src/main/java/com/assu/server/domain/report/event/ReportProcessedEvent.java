@@ -1,7 +1,7 @@
 package com.assu.server.domain.report.event;
 
-import com.assu.server.domain.report.entity.enums.ReportTargetType;
 import com.assu.server.domain.report.entity.enums.ReportStatus;
+import com.assu.server.domain.report.entity.enums.ReportTargetType;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 

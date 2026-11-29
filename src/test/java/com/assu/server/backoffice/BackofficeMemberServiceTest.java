@@ -1,5 +1,8 @@
 package com.assu.server.backoffice;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.service.WithdrawalService;
 import com.assu.server.domain.backoffice.dto.BackofficeMemberSummaryDTO;
@@ -19,6 +22,8 @@ import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
 import com.assu.server.support.CommonMockConfig;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,12 +31,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDate;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -148,7 +147,8 @@ class BackofficeMemberServiceTest {
         Long suspendId = createPaper(partner, store, ActivationStatus.SUSPEND).getId();
         Long inactiveId = createPaper(partner, store, ActivationStatus.INACTIVE).getId();
         Long manualId = createPaper(null, store, ActivationStatus.ACTIVE).getId();
-        Long otherStoreManualId = createPaper(null, createStore(null), ActivationStatus.ACTIVE).getId();
+        Long otherStoreManualId =
+                createPaper(null, createStore(null), ActivationStatus.ACTIVE).getId();
         Long partnerOnlyId = createPaper(partner, null, ActivationStatus.ACTIVE).getId();
 
         backofficeMemberService.forceWithdrawMember(member.getId());
@@ -180,9 +180,12 @@ class BackofficeMemberServiceTest {
     @DisplayName("가게 소유 업체만 복구되면, 아직 탈퇴 상태인 다른 업체 명의의 제휴는 되살리지 않는다")
     void restoreStoreOwner_KeepsPaperOfStillWithdrawnPartnerInactive() {
         Member storeOwnerMember = createPartnerMember(ActivationStatus.ACTIVE);
-        Store store = storeRepository.findByPartner(storeOwnerMember.getPartnerProfile()).orElseThrow();
+        Store store = storeRepository
+                .findByPartner(storeOwnerMember.getPartnerProfile())
+                .orElseThrow();
         Member otherMember = createPartnerMember(ActivationStatus.ACTIVE);
-        Long otherPartnerPaperId = createPaper(otherMember.getPartnerProfile(), store, ActivationStatus.ACTIVE).getId();
+        Long otherPartnerPaperId = createPaper(otherMember.getPartnerProfile(), store, ActivationStatus.ACTIVE)
+                .getId();
 
         backofficeMemberService.forceWithdrawMember(otherMember.getId());
         backofficeMemberService.forceWithdrawMember(storeOwnerMember.getId());
@@ -207,10 +210,13 @@ class BackofficeMemberServiceTest {
         Store store = storeRepository.findByPartner(partner).orElseThrow();
 
         Long expiredId = createPaper(partner, store, ActivationStatus.ACTIVE).getId();
-        Long approveTriedId = createPaper(partner, store, ActivationStatus.SUSPEND).getId();
+        Long approveTriedId =
+                createPaper(partner, store, ActivationStatus.SUSPEND).getId();
         Long blankId = createPaper(partner, store, ActivationStatus.BLANK).getId();
-        Long inactiveAtWithdrawalId = createPaper(partner, store, ActivationStatus.INACTIVE).getId();
-        Long manualInactiveId = createPaper(null, store, ActivationStatus.INACTIVE).getId();
+        Long inactiveAtWithdrawalId =
+                createPaper(partner, store, ActivationStatus.INACTIVE).getId();
+        Long manualInactiveId =
+                createPaper(null, store, ActivationStatus.INACTIVE).getId();
 
         backofficeMemberService.forceWithdrawMember(member.getId());
         entityManager.flush();

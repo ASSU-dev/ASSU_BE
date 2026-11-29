@@ -1,5 +1,7 @@
 package com.assu.server.domain.notification.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
@@ -10,16 +12,13 @@ import com.assu.server.domain.notification.entity.enums.NotificationType;
 import com.assu.server.domain.notification.repository.NotificationOutboxRepository;
 import com.assu.server.domain.notification.repository.NotificationRepository;
 import com.assu.server.support.CommonMockConfig;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
-
-import java.time.LocalDateTime;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -56,7 +55,8 @@ class OutboxStatusServiceTest {
     @Test
     void claimForRetry_whenCalledTwice_thenOnlyOneInstanceWins() {
         // given
-        Long outboxId = saveOutbox(NotificationOutbox.Status.PENDING, 0, LocalDateTime.now().minusSeconds(1));
+        Long outboxId = saveOutbox(
+                NotificationOutbox.Status.PENDING, 0, LocalDateTime.now().minusSeconds(1));
 
         // when
         boolean first = outboxStatusService.claimForRetry(outboxId).isPresent();
@@ -72,7 +72,9 @@ class OutboxStatusServiceTest {
 
     @Test
     void claimForRetry_whenRetryExhausted_thenMarksFailed() {
-        Long outboxId = saveOutbox(NotificationOutbox.Status.SENDING, OutboxStatusService.MAX_RETRY,
+        Long outboxId = saveOutbox(
+                NotificationOutbox.Status.SENDING,
+                OutboxStatusService.MAX_RETRY,
                 LocalDateTime.now().minusSeconds(1));
 
         assertThat(outboxStatusService.claimForRetry(outboxId)).isEmpty();
@@ -101,7 +103,8 @@ class OutboxStatusServiceTest {
 
     @Test
     void scheduleRetry_whenSending_thenPendingWithFutureAttempt() {
-        Long outboxId = saveOutbox(NotificationOutbox.Status.SENDING, 0, LocalDateTime.now().plusMinutes(5));
+        Long outboxId = saveOutbox(
+                NotificationOutbox.Status.SENDING, 0, LocalDateTime.now().plusMinutes(5));
 
         outboxStatusService.scheduleRetry(outboxId);
 
@@ -125,12 +128,14 @@ class OutboxStatusServiceTest {
                 .messagePreview("body")
                 .deeplink("/chat/rooms/1")
                 .build());
-        return outboxRepository.save(NotificationOutbox.builder()
-                .notification(notification)
-                .status(status)
-                .retryCount(retryCount)
-                .nextAttemptAt(nextAttemptAt)
-                .build()).getId();
+        return outboxRepository
+                .save(NotificationOutbox.builder()
+                        .notification(notification)
+                        .status(status)
+                        .retryCount(retryCount)
+                        .nextAttemptAt(nextAttemptAt)
+                        .build())
+                .getId();
     }
 
     private NotificationOutbox.Status statusOf(Long outboxId) {

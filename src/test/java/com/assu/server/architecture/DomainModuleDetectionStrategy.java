@@ -6,10 +6,10 @@ import org.springframework.modulith.core.JavaPackage;
 
 public class DomainModuleDetectionStrategy implements ApplicationModuleDetectionStrategy {
 
-	@Override
-	public Stream<JavaPackage> getModuleBasePackages(JavaPackage basePackage) {
-		return basePackage.getDirectSubPackages().stream()
-			.filter(javaPackage -> javaPackage.getName().endsWith(".domain"))
-			.flatMap(domainPackage -> domainPackage.getDirectSubPackages().stream());
-	}
+    @Override
+    public Stream<JavaPackage> getModuleBasePackages(JavaPackage basePackage) {
+        return basePackage.getDirectSubPackages().stream()
+                .filter(javaPackage -> javaPackage.getName().endsWith(".domain"))
+                .flatMap(domainPackage -> domainPackage.getDirectSubPackages().stream());
+    }
 }

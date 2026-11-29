@@ -1,12 +1,11 @@
 package com.assu.server.domain.certification.repository;
 
 import com.assu.server.domain.certification.entity.QRCertification;
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import java.util.List;
 
 public interface QRCertificationRepository extends JpaRepository<QRCertification, Long> {
 
@@ -30,7 +29,9 @@ public interface QRCertificationRepository extends JpaRepository<QRCertification
 
     interface StampRankingRow {
         Long getStoreId();
+
         String getStoreName();
+
         Long getStampCount();
     }
 }

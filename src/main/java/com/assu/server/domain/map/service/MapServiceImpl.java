@@ -20,19 +20,19 @@ import com.assu.server.domain.student.entity.UserPaper;
 import com.assu.server.domain.student.repository.UserPaperRepository;
 import com.assu.server.infra.s3.AmazonS3Manager;
 import com.assu.server.infra.s3.ImageCdnManager;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import java.util.stream.Collectors;
-import java.util.List;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -58,9 +58,11 @@ public class MapServiceImpl implements MapService {
         }
 
         List<Long> partnerIds = partners.stream().map(Partner::getId).toList();
-        List<Paper> papers = paperRepository.findByAdminIdAndPartnerIdInAndIsActivated(memberId, partnerIds, ActivationStatus.ACTIVE);
+        List<Paper> papers = paperRepository.findByAdminIdAndPartnerIdInAndIsActivated(
+                memberId, partnerIds, ActivationStatus.ACTIVE);
         Map<Long, Paper> partnerIdToPaper = papers.stream()
-                .collect(Collectors.toMap(p -> p.getPartner().getId(), p -> p, (p1, p2) -> p1.getId() > p2.getId() ? p1 : p2));
+                .collect(Collectors.toMap(
+                        p -> p.getPartner().getId(), p -> p, (p1, p2) -> p1.getId() > p2.getId() ? p1 : p2));
 
         return partners.stream()
                 .map(p -> PartnerMapResponseDTO.of(p, partnerIdToPaper.get(p.getId()), imageCdnManager))
@@ -77,9 +79,11 @@ public class MapServiceImpl implements MapService {
         }
 
         List<Long> adminIds = admins.stream().map(Admin::getId).toList();
-        List<Paper> papers = paperRepository.findByAdminIdInAndPartnerIdAndIsActivated(adminIds, memberId, ActivationStatus.ACTIVE);
+        List<Paper> papers =
+                paperRepository.findByAdminIdInAndPartnerIdAndIsActivated(adminIds, memberId, ActivationStatus.ACTIVE);
         Map<Long, Paper> adminIdToPaper = papers.stream()
-                .collect(Collectors.toMap(p -> p.getAdmin().getId(), p -> p, (p1, p2) -> p1.getId() > p2.getId() ? p1 : p2));
+                .collect(Collectors.toMap(
+                        p -> p.getAdmin().getId(), p -> p, (p1, p2) -> p1.getId() > p2.getId() ? p1 : p2));
 
         return admins.stream()
                 .map(a -> AdminMapResponseDTO.of(a, adminIdToPaper.get(a.getId()), amazonS3Manager))
@@ -97,7 +101,8 @@ public class MapServiceImpl implements MapService {
      * 위 기준을 만족하는 paper를 매장당 모두 가져와 partnerships 리스트로 반환.
      */
     @Override
-    public List<StoreMapResponseDTO> getStores(MapRequestDTO viewport, Long memberId, StoreCategory storeCategory, Long adminId) {
+    public List<StoreMapResponseDTO> getStores(
+            MapRequestDTO viewport, Long memberId, StoreCategory storeCategory, Long adminId) {
         final String wkt = toWKT(viewport);
 
         // 1) 뷰포트 내 매장 조회 (Partner, Member fetch join)
@@ -110,7 +115,8 @@ public class MapServiceImpl implements MapService {
         final Set<Long> storeIdSet = new HashSet<>();
         for (Store s : stores) storeIdSet.add(s.getId());
 
-        final List<UserPaper> userPapers = userPaperRepository.findActivePartnershipsByStudentIdAndStoreIds(memberId, storeCategory, adminId, storeIdSet);
+        final List<UserPaper> userPapers = userPaperRepository.findActivePartnershipsByStudentIdAndStoreIds(
+                memberId, storeCategory, adminId, storeIdSet);
         if (userPapers.isEmpty()) {
             return List.of(); // active 제휴가 없으면 빈 리스트 반환
         }
@@ -148,56 +154,56 @@ public class MapServiceImpl implements MapService {
             contentsByPaperId = Collections.emptyMap();
         } else {
             contentsByPaperId = paperContentRepository.findByPaperIdInOrderByIdAsc(selectedPaperIds).stream()
-                    .collect(Collectors.groupingBy(
-                            pc -> pc.getPaper().getId()
-                    ));
+                    .collect(Collectors.groupingBy(pc -> pc.getPaper().getId()));
         }
 
         // 7) 매장별 DTO 생성
-        return storesWithActivePaper.stream().map(s -> {
-            final List<Paper> sPapers = papersByStore.get(s.getId());
-            final Map<Long, String> adminInfoMap = new HashMap<>();
+        return storesWithActivePaper.stream()
+                .map(s -> {
+                    final List<Paper> sPapers = papersByStore.get(s.getId());
+                    final Map<Long, String> adminInfoMap = new HashMap<>();
 
-            for (Paper sp : sPapers) {
-                if (sp.getAdmin() != null) {
-                    adminInfoMap.putIfAbsent(sp.getAdmin().getId(), sp.getAdmin().getName());
-                }
-            }
+                    for (Paper sp : sPapers) {
+                        if (sp.getAdmin() != null) {
+                            adminInfoMap.putIfAbsent(
+                                    sp.getAdmin().getId(), sp.getAdmin().getName());
+                        }
+                    }
 
-            // admin별로 그룹화해서 benefits 리스트 생성
-            Map<Long, List<String>> benefitsByAdmin = sPapers.stream()
-                    .filter(p -> p.getAdmin() != null)
-                    .collect(Collectors.groupingBy(
-                            paper -> paper.getAdmin().getId(),
-                            Collectors.flatMapping(
-                                    paper -> {
-                                        List<PaperContent> contents = contentsByPaperId.getOrDefault(paper.getId(), List.of());
-                                        return contents.stream().map(PaperContent::toDisplayText);
-                                    },
-                                    Collectors.filtering(
-                                            benefit -> benefit != null && !benefit.isBlank(),
-                                            Collectors.toList()
-                                    )
-                            )
-                    ));
+                    // admin별로 그룹화해서 benefits 리스트 생성
+                    Map<Long, List<String>> benefitsByAdmin = sPapers.stream()
+                            .filter(p -> p.getAdmin() != null)
+                            .collect(Collectors.groupingBy(
+                                    paper -> paper.getAdmin().getId(),
+                                    Collectors.flatMapping(
+                                            paper -> {
+                                                List<PaperContent> contents =
+                                                        contentsByPaperId.getOrDefault(paper.getId(), List.of());
+                                                return contents.stream().map(PaperContent::toDisplayText);
+                                            },
+                                            Collectors.filtering(
+                                                    benefit -> benefit != null && !benefit.isBlank(),
+                                                    Collectors.toList()))));
 
-            List<StoreMapResponseDTO.PartnershipInfo> partnerships = benefitsByAdmin.entrySet().stream()
-                    .map(entry -> {
-                        Long paperAdminId = entry.getKey();
-                        List<String> benefits = entry.getValue();
-                        String adminName = adminInfoMap.get(paperAdminId);
-                        return new StoreMapResponseDTO.PartnershipInfo(paperAdminId, adminName, benefits);
-                    })
-                    .filter(p -> p.adminId() != null && !p.benefits().isEmpty())
-                    .toList();
+                    List<StoreMapResponseDTO.PartnershipInfo> partnerships = benefitsByAdmin.entrySet().stream()
+                            .map(entry -> {
+                                Long paperAdminId = entry.getKey();
+                                List<String> benefits = entry.getValue();
+                                String adminName = adminInfoMap.get(paperAdminId);
+                                return new StoreMapResponseDTO.PartnershipInfo(paperAdminId, adminName, benefits);
+                            })
+                            .filter(p -> p.adminId() != null && !p.benefits().isEmpty())
+                            .toList();
 
-            return StoreMapResponseDTO.ofWithPartnerships(s, partnerships, imageCdnManager);
-        }).toList();
+                    return StoreMapResponseDTO.ofWithPartnerships(s, partnerships, imageCdnManager);
+                })
+                .toList();
     }
 
     @Override
     public List<StoreMapResponseDTO> searchStores(String keyword, Long memberId) {
-        String normalizedKeyword = (keyword == null) ? "" : keyword.replace(" ", "").toLowerCase();
+        String normalizedKeyword =
+                (keyword == null) ? "" : keyword.replace(" ", "").toLowerCase();
 
         List<UserPaper> userPapers = userPaperRepository.findActivePartnershipsByStudentId(memberId, null, null);
 
@@ -208,7 +214,8 @@ public class MapServiceImpl implements MapService {
         Map<Store, List<Paper>> storePaperMap = userPapers.stream()
                 .map(UserPaper::getPaper)
                 .filter(paper -> {
-                    String storeName = paper.getStore().getName().replace(" ","").toLowerCase();
+                    String storeName =
+                            paper.getStore().getName().replace(" ", "").toLowerCase();
                     return storeName.contains(normalizedKeyword);
                 })
                 .collect(Collectors.groupingBy(Paper::getStore));
@@ -222,8 +229,9 @@ public class MapServiceImpl implements MapService {
                 .map(Paper::getId)
                 .toList();
 
-        Map<Long, List<PaperContent>> contentsByPaperId = paperContentRepository.findByPaperIdInOrderByIdAsc(paperIds).stream()
-                .collect(Collectors.groupingBy(pc -> pc.getPaper().getId()));
+        Map<Long, List<PaperContent>> contentsByPaperId =
+                paperContentRepository.findByPaperIdInOrderByIdAsc(paperIds).stream()
+                        .collect(Collectors.groupingBy(pc -> pc.getPaper().getId()));
 
         return storePaperMap.entrySet().stream()
                 .map(entry -> {
@@ -239,7 +247,8 @@ public class MapServiceImpl implements MapService {
                                 List<Paper> adminPapers = adminEntry.getValue();
 
                                 List<String> combinedBenefits = adminPapers.stream()
-                                        .flatMap(paper -> contentsByPaperId.getOrDefault(paper.getId(), List.of()).stream())
+                                        .flatMap(paper ->
+                                                contentsByPaperId.getOrDefault(paper.getId(), List.of()).stream())
                                         .map(PaperContent::toDisplayText)
                                         .filter(benefit -> benefit != null && !benefit.isBlank())
                                         .distinct() // 혜택 중복 제거
@@ -267,9 +276,11 @@ public class MapServiceImpl implements MapService {
         }
 
         List<Long> partnerIds = partners.stream().map(Partner::getId).toList();
-        List<Paper> papers = paperRepository.findByAdminIdAndPartnerIdInAndIsActivated(memberId, partnerIds, ActivationStatus.ACTIVE);
+        List<Paper> papers = paperRepository.findByAdminIdAndPartnerIdInAndIsActivated(
+                memberId, partnerIds, ActivationStatus.ACTIVE);
         Map<Long, Paper> partnerIdToPaper = papers.stream()
-                .collect(Collectors.toMap(p -> p.getPartner().getId(), p -> p, (p1, p2) -> p1.getId() > p2.getId() ? p1 : p2));
+                .collect(Collectors.toMap(
+                        p -> p.getPartner().getId(), p -> p, (p1, p2) -> p1.getId() > p2.getId() ? p1 : p2));
 
         return partners.stream()
                 .map(p -> PartnerMapResponseDTO.of(p, partnerIdToPaper.get(p.getId()), imageCdnManager))
@@ -285,9 +296,11 @@ public class MapServiceImpl implements MapService {
         }
 
         List<Long> adminIds = admins.stream().map(Admin::getId).toList();
-        List<Paper> papers = paperRepository.findByAdminIdInAndPartnerIdAndIsActivated(adminIds, memberId, ActivationStatus.ACTIVE);
+        List<Paper> papers =
+                paperRepository.findByAdminIdInAndPartnerIdAndIsActivated(adminIds, memberId, ActivationStatus.ACTIVE);
         Map<Long, Paper> adminIdToPaper = papers.stream()
-                .collect(Collectors.toMap(p -> p.getAdmin().getId(), p -> p, (p1, p2) -> p1.getId() > p2.getId() ? p1 : p2));
+                .collect(Collectors.toMap(
+                        p -> p.getAdmin().getId(), p -> p, (p1, p2) -> p1.getId() > p2.getId() ? p1 : p2));
 
         return admins.stream()
                 .map(a -> AdminMapResponseDTO.of(a, adminIdToPaper.get(a.getId()), amazonS3Manager))
@@ -297,11 +310,6 @@ public class MapServiceImpl implements MapService {
     private String toWKT(MapRequestDTO v) {
         return String.format(
                 "POLYGON((%f %f, %f %f, %f %f, %f %f, %f %f))",
-                v.lng1(), v.lat1(),
-                v.lng2(), v.lat2(),
-                v.lng3(), v.lat3(),
-                v.lng4(), v.lat4(),
-                v.lng1(), v.lat1()
-        );
+                v.lng1(), v.lat1(), v.lng2(), v.lat2(), v.lng3(), v.lat3(), v.lng4(), v.lat4(), v.lng1(), v.lat1());
     }
 }

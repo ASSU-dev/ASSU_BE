@@ -2,9 +2,6 @@ package com.assu.server.domain.auth.entity;
 
 import com.assu.server.domain.common.entity.BaseEntity;
 import com.assu.server.domain.member.entity.Member;
-import jakarta.validation.constraints.NotNull;
-
-import java.time.LocalDateTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -13,6 +10,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotNull;
+import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -21,10 +20,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(
         name = "ssu_auth",
-        indexes = {
-                @Index(name = "ux_ssu_auth_student_id", columnList = "student_number", unique = true)
-        }
-)
+        indexes = {@Index(name = "ux_ssu_auth_student_id", columnList = "student_number", unique = true)})
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
@@ -36,7 +32,8 @@ public class SSUAuth extends BaseEntity {
     @NotNull
     private Long id;
 
-    @OneToOne @MapsId
+    @OneToOne
+    @MapsId
     @JoinColumn(name = "member_id", referencedColumnName = "id")
     @NotNull
     private Member member;

@@ -1,15 +1,11 @@
 package com.assu.server.domain.student.entity;
 
-import com.assu.server.domain.common.entity.enums.ReportedStatus;
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.common.entity.enums.Department;
 import com.assu.server.domain.common.entity.enums.EnrollmentStatus;
 import com.assu.server.domain.common.entity.enums.Major;
+import com.assu.server.domain.common.entity.enums.ReportedStatus;
 import com.assu.server.domain.common.entity.enums.University;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
+import com.assu.server.domain.member.entity.Member;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -18,12 +14,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
 
 @Entity
 @Getter
@@ -73,18 +71,22 @@ public class Student {
         this.stamp++;
         this.lastStampedAt = LocalDateTime.now(KST);
     }
-    public void resetStamp() {this.stamp = 0;}
+
+    public void resetStamp() {
+        this.stamp = 0;
+    }
 
     /**
      * 유세인트에서 크롤링한 최신 정보로 학생 정보를 업데이트합니다.
-     * 
+     *
      * @param name             학생 이름
      * @param major            전공
      * @param department       학부
      * @param enrollmentStatus 학적 상태
      * @param yearSemester     학년/학기
      */
-    public void updateStudentInfo(String name, Major major, Department department, EnrollmentStatus enrollmentStatus, String yearSemester) {
+    public void updateStudentInfo(
+            String name, Major major, Department department, EnrollmentStatus enrollmentStatus, String yearSemester) {
         this.name = name;
         this.major = major;
         this.department = department;

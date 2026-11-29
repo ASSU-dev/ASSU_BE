@@ -7,9 +7,9 @@ import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
-import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -25,9 +25,11 @@ public class BackofficeChatBlockServiceImpl implements BackofficeChatBlockServic
             throw new GeneralException(ErrorStatus._BAD_REQUEST);
         }
 
-        Member memberA = memberRepository.findById(memberAId)
+        Member memberA = memberRepository
+                .findById(memberAId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
-        Member memberB = memberRepository.findById(memberBId)
+        Member memberB = memberRepository
+                .findById(memberBId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         if (blockRepository.existsBlockRelationBetween(memberA, memberB)) {
@@ -43,9 +45,11 @@ public class BackofficeChatBlockServiceImpl implements BackofficeChatBlockServic
     @Transactional
     @Override
     public BackofficeChatBlockDTO.BlockBetweenMembersResponseDTO unblockBetweenMembers(Long memberAId, Long memberBId) {
-        Member memberA = memberRepository.findById(memberAId)
+        Member memberA = memberRepository
+                .findById(memberAId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
-        Member memberB = memberRepository.findById(memberBId)
+        Member memberB = memberRepository
+                .findById(memberBId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         if (!blockRepository.existsBlockRelationBetween(memberA, memberB)) {
@@ -60,8 +64,8 @@ public class BackofficeChatBlockServiceImpl implements BackofficeChatBlockServic
     @Transactional
     @Override
     public BackofficeChatBlockDTO.MemberChatBlockResponseDTO blockMemberChat(Long memberId) {
-        Member member = memberRepository.findById(memberId)
-                .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
+        Member member =
+                memberRepository.findById(memberId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         if (Boolean.TRUE.equals(member.getChatBlocked())) {
             throw new GeneralException(ErrorStatus.ALREADY_CHAT_BLOCKED);
@@ -75,8 +79,8 @@ public class BackofficeChatBlockServiceImpl implements BackofficeChatBlockServic
     @Transactional
     @Override
     public BackofficeChatBlockDTO.MemberChatBlockResponseDTO unblockMemberChat(Long memberId) {
-        Member member = memberRepository.findById(memberId)
-                .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
+        Member member =
+                memberRepository.findById(memberId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         if (!Boolean.TRUE.equals(member.getChatBlocked())) {
             throw new GeneralException(ErrorStatus.NOT_CHAT_BLOCKED);

@@ -1,5 +1,7 @@
 package com.assu.server.domain.chat.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.chat.entity.ChattingRoom;
@@ -17,8 +19,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -47,10 +47,14 @@ class ChatRepositoryParticipantTest {
         ChattingRoom room = chatRepository.save(ChattingRoom.of(admin, partner));
 
         // when & then
-        assertThat(chatRepository.existsByIdAndParticipantId(room.getId(), admin.getId())).isTrue();
-        assertThat(chatRepository.existsByIdAndParticipantId(room.getId(), partner.getId())).isTrue();
-        assertThat(chatRepository.existsByIdAndParticipantId(room.getId(), outsiderId)).isFalse();
-        assertThat(chatRepository.existsByIdAndParticipantId(room.getId() + 1, admin.getId())).isFalse();
+        assertThat(chatRepository.existsByIdAndParticipantId(room.getId(), admin.getId()))
+                .isTrue();
+        assertThat(chatRepository.existsByIdAndParticipantId(room.getId(), partner.getId()))
+                .isTrue();
+        assertThat(chatRepository.existsByIdAndParticipantId(room.getId(), outsiderId))
+                .isFalse();
+        assertThat(chatRepository.existsByIdAndParticipantId(room.getId() + 1, admin.getId()))
+                .isFalse();
     }
 
     @Test
@@ -62,10 +66,14 @@ class ChatRepositoryParticipantTest {
         ChattingRoom partnerOnly = chatRepository.save(ChattingRoom.of(null, partner));
 
         // when & then
-        assertThat(chatRepository.existsByIdAndParticipantId(adminOnly.getId(), admin.getId())).isTrue();
-        assertThat(chatRepository.existsByIdAndParticipantId(adminOnly.getId(), partner.getId())).isFalse();
-        assertThat(chatRepository.existsByIdAndParticipantId(partnerOnly.getId(), partner.getId())).isTrue();
-        assertThat(chatRepository.existsByIdAndParticipantId(partnerOnly.getId(), admin.getId())).isFalse();
+        assertThat(chatRepository.existsByIdAndParticipantId(adminOnly.getId(), admin.getId()))
+                .isTrue();
+        assertThat(chatRepository.existsByIdAndParticipantId(adminOnly.getId(), partner.getId()))
+                .isFalse();
+        assertThat(chatRepository.existsByIdAndParticipantId(partnerOnly.getId(), partner.getId()))
+                .isTrue();
+        assertThat(chatRepository.existsByIdAndParticipantId(partnerOnly.getId(), admin.getId()))
+                .isFalse();
     }
 
     private Member createMember(UserRole role) {

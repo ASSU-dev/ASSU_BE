@@ -2,7 +2,6 @@ package com.assu.server.domain.deviceToken.entity;
 
 import com.assu.server.domain.common.entity.BaseEntity;
 import com.assu.server.domain.member.entity.Member;
-import jakarta.validation.constraints.NotNull;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -13,13 +12,18 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(uniqueConstraints = @UniqueConstraint(name = "uk_token_member", columnNames = {"token", "member_id"}))
+@Table(
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_token_member",
+                        columnNames = {"token", "member_id"}))
 @Getter
 @Builder
 @NoArgsConstructor
@@ -32,15 +36,15 @@ public class DeviceToken extends BaseEntity {
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name="member_id", nullable=false)
+    @JoinColumn(name = "member_id", nullable = false)
     private Member member;
 
     @NotNull
-    @Column(nullable=false, length=200)
+    @Column(nullable = false, length = 200)
     private String token;
 
     @NotNull
-    @Column(nullable=false)
+    @Column(nullable = false)
     private boolean active;
 
     public void activate() {

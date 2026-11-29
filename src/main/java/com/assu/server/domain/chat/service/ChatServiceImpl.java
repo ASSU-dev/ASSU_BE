@@ -2,10 +2,16 @@ package com.assu.server.domain.chat.service;
 
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
+import com.assu.server.domain.chat.dto.ChatMessageDTO;
+import com.assu.server.domain.chat.dto.ChatRequestDTO;
+import com.assu.server.domain.chat.dto.ChatResponseDTO;
+import com.assu.server.domain.chat.dto.ChatRoomListResultDTO;
+import com.assu.server.domain.chat.dto.ChatRoomUpdateDTO;
+import com.assu.server.domain.chat.dto.MessageHandlingResultDTO;
 import com.assu.server.domain.chat.entity.ChattingRoom;
 import com.assu.server.domain.chat.entity.Message;
-import com.assu.server.domain.chat.repository.BlockRepository;
 import com.assu.server.domain.chat.entity.enums.ChatEventType;
+import com.assu.server.domain.chat.repository.BlockRepository;
 import com.assu.server.domain.chat.repository.ChatRepository;
 import com.assu.server.domain.chat.repository.MessageRepository;
 import com.assu.server.domain.common.enums.ActivationStatus;
@@ -21,26 +27,19 @@ import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
 import com.assu.server.global.exception.GeneralException;
 import com.assu.server.global.util.PresenceTracker;
+import com.assu.server.global.util.WebSocketBroadcaster;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.dao.DataIntegrityViolationException;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import com.assu.server.global.util.WebSocketBroadcaster;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import java.util.ArrayList;
-import java.util.List;
-import com.assu.server.domain.chat.dto.ChatRoomListResultDTO;
-import com.assu.server.domain.chat.dto.MessageHandlingResultDTO;
-import com.assu.server.domain.chat.dto.ChatRequestDTO;
-import com.assu.server.domain.chat.dto.ChatResponseDTO;
-import com.assu.server.domain.chat.dto.ChatMessageDTO;
-import com.assu.server.domain.chat.dto.ChatRoomUpdateDTO;
 
 @Slf4j
 @Service
@@ -59,7 +58,6 @@ public class ChatServiceImpl implements ChatService {
     private final MeterRegistry meterRegistry;
     private final TransactionTemplate transactionTemplate;
 
-
     @Override
     @Transactional(readOnly = true)
     public List<ChatRoomListResultDTO> getChatRoomList(Long memberId) {
@@ -69,12 +67,14 @@ public class ChatServiceImpl implements ChatService {
 
     // 제약 위반을 트랜잭션 안에서 잡으면 rollback-only가 되어 커밋에서 실패하므로, 롤백이 끝난 뒤 새 트랜잭션에서 기존 방을 조회한다.
     @Override
-    public ChatResponseDTO.CreateChatRoomResponseDTO createChatRoom(ChatRequestDTO.CreateChatRoomRequestDTO request, Long memberId) {
+    public ChatResponseDTO.CreateChatRoomResponseDTO createChatRoom(
+            ChatRequestDTO.CreateChatRoomRequestDTO request, Long memberId) {
         try {
             return transactionTemplate.execute(status -> findOrCreateChatRoom(request));
         } catch (DataIntegrityViolationException e) {
             ChatResponseDTO.CreateChatRoomResponseDTO existingRoom = transactionTemplate.execute(status -> {
-                ChattingRoom existing = chatRepository.findChattingRoomByAdminIdAndPartnerId(request.adminId(), request.partnerId());
+                ChattingRoom existing =
+                        chatRepository.findChattingRoomByAdminIdAndPartnerId(request.adminId(), request.partnerId());
                 return existing == null ? null : ChatResponseDTO.CreateChatRoomResponseDTO.fromExistingRoom(existing);
             });
             if (existingRoom == null) {
@@ -84,23 +84,28 @@ public class ChatServiceImpl implements ChatService {
         }
     }
 
-    private ChatResponseDTO.CreateChatRoomResponseDTO findOrCreateChatRoom(ChatRequestDTO.CreateChatRoomRequestDTO request) {
+    private ChatResponseDTO.CreateChatRoomResponseDTO findOrCreateChatRoom(
+            ChatRequestDTO.CreateChatRoomRequestDTO request) {
 
         Long adminId = request.adminId();
         Long partnerId = request.partnerId();
 
-        Admin admin = adminRepository.findByIdAndMember_DeletedAtIsNull(adminId)
+        Admin admin = adminRepository
+                .findByIdAndMember_DeletedAtIsNull(adminId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_ADMIN));
-        Partner partner = partnerRepository.findByIdAndMember_DeletedAtIsNull(partnerId)
+        Partner partner = partnerRepository
+                .findByIdAndMember_DeletedAtIsNull(partnerId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_PARTNER));
-        Store store = storeRepository.findByPartnerId(partnerId)
+        Store store = storeRepository
+                .findByPartnerId(partnerId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_STORE));
 
         if (!store.getPartner().getMember().getId().equals(partner.getMember().getId())) {
             throw new DatabaseException(ErrorStatus.NO_SUCH_STORE_WITH_THAT_PARTNER);
         }
 
-        ChattingRoom existChatRoom = chatRepository.findChattingRoomByAdminIdAndPartnerId(admin.getId(), partner.getId());
+        ChattingRoom existChatRoom =
+                chatRepository.findChattingRoomByAdminIdAndPartnerId(admin.getId(), partner.getId());
         if (existChatRoom != null) {
             return ChatResponseDTO.CreateChatRoomResponseDTO.fromExistingRoom(existChatRoom);
         }
@@ -115,17 +120,21 @@ public class ChatServiceImpl implements ChatService {
 
     @Override
     @Transactional
-    public MessageHandlingResultDTO handleMessage(ChatRequestDTO.ChatMessageRequestDTO request, Long authenticatedMemberId) {
+    public MessageHandlingResultDTO handleMessage(
+            ChatRequestDTO.ChatMessageRequestDTO request, Long authenticatedMemberId) {
         // 1. 유효성 검사 (기존 로직)
-        ChattingRoom room = chatRepository.findById(request.roomId())
+        ChattingRoom room = chatRepository
+                .findById(request.roomId())
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_ROOM));
         if (!request.senderId().equals(authenticatedMemberId)
                 || !isRoomParticipants(room, request.senderId(), request.receiverId())) {
             throw new DatabaseException(ErrorStatus.NO_MEMBER_IN_THE_ROOM);
         }
-        Member sender = memberRepository.findById(request.senderId())
+        Member sender = memberRepository
+                .findById(request.senderId())
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_MEMBER));
-        Member receiver = memberRepository.findById(request.receiverId())
+        Member receiver = memberRepository
+                .findById(request.receiverId())
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_MEMBER));
         if (sender.isWithdrawn() || receiver.isWithdrawn()) {
             throw new DatabaseException(ErrorStatus.NO_SUCH_MEMBER);
@@ -147,26 +156,24 @@ public class ChatServiceImpl implements ChatService {
         Message message = Message.toMessageEntity(request.message(), room, sender, receiver, unreadForSender);
         Message saved = messageRepository.saveAndFlush(message);
         incrementAfterCommit(meterRegistry.counter("chat.message.sent"));
-        log.info("saved message id={}, roomId={}, senderId={}, receiverId={}",
-                saved.getId(), room.getId(), sender.getId(), receiver.getId());
+        log.info(
+                "saved message id={}, roomId={}, senderId={}, receiverId={}",
+                saved.getId(),
+                room.getId(),
+                sender.getId(),
+                receiver.getId());
 
         ChatResponseDTO.SendMessageResponseDTO savedDTO = ChatResponseDTO.SendMessageResponseDTO.from(saved);
 
         // 4. 컨트롤러에서 가져온 비즈니스 로직 (수신자 부재 시)
         if (!receiverInRoom) {
             // 4-1. 안 읽은 수 계산
-            Long totalUnreadCount = messageRepository.countUnreadMessagesByRoomAndReceiver(
-                    request.roomId(),
-                    request.receiverId()
-            );
+            Long totalUnreadCount =
+                    messageRepository.countUnreadMessagesByRoomAndReceiver(request.roomId(), request.receiverId());
 
             // 4-2. 채팅방 목록 업데이트 DTO 생성
-            ChatRoomUpdateDTO updateDTO = ChatRoomUpdateDTO.of(
-                    request.roomId(),
-                    savedDTO.message(),
-                    savedDTO.sentAt(),
-                    totalUnreadCount
-            );
+            ChatRoomUpdateDTO updateDTO =
+                    ChatRoomUpdateDTO.of(request.roomId(), savedDTO.message(), savedDTO.sentAt(), totalUnreadCount);
 
             // 4-3. 발신자 이름 찾기 (기존 컨트롤러 로직)
             String senderName = sender.resolveName();
@@ -182,16 +189,18 @@ public class ChatServiceImpl implements ChatService {
         return MessageHandlingResultDTO.of(savedDTO);
     }
 
-
     @Override
     @Transactional
     public ChatResponseDTO.SendMessageResponseDTO sendGuideMessage(ChatRequestDTO.ChatMessageRequestDTO request) {
         // 유효성 검사
-        ChattingRoom room = chatRepository.findById(request.roomId())
+        ChattingRoom room = chatRepository
+                .findById(request.roomId())
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_ROOM));
-        Member sender = memberRepository.findById(request.senderId())
+        Member sender = memberRepository
+                .findById(request.senderId())
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_MEMBER));
-        Member receiver = memberRepository.findById(request.receiverId())
+        Member receiver = memberRepository
+                .findById(request.receiverId())
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_MEMBER));
 
         Message message = Message.toGuideMessageEntity(request.message(), room, sender, receiver);
@@ -210,26 +219,27 @@ public class ChatServiceImpl implements ChatService {
         List<Message> unreadMessages = messageRepository.findUnreadMessagesByRoomAndReceiver(roomId, memberId);
         List<Long> readMessagesIdList = new ArrayList<>();
 
-        for(Message unreadMessage : unreadMessages) {
+        for (Message unreadMessage : unreadMessages) {
             readMessagesIdList.add(unreadMessage.getId());
         }
         unreadMessages.forEach(Message::markAsRead);
 
         if (!readMessagesIdList.isEmpty()) {
-            ChatResponseDTO.ReadMessageResponseDTO receipt =
-                    new ChatResponseDTO.ReadMessageResponseDTO(ChatEventType.READ_RECEIPT, roomId, memberId, readMessagesIdList, unreadMessages.size(), true);
+            ChatResponseDTO.ReadMessageResponseDTO receipt = new ChatResponseDTO.ReadMessageResponseDTO(
+                    ChatEventType.READ_RECEIPT, roomId, memberId, readMessagesIdList, unreadMessages.size(), true);
             webSocketBroadcaster.sendAfterCommit("/sub/chat/" + roomId, receipt);
         }
 
-        return new ChatResponseDTO.ReadMessageResponseDTO(ChatEventType.READ_RECEIPT, roomId, memberId, readMessagesIdList, unreadMessages.size(), true);
+        return new ChatResponseDTO.ReadMessageResponseDTO(
+                ChatEventType.READ_RECEIPT, roomId, memberId, readMessagesIdList, unreadMessages.size(), true);
     }
 
     @Override
     @Transactional(readOnly = true)
     public ChatResponseDTO.ChatHistoryResponseDTO readHistory(Long roomId, Long memberId) {
 
-        ChattingRoom room = chatRepository.findById(roomId)
-                .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_ROOM));
+        ChattingRoom room =
+                chatRepository.findById(roomId).orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_ROOM));
 
         List<ChatMessageDTO> allMessages = messageRepository.findAllMessagesByRoomAndMemberId(room.getId(), memberId);
 
@@ -239,16 +249,18 @@ public class ChatServiceImpl implements ChatService {
     @Override
     @Transactional
     public ChatResponseDTO.LeaveChattingRoomResponseDTO leaveChattingRoom(Long roomId, Long memberId) {
-        Member member = memberRepository.findById(memberId)
+        Member member = memberRepository
+                .findById(memberId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_MEMBER));
 
-        ChattingRoom chattingRoom = chatRepository.findWithLockById(roomId)
+        ChattingRoom chattingRoom = chatRepository
+                .findWithLockById(roomId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_MEMBER_IN_THE_ROOM));
 
-        boolean isAdmin = chattingRoom.getAdmin() != null &&
-                chattingRoom.getAdmin().getMember().getId().equals(member.getId());
-        boolean isPartner = chattingRoom.getPartner() != null &&
-                chattingRoom.getPartner().getMember().getId().equals(member.getId());
+        boolean isAdmin = chattingRoom.getAdmin() != null
+                && chattingRoom.getAdmin().getMember().getId().equals(member.getId());
+        boolean isPartner = chattingRoom.getPartner() != null
+                && chattingRoom.getPartner().getMember().getId().equals(member.getId());
 
         if (isAdmin) {
             chattingRoom.removeAdmin();

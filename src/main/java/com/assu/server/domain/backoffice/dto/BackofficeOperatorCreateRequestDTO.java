@@ -7,18 +7,11 @@ import jakarta.validation.constraints.Size;
 
 @Schema(description = "백오피스 운영자 생성 요청")
 public record BackofficeOperatorCreateRequestDTO(
-        @Schema(description = "이메일", example = "ops@assu.app")
-        @Email
-        @NotBlank
+        @Schema(description = "이메일", example = "ops@assu.app") @Email @NotBlank
         String email,
 
-        @Schema(description = "비밀번호", example = "P@ssw0rd!")
-        @Size(min = 8, max = 72)
-        @NotBlank
+        @Schema(description = "비밀번호", example = "P@ssw0rd!") @Size(min = 8, max = 72) @NotBlank
         String password,
 
-        @Schema(description = "운영자 이름", example = "플랫폼 운영자")
-        @NotBlank
-        String name
-) {
-}
+        @Schema(description = "운영자 이름", example = "플랫폼 운영자") @NotBlank
+        String name) {}

@@ -7,13 +7,13 @@ import org.springframework.modulith.docs.Documenter;
 
 class ModuleDocumentationTest {
 
-	@Test
-	void writeModuleDocumentation() {
-		ApplicationModules modules = ApplicationModules.of(ServerApplication.class);
+    @Test
+    void writeModuleDocumentation() {
+        ApplicationModules modules = ApplicationModules.of(ServerApplication.class);
 
-		new Documenter(modules)
-			.writeModulesAsPlantUml()
-			.writeIndividualModulesAsPlantUml()
-			.writeModuleCanvases();
-	}
+        new Documenter(modules)
+                .writeModulesAsPlantUml()
+                .writeIndividualModulesAsPlantUml()
+                .writeModuleCanvases();
+    }
 }

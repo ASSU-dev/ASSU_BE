@@ -1,12 +1,11 @@
 package com.assu.server.infra.discord;
 
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
-
-import java.util.Map;
 
 @Slf4j
 @Component
@@ -26,7 +25,8 @@ public class DiscordNotifier {
             return;
         }
         try {
-            restClient.post()
+            restClient
+                    .post()
                     .uri(serviceAlertWebhookUrl)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("content", message))

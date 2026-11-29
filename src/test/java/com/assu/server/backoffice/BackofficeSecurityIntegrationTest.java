@@ -1,11 +1,18 @@
 package com.assu.server.backoffice;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.auth.entity.CommonAuth;
 import com.assu.server.domain.auth.entity.enums.AuthRealm;
 import com.assu.server.domain.auth.repository.CommonAuthRepository;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
-import com.assu.server.global.apiPayload.code.status.ErrorStatus;
-import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.backoffice.entity.BackofficeUser;
 import com.assu.server.domain.backoffice.repository.BackofficeAuditLogRepository;
 import com.assu.server.domain.backoffice.repository.BackofficeUserRepository;
@@ -14,13 +21,15 @@ import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
-import com.assu.server.domain.student.entity.Student;
-import com.assu.server.domain.student.service.StudentServiceImpl;
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
+import com.assu.server.domain.student.entity.Student;
+import com.assu.server.domain.student.service.StudentServiceImpl;
+import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.support.CommonMockConfig;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,22 +37,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.http.MediaType;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.MockMvc;
-
-import java.time.LocalDateTime;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -92,24 +91,18 @@ class BackofficeSecurityIntegrationTest {
     void backofficeTokenCanAccessSyncEndpoint() throws Exception {
         Member backofficeMember = createBackofficeMember("backoffice@test.com", "Operator");
         String accessToken = jwtUtil.issueBackofficeTokens(
-                backofficeMember.getId(),
-                "backoffice@test.com",
-                UserRole.BACKOFFICE,
-                AuthRealm.COMMON.name()
-        ).accessToken();
+                        backofficeMember.getId(), "backoffice@test.com", UserRole.BACKOFFICE, AuthRealm.COMMON.name())
+                .accessToken();
 
-        mockMvc.perform(post("/backoffice/students/sync")
-                        .header("Authorization", "Bearer " + accessToken))
+        mockMvc.perform(post("/backoffice/students/sync").header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk());
 
         verify(studentService).syncUserPapersForAllStudents();
-        assertThat(backofficeAuditLogRepository.findAll())
-                .singleElement()
-                .satisfies(log -> {
-                    assertThat(log.getAction()).isEqualTo("STUDENT_SYNC");
-                    assertThat(log.getBackofficeMemberId()).isEqualTo(backofficeMember.getId());
-                    assertThat(log.getRequestUri()).isEqualTo("/backoffice/students/sync");
-                });
+        assertThat(backofficeAuditLogRepository.findAll()).singleElement().satisfies(log -> {
+            assertThat(log.getAction()).isEqualTo("STUDENT_SYNC");
+            assertThat(log.getBackofficeMemberId()).isEqualTo(backofficeMember.getId());
+            assertThat(log.getRequestUri()).isEqualTo("/backoffice/students/sync");
+        });
     }
 
     @Test
@@ -117,14 +110,10 @@ class BackofficeSecurityIntegrationTest {
     void studentTokenCannotAccessBackofficeEndpoint() throws Exception {
         Member student = createStudentMember("student@test.com");
         String accessToken = jwtUtil.issueTokens(
-                student.getId(),
-                "student@test.com",
-                UserRole.STUDENT,
-                AuthRealm.COMMON.name()
-        ).accessToken();
+                        student.getId(), "student@test.com", UserRole.STUDENT, AuthRealm.COMMON.name())
+                .accessToken();
 
-        mockMvc.perform(post("/backoffice/students/sync")
-                        .header("Authorization", "Bearer " + accessToken))
+        mockMvc.perform(post("/backoffice/students/sync").header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(ErrorStatus.JWT_AUDIENCE_MISMATCH.getCode()))
                 .andExpect(jsonPath("$.message").value(ErrorStatus.JWT_AUDIENCE_MISMATCH.getMessage()));
@@ -137,14 +126,10 @@ class BackofficeSecurityIntegrationTest {
     void adminTokenCannotAccessBackofficeEndpoint() throws Exception {
         Member admin = createAdminMember("admin@test.com");
         String accessToken = jwtUtil.issueTokens(
-                admin.getId(),
-                "admin@test.com",
-                UserRole.ADMIN,
-                AuthRealm.COMMON.name()
-        ).accessToken();
+                        admin.getId(), "admin@test.com", UserRole.ADMIN, AuthRealm.COMMON.name())
+                .accessToken();
 
-        mockMvc.perform(post("/backoffice/students/sync")
-                        .header("Authorization", "Bearer " + accessToken))
+        mockMvc.perform(post("/backoffice/students/sync").header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(ErrorStatus.JWT_AUDIENCE_MISMATCH.getCode()))
                 .andExpect(jsonPath("$.message").value(ErrorStatus.JWT_AUDIENCE_MISMATCH.getMessage()));
@@ -158,11 +143,8 @@ class BackofficeSecurityIntegrationTest {
         Member backofficeMember = createBackofficeMember("operator@test.com", "Operator");
         Member partnerMember = createPartnerMember("partner@test.com", ActivationStatus.SUSPEND);
         String accessToken = jwtUtil.issueBackofficeTokens(
-                backofficeMember.getId(),
-                "operator@test.com",
-                UserRole.BACKOFFICE,
-                AuthRealm.COMMON.name()
-        ).accessToken();
+                        backofficeMember.getId(), "operator@test.com", UserRole.BACKOFFICE, AuthRealm.COMMON.name())
+                .accessToken();
 
         mockMvc.perform(patch("/backoffice/members/{memberId}/approve", partnerMember.getId())
                         .header("Authorization", "Bearer " + accessToken))
@@ -171,13 +153,11 @@ class BackofficeSecurityIntegrationTest {
         Member updated = memberRepository.findById(partnerMember.getId()).orElseThrow();
         assertThat(updated.getIsActivated()).isEqualTo(ActivationStatus.ACTIVE);
 
-        assertThat(backofficeAuditLogRepository.findAll())
-                .singleElement()
-                .satisfies(log -> {
-                    assertThat(log.getAction()).isEqualTo("MEMBER_APPROVE");
-                    assertThat(log.getTargetResourceId()).isEqualTo(String.valueOf(partnerMember.getId()));
-                    assertThat(log.getBackofficeMemberId()).isEqualTo(backofficeMember.getId());
-                });
+        assertThat(backofficeAuditLogRepository.findAll()).singleElement().satisfies(log -> {
+            assertThat(log.getAction()).isEqualTo("MEMBER_APPROVE");
+            assertThat(log.getTargetResourceId()).isEqualTo(String.valueOf(partnerMember.getId()));
+            assertThat(log.getBackofficeMemberId()).isEqualTo(backofficeMember.getId());
+        });
     }
 
     @Test
@@ -186,11 +166,8 @@ class BackofficeSecurityIntegrationTest {
         Member student = createStudentMember("student2@test.com");
         Member partnerMember = createPartnerMember("partner2@test.com", ActivationStatus.SUSPEND);
         String accessToken = jwtUtil.issueTokens(
-                student.getId(),
-                "student2@test.com",
-                UserRole.STUDENT,
-                AuthRealm.COMMON.name()
-        ).accessToken();
+                        student.getId(), "student2@test.com", UserRole.STUDENT, AuthRealm.COMMON.name())
+                .accessToken();
 
         mockMvc.perform(patch("/backoffice/members/{memberId}/approve", partnerMember.getId())
                         .header("Authorization", "Bearer " + accessToken))
@@ -208,11 +185,8 @@ class BackofficeSecurityIntegrationTest {
         memberRepository.save(partnerMember);
 
         String accessToken = jwtUtil.issueBackofficeTokens(
-                backofficeMember.getId(),
-                "operator2@test.com",
-                UserRole.BACKOFFICE,
-                AuthRealm.COMMON.name()
-        ).accessToken();
+                        backofficeMember.getId(), "operator2@test.com", UserRole.BACKOFFICE, AuthRealm.COMMON.name())
+                .accessToken();
 
         mockMvc.perform(patch("/backoffice/members/{memberId}/restore", partnerMember.getId())
                         .header("Authorization", "Bearer " + accessToken))
@@ -247,14 +221,10 @@ class BackofficeSecurityIntegrationTest {
         Member backofficeMember = createBackofficeMember("operator3@test.com", "Operator3");
         createPartnerMember("partner4@test.com", ActivationStatus.SUSPEND);
         String accessToken = jwtUtil.issueBackofficeTokens(
-                backofficeMember.getId(),
-                "operator3@test.com",
-                UserRole.BACKOFFICE,
-                AuthRealm.COMMON.name()
-        ).accessToken();
+                        backofficeMember.getId(), "operator3@test.com", UserRole.BACKOFFICE, AuthRealm.COMMON.name())
+                .accessToken();
 
-        mockMvc.perform(get("/backoffice/members")
-                        .header("Authorization", "Bearer " + accessToken))
+        mockMvc.perform(get("/backoffice/members").header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk());
     }
 
@@ -345,10 +315,8 @@ class BackofficeSecurityIntegrationTest {
                 .lastLoginAt(LocalDateTime.now())
                 .build());
 
-        backofficeUserRepository.save(BackofficeUser.builder()
-                .member(member)
-                .name(name)
-                .build());
+        backofficeUserRepository.save(
+                BackofficeUser.builder().member(member).name(name).build());
 
         return memberRepository.findById(member.getId()).orElseThrow();
     }
@@ -368,10 +336,7 @@ class BackofficeSecurityIntegrationTest {
                 .lastLoginAt(LocalDateTime.now())
                 .build());
 
-        member.linkProfile(Student.builder()
-                .member(member)
-                .name("Test Student")
-                .build());
+        member.linkProfile(Student.builder().member(member).name("Test Student").build());
 
         return memberRepository.save(member);
     }

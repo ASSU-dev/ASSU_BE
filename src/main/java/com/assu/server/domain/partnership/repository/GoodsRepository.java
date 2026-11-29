@@ -1,12 +1,11 @@
 package com.assu.server.domain.partnership.repository;
 
 import com.assu.server.domain.partnership.entity.Goods;
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import java.util.List;
 
 public interface GoodsRepository extends JpaRepository<Goods, Long> {
 

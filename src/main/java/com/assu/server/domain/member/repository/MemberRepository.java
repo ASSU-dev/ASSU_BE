@@ -1,14 +1,13 @@
 package com.assu.server.domain.member.repository;
 
-import java.time.LocalDateTime;
-import java.util.Collection;
-import java.util.List;
-import java.util.Optional;
-
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
 import jakarta.persistence.LockModeType;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -22,9 +21,18 @@ import org.springframework.stereotype.Repository;
 public interface MemberRepository extends JpaRepository<Member, Long> {
     Optional<Member> findMemberById(Long id);
 
-    @EntityGraph(attributePaths = {"studentProfile", "adminProfile", "partnerProfile", "backofficeProfile", "ssuAuth", "commonAuth"})
+    @EntityGraph(
+            attributePaths = {
+                "studentProfile",
+                "adminProfile",
+                "partnerProfile",
+                "backofficeProfile",
+                "ssuAuth",
+                "commonAuth"
+            })
     @Query("SELECT m FROM Member m WHERE m.id = :id")
     Optional<Member> findWithProfilesById(@Param("id") Long id);
+
     List<Member> findByDeletedAtBefore(LocalDateTime deletedAt);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -37,9 +45,16 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Query("SELECT m.id FROM Member m WHERE m.role = :role")
     List<Long> findIdsByRole(@Param("role") UserRole role);
 
-    @EntityGraph(attributePaths = {"studentProfile", "adminProfile", "partnerProfile", "backofficeProfile", "ssuAuth", "commonAuth"})
-    @Query(
-            value = """
+    @EntityGraph(
+            attributePaths = {
+                "studentProfile",
+                "adminProfile",
+                "partnerProfile",
+                "backofficeProfile",
+                "ssuAuth",
+                "commonAuth"
+            })
+    @Query(value = """
                     SELECT m FROM Member m
                     WHERE m.role <> com.assu.server.domain.common.enums.UserRole.BACKOFFICE
                       AND (:role IS NULL OR m.role = :role)
@@ -49,8 +64,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
                         OR (:deletedFilter = TRUE AND m.deletedAt IS NOT NULL)
                         OR (:deletedFilter = FALSE AND m.deletedAt IS NULL)
                       )
-                    """,
-            countQuery = """
+                    """, countQuery = """
                     SELECT COUNT(m) FROM Member m
                     WHERE m.role <> com.assu.server.domain.common.enums.UserRole.BACKOFFICE
                       AND (:role IS NULL OR m.role = :role)
@@ -60,14 +74,12 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
                         OR (:deletedFilter = TRUE AND m.deletedAt IS NOT NULL)
                         OR (:deletedFilter = FALSE AND m.deletedAt IS NULL)
                       )
-                    """
-    )
+                    """)
     Page<Member> searchMemberSummaries(
             @Param("role") UserRole role,
             @Param("status") ActivationStatus status,
             @Param("deletedFilter") Boolean deletedFilter,
-            Pageable pageable
-    );
+            Pageable pageable);
 
     @Query("""
             SELECT m FROM Member m

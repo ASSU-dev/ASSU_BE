@@ -11,9 +11,7 @@ public class KakaoWebClientConfig {
 
     @Bean
     public WebClient kakaoWebClient(
-            @Value("${kakao.base-url}") String baseUrl,
-            @Value("${kakao.rest-api-key}") String apiKey
-    ) {
+            @Value("${kakao.base-url}") String baseUrl, @Value("${kakao.rest-api-key}") String apiKey) {
         return WebClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "KakaoAK " + apiKey)

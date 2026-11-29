@@ -1,21 +1,20 @@
 package com.assu.server.domain.auth.service;
 
+import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.deviceToken.repository.DeviceTokenRepository;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
-import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import io.jsonwebtoken.Claims;
-import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Service
@@ -43,7 +42,8 @@ public class WithdrawalServiceImpl implements WithdrawalService {
 
     @Override
     public void withdrawMember(Long memberId) {
-        Member member = memberRepository.findById(memberId)
+        Member member = memberRepository
+                .findById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
         withdrawMember(member);
     }
@@ -61,8 +61,7 @@ public class WithdrawalServiceImpl implements WithdrawalService {
             paperRepository.deactivateByPartnerWithdrawal(
                     member.getId(),
                     List.of(ActivationStatus.ACTIVE, ActivationStatus.SUSPEND, ActivationStatus.BLANK),
-                    ActivationStatus.INACTIVE
-            );
+                    ActivationStatus.INACTIVE);
         }
 
         deviceTokenRepository.deleteAllByMemberId(member.getId());

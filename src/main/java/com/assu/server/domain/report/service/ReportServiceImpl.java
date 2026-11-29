@@ -7,26 +7,25 @@ import com.assu.server.domain.report.dto.ReportResponseDTO;
 import com.assu.server.domain.report.entity.Report;
 import com.assu.server.domain.report.entity.enums.ReportStatus;
 import com.assu.server.domain.report.entity.enums.ReportTargetType;
+import com.assu.server.domain.report.event.ReportProcessedEvent;
+import com.assu.server.domain.report.exception.ReportException;
 import com.assu.server.domain.report.repository.ReportRepository;
 import com.assu.server.domain.review.entity.Review;
 import com.assu.server.domain.review.repository.ReviewRepository;
+import com.assu.server.domain.student.entity.Student;
 import com.assu.server.domain.suggestion.entity.Suggestion;
 import com.assu.server.domain.suggestion.repository.SuggestionRepository;
-import com.assu.server.domain.report.exception.ReportException;
-import com.assu.server.domain.report.event.ReportProcessedEvent;
-import com.assu.server.domain.student.entity.Student;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.infra.discord.DiscordNotifier;
-import org.springframework.context.ApplicationEventPublisher;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import java.util.function.Supplier;
 
 @Slf4j
 @Service
@@ -42,14 +41,14 @@ public class ReportServiceImpl implements ReportService {
     private final TransactionTemplate transactionTemplate;
 
     @Override
-    public ReportResponseDTO.CreateReportResponse reportContent(Long reporterId,
-            ReportRequestDTO.CreateContentReportRequest request) {
+    public ReportResponseDTO.CreateReportResponse reportContent(
+            Long reporterId, ReportRequestDTO.CreateContentReportRequest request) {
         return createTranslatingDuplicate(() -> createContentReport(reporterId, request));
     }
 
     @Override
-    public ReportResponseDTO.CreateReportResponse reportStudent(Long reporterId,
-            ReportRequestDTO.CreateStudentReportRequest request) {
+    public ReportResponseDTO.CreateReportResponse reportStudent(
+            Long reporterId, ReportRequestDTO.CreateStudentReportRequest request) {
         return createTranslatingDuplicate(() -> createStudentReport(reporterId, request));
     }
 
@@ -59,23 +58,25 @@ public class ReportServiceImpl implements ReportService {
         try {
             return transactionTemplate.execute(status -> creation.get());
         } catch (DataIntegrityViolationException e) {
-            log.warn("[Report] 동시 중복 신고로 unique 제약 위반: {}", e.getMostSpecificCause().getMessage());
+            log.warn(
+                    "[Report] 동시 중복 신고로 unique 제약 위반: {}",
+                    e.getMostSpecificCause().getMessage());
             throw new ReportException(ErrorStatus.REPORT_DUPLICATE);
         }
     }
 
-    private ReportResponseDTO.CreateReportResponse createContentReport(Long reporterId,
-            ReportRequestDTO.CreateContentReportRequest request) {
+    private ReportResponseDTO.CreateReportResponse createContentReport(
+            Long reporterId, ReportRequestDTO.CreateContentReportRequest request) {
         // 신고자 존재 확인
-        Member reporter = memberRepository.findById(reporterId)
-                .orElseThrow(() -> new ReportException(ErrorStatus.NO_MEMBER));
+        Member reporter =
+                memberRepository.findById(reporterId).orElseThrow(() -> new ReportException(ErrorStatus.NO_MEMBER));
 
         // 신고 대상 존재 확인 및 자기 자신 신고 방지
         validateContentReportTarget(reporterId, request.targetType(), request.targetId());
 
         // 중복 신고 확인
-        if (reportRepository.existsByReporterIdAndTargetTypeAndTargetId(reporterId, request.targetType(),
-                request.targetId())) {
+        if (reportRepository.existsByReporterIdAndTargetTypeAndTargetId(
+                reporterId, request.targetType(), request.targetId())) {
             throw new ReportException(ErrorStatus.REPORT_DUPLICATE);
         }
 
@@ -93,32 +94,25 @@ public class ReportServiceImpl implements ReportService {
 
         // 신고 생성 이벤트 발행
         eventPublisher.publishEvent(new ReportProcessedEvent(
-                savedReport.getId(),
-                savedReport.getTargetType(),
-                savedReport.getTargetId(),
-                savedReport.getStatus()));
+                savedReport.getId(), savedReport.getTargetType(), savedReport.getTargetId(), savedReport.getStatus()));
 
         runAfterCommit(() -> discordNotifier.send("🚨 새 신고가 접수되었습니다. 백오피스에서 확인해 주세요."));
 
         return ReportResponseDTO.CreateReportResponse.of(savedReport.getId());
     }
 
-    private ReportResponseDTO.CreateReportResponse createStudentReport(Long reporterId,
-            ReportRequestDTO.CreateStudentReportRequest request) {
+    private ReportResponseDTO.CreateReportResponse createStudentReport(
+            Long reporterId, ReportRequestDTO.CreateStudentReportRequest request) {
         // 신고자 존재 확인
-        Member reporter = memberRepository.findById(reporterId)
-                .orElseThrow(() -> new ReportException(ErrorStatus.NO_MEMBER));
+        Member reporter =
+                memberRepository.findById(reporterId).orElseThrow(() -> new ReportException(ErrorStatus.NO_MEMBER));
 
         // 신고 대상 존재 확인 및 자기 자신 신고 방지
-        Student reportedStudent = validateStudentReportTarget(reporterId, request.targetType(),
-                request.targetId());
+        Student reportedStudent = validateStudentReportTarget(reporterId, request.targetType(), request.targetId());
 
         // 중복 신고 확인 (작성자 기준)
         if (reportRepository.existsByReporterIdAndTargetTypeAndTargetId(
-                reporterId,
-                ReportTargetType.STUDENT_USER,
-                reportedStudent.getId())
-        ) {
+                reporterId, ReportTargetType.STUDENT_USER, reportedStudent.getId())) {
             throw new ReportException(ErrorStatus.REPORT_DUPLICATE);
         }
 
@@ -136,10 +130,7 @@ public class ReportServiceImpl implements ReportService {
 
         // 신고 생성 이벤트 발행
         eventPublisher.publishEvent(new ReportProcessedEvent(
-                savedReport.getId(),
-                savedReport.getTargetType(),
-                savedReport.getTargetId(),
-                savedReport.getStatus()));
+                savedReport.getId(), savedReport.getTargetType(), savedReport.getTargetId(), savedReport.getStatus()));
 
         runAfterCommit(() -> discordNotifier.send("🚨 새 신고가 접수되었습니다. 백오피스에서 확인해 주세요."));
 
@@ -163,14 +154,16 @@ public class ReportServiceImpl implements ReportService {
     private void validateContentReportTarget(Long reporterId, ReportTargetType targetType, Long targetId) {
         switch (targetType) {
             case REVIEW:
-                Review review = reviewRepository.findById(targetId)
+                Review review = reviewRepository
+                        .findById(targetId)
                         .orElseThrow(() -> new ReportException(ErrorStatus.NO_SUCH_MEMBER));
                 if (reporterId.equals(review.getStudent().getId())) {
                     throw new ReportException(ErrorStatus.REVIEW_REPORT_SELF_NOT_ALLOWED);
                 }
                 break;
             case SUGGESTION:
-                Suggestion suggestion = suggestionRepository.findById(targetId)
+                Suggestion suggestion = suggestionRepository
+                        .findById(targetId)
                         .orElseThrow(() -> new ReportException(ErrorStatus.NO_SUCH_SUGGESTION));
                 if (reporterId.equals(suggestion.getStudent().getId())) {
                     throw new ReportException(ErrorStatus.SUGGESTION_REPORT_SELF_NOT_ALLOWED);
@@ -187,12 +180,14 @@ public class ReportServiceImpl implements ReportService {
 
         switch (targetType) {
             case REVIEW:
-                Review review = reviewRepository.findById(targetId)
+                Review review = reviewRepository
+                        .findById(targetId)
                         .orElseThrow(() -> new ReportException(ErrorStatus.NO_SUCH_MEMBER));
                 student = review.getStudent();
                 break;
             case SUGGESTION:
-                Suggestion suggestion = suggestionRepository.findById(targetId)
+                Suggestion suggestion = suggestionRepository
+                        .findById(targetId)
                         .orElseThrow(() -> new ReportException(ErrorStatus.NO_SUCH_SUGGESTION));
                 student = suggestion.getStudent();
                 break;

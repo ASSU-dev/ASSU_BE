@@ -1,8 +1,3 @@
 package com.assu.server.domain.admin.dto;
 
-public record StoreUsageWithPaperDTO(
-        Long paperId,
-        Long storeId,
-        String storeName,
-        Long usageCount
-) {}
+public record StoreUsageWithPaperDTO(Long paperId, Long storeId, String storeName, Long usageCount) {}

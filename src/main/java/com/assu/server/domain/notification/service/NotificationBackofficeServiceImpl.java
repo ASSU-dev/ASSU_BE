@@ -2,6 +2,9 @@ package com.assu.server.domain.notification.service;
 
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
+import com.assu.server.domain.notification.entity.Notification;
+import com.assu.server.domain.notification.entity.NotificationOutbox;
+import com.assu.server.domain.notification.entity.OutboxCreatedEvent;
 import com.assu.server.domain.notification.entity.enums.NotificationType;
 import com.assu.server.domain.notification.repository.NotificationOutboxRepository;
 import com.assu.server.domain.notification.repository.NotificationRepository;
@@ -12,9 +15,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import com.assu.server.domain.notification.entity.Notification;
-import com.assu.server.domain.notification.entity.NotificationOutbox;
-import com.assu.server.domain.notification.entity.OutboxCreatedEvent;
 
 @Service
 @RequiredArgsConstructor
@@ -28,7 +28,8 @@ public class NotificationBackofficeServiceImpl implements NotificationBackoffice
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void createAndQueue(Long receiverId, String title, String body, String deepLink) {
-        Member member = memberRepository.findMemberById(receiverId)
+        Member member = memberRepository
+                .findMemberById(receiverId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         Notification notification = Notification.builder()
@@ -52,7 +53,6 @@ public class NotificationBackofficeServiceImpl implements NotificationBackoffice
                 NotificationType.BACKOFFICE.name(),
                 null,
                 notification.getDeeplink(),
-                notification.getId()
-        ));
+                notification.getId()));
     }
 }

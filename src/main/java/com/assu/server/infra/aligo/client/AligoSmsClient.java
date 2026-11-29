@@ -45,25 +45,30 @@ public class AligoSmsClient {
         params.add("msg_type", "SMS");
         params.add("destination", phoneNumber + "|" + name);
 
-        String body = webClient.post()
+        String body = webClient
+                .post()
                 .uri(SEND_URL)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(BodyInserters.fromFormData(params))
                 .retrieve()
                 .onStatus(
                         status -> status.is4xxClientError() || status.is5xxServerError(),
-                        clientResponse -> clientResponse.bodyToMono(String.class)
+                        clientResponse -> clientResponse
+                                .bodyToMono(String.class)
                                 .defaultIfEmpty("")
                                 .flatMap(errorBody -> {
-                                    log.error("Aligo API 호출 실패. status={}, body={}", clientResponse.statusCode(), errorBody);
+                                    log.error(
+                                            "Aligo API 호출 실패. status={}, body={}",
+                                            clientResponse.statusCode(),
+                                            errorBody);
                                     return Mono.error(new AligoException(ErrorStatus.FAILED_TO_SEND_SMS));
-                                })
-                )
+                                }))
                 .bodyToMono(String.class)
                 .block();
 
         try {
-            return objectMapper.readerFor(AligoSendResponse.class)
+            return objectMapper
+                    .readerFor(AligoSendResponse.class)
                     .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                     .readValue(body);
         } catch (Exception e) {
@@ -72,4 +77,3 @@ public class AligoSmsClient {
         }
     }
 }
-

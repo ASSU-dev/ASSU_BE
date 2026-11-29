@@ -5,8 +5,7 @@ public final class LogMaskUtil {
     private static final int VISIBLE_PREFIX_LENGTH = 4;
     private static final String MASK = "[MASKED]";
 
-    private LogMaskUtil() {
-    }
+    private LogMaskUtil() {}
 
     public static String mask(String value) {
         if (value == null) {

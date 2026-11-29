@@ -23,7 +23,8 @@ public class BackofficeSuggestionServiceImpl implements BackofficeSuggestionServ
     private final SuggestionRepository suggestionRepository;
 
     @Override
-    public PageResponseDTO<BackofficeSuggestionResponseDTO> getSuggestions(SuggestionCheckFilter checkFilter, String keyword, int page, int size) {
+    public PageResponseDTO<BackofficeSuggestionResponseDTO> getSuggestions(
+            SuggestionCheckFilter checkFilter, String keyword, int page, int size) {
         if (page < 1) throw new GeneralException(ErrorStatus.PAGE_UNDER_ONE);
         if (size < 1 || size > 200) throw new GeneralException(ErrorStatus.PAGE_SIZE_INVALID);
 
@@ -32,16 +33,16 @@ public class BackofficeSuggestionServiceImpl implements BackofficeSuggestionServ
         boolean includeUnchecked = checkFilter != SuggestionCheckFilter.CHECKED;
         String normalizedKeyword = (keyword == null || keyword.isBlank()) ? null : keyword.strip();
 
-        return PageResponseDTO.of(
-                suggestionRepository.findForBackoffice(includeChecked, includeUnchecked, normalizedKeyword, pageable)
-                        .map(BackofficeSuggestionResponseDTO::from)
-        );
+        return PageResponseDTO.of(suggestionRepository
+                .findForBackoffice(includeChecked, includeUnchecked, normalizedKeyword, pageable)
+                .map(BackofficeSuggestionResponseDTO::from));
     }
 
     @Override
     @Transactional
     public BackofficeSuggestionResponseDTO check(Long suggestionId) {
-        Suggestion suggestion = suggestionRepository.findById(suggestionId)
+        Suggestion suggestion = suggestionRepository
+                .findById(suggestionId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_SUGGESTION));
         suggestion.check();
         return BackofficeSuggestionResponseDTO.from(suggestion);

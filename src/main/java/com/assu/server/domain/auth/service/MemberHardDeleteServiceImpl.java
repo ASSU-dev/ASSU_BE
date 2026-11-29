@@ -1,7 +1,5 @@
 package com.assu.server.domain.auth.service;
 
-import com.assu.server.global.apiPayload.code.status.ErrorStatus;
-import com.assu.server.global.exception.GeneralException;
 import com.assu.server.domain.admin.repository.StudentAdminRepository;
 import com.assu.server.domain.appreview.repository.AppReviewRepository;
 import com.assu.server.domain.certification.repository.AssociateCertificationRepository;
@@ -25,8 +23,13 @@ import com.assu.server.domain.student.repository.PartnershipUsageRepository;
 import com.assu.server.domain.student.repository.StampEventApplicantRepository;
 import com.assu.server.domain.student.repository.UserPaperRepository;
 import com.assu.server.domain.suggestion.repository.SuggestionRepository;
+import com.assu.server.global.apiPayload.code.status.ErrorStatus;
+import com.assu.server.global.exception.GeneralException;
 import com.assu.server.infra.s3.AmazonS3Manager;
 import com.assu.server.infra.s3.ImageCdnManager;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -34,10 +37,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 @Slf4j
 @Service
@@ -71,8 +70,10 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean hardDeleteMember(Long memberId, LocalDateTime deletedBefore) {
-        Member member = memberRepository.findWithLockById(memberId)
-                .orElseThrow(() -> new GeneralException(ErrorStatus._INTERNAL_SERVER_ERROR, "삭제 대상 회원을 찾을 수 없습니다. memberId=" + memberId));
+        Member member = memberRepository
+                .findWithLockById(memberId)
+                .orElseThrow(() -> new GeneralException(
+                        ErrorStatus._INTERNAL_SERVER_ERROR, "삭제 대상 회원을 찾을 수 없습니다. memberId=" + memberId));
 
         // 대상 목록 조회 후 로그인·재가입으로 복구됐을 수 있으므로 락을 잡은 상태에서 다시 확인한다
         if (!member.isWithdrawn() || !member.getDeletedAt().isBefore(deletedBefore)) {
@@ -81,8 +82,10 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
         }
 
         if (hasUndeletableCoreResource(member)) {
-            log.warn("탈퇴 회원 하드 삭제 스킵: 핵심 리소스(Store/Paper/ChattingRoom) 보유. memberId={}, role={}",
-                    memberId, member.getRole());
+            log.warn(
+                    "탈퇴 회원 하드 삭제 스킵: 핵심 리소스(Store/Paper/ChattingRoom) 보유. memberId={}, role={}",
+                    memberId,
+                    member.getRole());
             return false;
         }
 
@@ -142,8 +145,7 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
                     || reviewRepository.existsByPartnerId(member.getId());
         }
         if (member.getRole() == UserRole.ADMIN) {
-            return paperRepository.existsByAdmin_Id(member.getId())
-                    || chatRepository.existsByAdmin_Id(member.getId());
+            return paperRepository.existsByAdmin_Id(member.getId()) || chatRepository.existsByAdmin_Id(member.getId());
         }
         return false;
     }

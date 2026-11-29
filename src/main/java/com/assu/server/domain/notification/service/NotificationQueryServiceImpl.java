@@ -12,6 +12,10 @@ import com.assu.server.domain.notification.repository.NotificationSettingReposit
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
 import com.assu.server.global.exception.GeneralException;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -19,11 +23,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.EnumSet;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Set;
 
 @Service
 @Transactional(readOnly = true)
@@ -36,33 +35,34 @@ public class NotificationQueryServiceImpl implements NotificationQueryService {
     @Override
     public Map<String, Object> getNotifications(String status, int page, int size, Long memberId) {
         validateParams(page, size, memberId);
-        
+
         boolean unreadOnly = "unread".equalsIgnoreCase(status);
         Pageable pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "id"));
-        
+
         Page<Notification> rawPage = unreadOnly
-                ? notificationRepository.findByReceiverIdAndIsReadFalseAndTypeNot(memberId, NotificationType.CHAT, pageable)
+                ? notificationRepository.findByReceiverIdAndIsReadFalseAndTypeNot(
+                        memberId, NotificationType.CHAT, pageable)
                 : notificationRepository.findByReceiverIdAndTypeNot(memberId, NotificationType.CHAT, pageable);
 
         Page<NotificationResponseDTO> p = rawPage.map(NotificationResponseDTO::from);
 
         return Map.of(
-            "items", p.getContent(),
-            "page", p.getNumber() + 1,
-            "size", p.getSize(),
-            "totalPages", p.getTotalPages(),
-            "totalElements", p.getTotalElements()
-        );
+                "items", p.getContent(),
+                "page", p.getNumber() + 1,
+                "size", p.getSize(),
+                "totalPages", p.getTotalPages(),
+                "totalElements", p.getTotalElements());
     }
 
     @Override
     public NotificationSettingsResponseDTO loadSettings(Long memberId) {
-        Member member = memberRepository.findMemberById(memberId)
+        Member member = memberRepository
+                .findMemberById(memberId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         Set<NotificationType> visible = getVisibleTypes(member.getRole());
         Map<String, Boolean> settings = buildSettings(memberId, visible);
-        
+
         return new NotificationSettingsResponseDTO(settings);
     }
 
@@ -79,7 +79,9 @@ public class NotificationQueryServiceImpl implements NotificationQueryService {
 
     private Set<NotificationType> getVisibleTypes(UserRole role) {
         return switch (role) {
-            case ADMIN -> EnumSet.of(NotificationType.CHAT, NotificationType.PARTNER_SUGGESTION, NotificationType.PARTNER_PROPOSAL);
+            case ADMIN ->
+                EnumSet.of(
+                        NotificationType.CHAT, NotificationType.PARTNER_SUGGESTION, NotificationType.PARTNER_PROPOSAL);
             case PARTNER -> EnumSet.of(NotificationType.CHAT, NotificationType.ORDER);
             case STUDENT -> EnumSet.of(NotificationType.STAMP);
             case BACKOFFICE -> EnumSet.noneOf(NotificationType.class);
@@ -89,13 +91,13 @@ public class NotificationQueryServiceImpl implements NotificationQueryService {
     private Map<String, Boolean> buildSettings(Long memberId, Set<NotificationType> visible) {
         Map<String, Boolean> map = new LinkedHashMap<>();
         visible.forEach(t -> map.put(t.name(), true));
-        
+
         notificationSettingRepository.findAllByMemberId(memberId).forEach(s -> {
             if (visible.contains(s.getType())) {
                 map.put(s.getType().name(), Boolean.TRUE.equals(s.getEnabled()));
             }
         });
-        
+
         return map;
     }
 }

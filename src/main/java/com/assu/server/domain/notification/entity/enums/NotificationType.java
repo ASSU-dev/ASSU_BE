@@ -11,7 +11,12 @@ public enum NotificationType {
     BACKOFFICE("backoffice");
 
     private final String code;
-    NotificationType(String code) { this.code = code; }
-    public String code() { return code; }
 
+    NotificationType(String code) {
+        this.code = code;
+    }
+
+    public String code() {
+        return code;
+    }
 }

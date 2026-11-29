@@ -3,6 +3,20 @@ package com.assu.server.domain.partnership.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.assu.server.domain.admin.entity.Admin;
+import com.assu.server.domain.common.entity.enums.University;
+import com.assu.server.domain.common.enums.ActivationStatus;
+import com.assu.server.domain.common.enums.UserRole;
+import com.assu.server.domain.map.dto.SelectedPlacePayloadDTO;
+import com.assu.server.domain.member.entity.Member;
+import com.assu.server.domain.partnership.dto.ManualPartnershipRequestDTO;
+import com.assu.server.domain.partnership.dto.ManualPartnershipResponseDTO;
+import com.assu.server.domain.store.service.StoreRegistrationLock;
+import com.assu.server.global.apiPayload.code.status.ErrorStatus;
+import com.assu.server.global.exception.GeneralException;
+import com.assu.server.global.util.DuplicateRequestGuard;
+import com.assu.server.support.CommonMockConfig;
+import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -12,7 +26,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -33,22 +46,6 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
-
-import com.assu.server.domain.admin.entity.Admin;
-import com.assu.server.domain.common.entity.enums.University;
-import com.assu.server.domain.common.enums.ActivationStatus;
-import com.assu.server.domain.common.enums.UserRole;
-import com.assu.server.domain.map.dto.SelectedPlacePayloadDTO;
-import com.assu.server.domain.member.entity.Member;
-import com.assu.server.domain.partnership.dto.ManualPartnershipRequestDTO;
-import com.assu.server.domain.partnership.dto.ManualPartnershipResponseDTO;
-import com.assu.server.domain.store.service.StoreRegistrationLock;
-import com.assu.server.global.apiPayload.code.status.ErrorStatus;
-import com.assu.server.global.exception.GeneralException;
-import com.assu.server.global.util.DuplicateRequestGuard;
-import com.assu.server.support.CommonMockConfig;
-
-import jakarta.persistence.EntityManager;
 
 // CI(GitHub Actions가 CI 환경 변수를 설정)에서는 Docker가 없으면 건너뛰지 않고 실패시켜, 테스트가 조용히 빠지지 않게 한다
 @SpringBootTest
@@ -124,13 +121,17 @@ class ManualPartnershipConcurrencyTest {
         ReflectionTestUtils.setField(duplicateRequestGuard, "redisTemplate", guardRedisTemplate);
         transactionTemplate.executeWithoutResult(status -> {
             em.createQuery("delete from Paper p where p.admin.id = :adminId")
-                    .setParameter("adminId", adminId).executeUpdate();
+                    .setParameter("adminId", adminId)
+                    .executeUpdate();
             em.createQuery("delete from Store s where s.name = :name")
-                    .setParameter("name", storeName).executeUpdate();
+                    .setParameter("name", storeName)
+                    .executeUpdate();
             em.createQuery("delete from Admin a where a.id = :adminId")
-                    .setParameter("adminId", adminId).executeUpdate();
+                    .setParameter("adminId", adminId)
+                    .executeUpdate();
             em.createQuery("delete from Member m where m.id = :adminId")
-                    .setParameter("adminId", adminId).executeUpdate();
+                    .setParameter("adminId", adminId)
+                    .executeUpdate();
         });
     }
 
@@ -145,7 +146,8 @@ class ManualPartnershipConcurrencyTest {
         try {
             List<Future<ManualPartnershipResponseDTO>> futures = new ArrayList<>();
             for (int i = 0; i < CONCURRENT_REQUESTS; i++) {
-                ManualPartnershipRequestDTO request = request(LocalDate.of(2024, 12, 1).plusDays(i));
+                ManualPartnershipRequestDTO request =
+                        request(LocalDate.of(2024, 12, 1).plusDays(i));
                 futures.add(threads.submit(() -> {
                     start.await();
                     return partnershipService.createManualPartnership(request, adminId, null);
@@ -161,9 +163,14 @@ class ManualPartnershipConcurrencyTest {
 
         // then
         assertThat(countStores()).isEqualTo(1L);
-        assertThat(responses).extracting(ManualPartnershipResponseDTO::storeId).containsOnly(responses.get(0).storeId());
-        assertThat(responses).filteredOn(ManualPartnershipResponseDTO::storeCreated).hasSize(1);
-        assertThat(realRedisTemplate.hasKey(StoreRegistrationLock.lockKey(storeName, ADDRESS, DETAIL_ADDRESS))).isFalse();
+        assertThat(responses)
+                .extracting(ManualPartnershipResponseDTO::storeId)
+                .containsOnly(responses.get(0).storeId());
+        assertThat(responses)
+                .filteredOn(ManualPartnershipResponseDTO::storeCreated)
+                .hasSize(1);
+        assertThat(realRedisTemplate.hasKey(StoreRegistrationLock.lockKey(storeName, ADDRESS, DETAIL_ADDRESS)))
+                .isFalse();
     }
 
     @Test
@@ -194,15 +201,15 @@ class ManualPartnershipConcurrencyTest {
                 .roadAddress(ADDRESS)
                 .address("서울특별시 동작구 상도동 1")
                 .build();
-        return new ManualPartnershipRequestDTO(storeName, place, DETAIL_ADDRESS,
-                LocalDate.of(2024, 1, 1), periodEnd, List.of());
+        return new ManualPartnershipRequestDTO(
+                storeName, place, DETAIL_ADDRESS, LocalDate.of(2024, 1, 1), periodEnd, List.of());
     }
 
     private long countStores() {
-        return transactionTemplate.execute(status -> em.createQuery(
-                        "select count(s) from Store s where s.name = :name", Long.class)
-                .setParameter("name", storeName)
-                .getSingleResult());
+        return transactionTemplate.execute(
+                status -> em.createQuery("select count(s) from Store s where s.name = :name", Long.class)
+                        .setParameter("name", storeName)
+                        .getSingleResult());
     }
 
     private Admin persistAdmin() {

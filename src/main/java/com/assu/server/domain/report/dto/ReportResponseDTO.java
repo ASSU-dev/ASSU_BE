@@ -5,13 +5,9 @@ import lombok.Builder;
 public class ReportResponseDTO {
 
     @Builder
-    public record CreateReportResponse(
-        Long reportId
-    ) {
+    public record CreateReportResponse(Long reportId) {
         public static CreateReportResponse of(Long reportId) {
-            return CreateReportResponse.builder()
-                    .reportId(reportId)
-                    .build();
+            return CreateReportResponse.builder().reportId(reportId).build();
         }
     }
 }

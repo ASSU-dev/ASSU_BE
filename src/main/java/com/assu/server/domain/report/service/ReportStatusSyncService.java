@@ -3,13 +3,13 @@ package com.assu.server.domain.report.service;
 import com.assu.server.domain.common.entity.enums.ReportedStatus;
 import com.assu.server.domain.report.entity.enums.ReportStatus;
 import com.assu.server.domain.report.event.ReportProcessedEvent;
+import com.assu.server.domain.report.exception.ReportException;
 import com.assu.server.domain.review.entity.Review;
 import com.assu.server.domain.review.repository.ReviewRepository;
-import com.assu.server.domain.suggestion.entity.Suggestion;
-import com.assu.server.domain.suggestion.repository.SuggestionRepository;
 import com.assu.server.domain.student.entity.Student;
 import com.assu.server.domain.student.repository.StudentRepository;
-import com.assu.server.domain.report.exception.ReportException;
+import com.assu.server.domain.suggestion.entity.Suggestion;
+import com.assu.server.domain.suggestion.repository.SuggestionRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,8 +29,12 @@ public class ReportStatusSyncService {
     @EventListener
     @Transactional
     public void handleReportProcessed(ReportProcessedEvent event) {
-        log.info("신고 처리 이벤트 수신: Report ID: {}, Target Type: {}, Target ID: {}, Status: {}",
-                event.getReportId(), event.getTargetType(), event.getTargetId(), event.getStatus());
+        log.info(
+                "신고 처리 이벤트 수신: Report ID: {}, Target Type: {}, Target ID: {}, Status: {}",
+                event.getReportId(),
+                event.getTargetType(),
+                event.getTargetId(),
+                event.getStatus());
 
         try {
             switch (event.getTargetType()) {
@@ -52,7 +56,8 @@ public class ReportStatusSyncService {
     }
 
     private void syncReviewStatus(ReportProcessedEvent event) {
-        Review review = reviewRepository.findById(event.getTargetId())
+        Review review = reviewRepository
+                .findById(event.getTargetId())
                 .orElseThrow(() -> new ReportException(ErrorStatus.NO_SUCH_MEMBER));
 
         ReportedStatus newStatus = mapReportStatusToReportedStatus(event.getStatus());
@@ -64,7 +69,8 @@ public class ReportStatusSyncService {
     }
 
     private void syncSuggestionStatus(ReportProcessedEvent event) {
-        Suggestion suggestion = suggestionRepository.findById(event.getTargetId())
+        Suggestion suggestion = suggestionRepository
+                .findById(event.getTargetId())
                 .orElseThrow(() -> new ReportException(ErrorStatus.NO_SUCH_SUGGESTION));
 
         ReportedStatus newStatus = mapReportStatusToReportedStatus(event.getStatus());
@@ -76,7 +82,8 @@ public class ReportStatusSyncService {
     }
 
     private void syncStudentUserStatus(ReportProcessedEvent event) {
-        Student student = studentRepository.findById(event.getTargetId())
+        Student student = studentRepository
+                .findById(event.getTargetId())
                 .orElseThrow(() -> new ReportException(ErrorStatus.NO_SUCH_MEMBER));
 
         ReportedStatus newStatus = mapReportStatusToReportedStatus(event.getStatus());

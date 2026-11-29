@@ -7,6 +7,9 @@ import com.assu.server.domain.common.entity.enums.Major;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.util.LogMaskUtil;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
@@ -21,10 +24,6 @@ import org.springframework.web.reactive.function.client.WebClientRequestExceptio
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import org.springframework.web.util.DefaultUriBuilderFactory;
 import reactor.util.retry.Retry;
-
-import java.net.URI;
-import java.time.Duration;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -50,7 +49,9 @@ public class SSUAuthServiceImpl implements SSUAuthService {
             meterRegistry.counter("auth.ssu.sso", "result", "success").increment();
             return response;
         } catch (CustomAuthException e) {
-            meterRegistry.counter("auth.ssu.sso", "result", resolveFailureResult(e)).increment();
+            meterRegistry
+                    .counter("auth.ssu.sso", "result", resolveFailureResult(e))
+                    .increment();
             throw e;
         }
     }
@@ -80,15 +81,16 @@ public class SSUAuthServiceImpl implements SSUAuthService {
         }
 
         if (uSaintSSOResponseEntity == null || uSaintSSOResponseEntity.getBody() == null) {
-            log.error("Empty response from USaint SSO. sToken={}, sIdno={}",
-                    LogMaskUtil.mask(sToken), LogMaskUtil.mask(sIdno));
+            log.error(
+                    "Empty response from USaint SSO. sToken={}, sIdno={}",
+                    LogMaskUtil.mask(sToken),
+                    LogMaskUtil.mask(sIdno));
             throw new CustomAuthException(ErrorStatus.SSU_SAINT_SSO_FAILED);
         }
 
         String body = uSaintSSOResponseEntity.getBody();
         if (!body.contains("location.href = \"/irj/portal\";")) {
-            log.error("Invalid SSO response. sToken={}, sIdno={}",
-                    LogMaskUtil.mask(sToken), LogMaskUtil.mask(sIdno));
+            log.error("Invalid SSO response. sToken={}, sIdno={}", LogMaskUtil.mask(sToken), LogMaskUtil.mask(sIdno));
             throw new CustomAuthException(ErrorStatus.SSU_SAINT_SSO_FAILED);
         }
 
@@ -179,13 +181,7 @@ public class SSUAuthServiceImpl implements SSUAuthService {
             }
         }
 
-        return USaintAuthResponseDTO.of(
-                studentNumber,
-                name,
-                enrollmentStatus,
-                yearSemester,
-                majorStr
-        );
+        return USaintAuthResponseDTO.of(studentNumber, name, enrollmentStatus, yearSemester, majorStr);
     }
 
     // 예외 메시지에는 요청 URL(sToken 포함)이 들어갈 수 있어 종류만 남긴다
@@ -204,7 +200,8 @@ public class SSUAuthServiceImpl implements SSUAuthService {
         // 문자열로 넘기면 토큰이 든 URL 전체가 메트릭 uri 태그가 되므로 URI 객체로 넘긴다 (인코딩 방식은 기존과 동일)
         URI uri = URI_BUILDER_FACTORY.expand(USaintSSOUrl + "?sToken=" + sToken + "&sIdno=" + sIdno);
 
-        return webClient.get()
+        return webClient
+                .get()
                 .uri(uri)
                 .header("Cookie", "sToken=" + sToken + "; sIdno=" + sIdno)
                 .retrieve()
@@ -214,7 +211,8 @@ public class SSUAuthServiceImpl implements SSUAuthService {
     }
 
     private ResponseEntity<String> requestUSaintPortal(StringBuilder cookie) {
-        return webClient.get()
+        return webClient
+                .get()
                 .uri(USaintPortalUrl)
                 .header(HttpHeaders.COOKIE, cookie.toString())
                 .retrieve()

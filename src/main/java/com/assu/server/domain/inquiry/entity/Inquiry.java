@@ -2,9 +2,6 @@ package com.assu.server.domain.inquiry.entity;
 
 import com.assu.server.domain.common.entity.BaseEntity;
 import com.assu.server.domain.member.entity.Member;
-import jakarta.validation.constraints.NotNull;
-
-import java.time.LocalDateTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,6 +12,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.validation.constraints.NotNull;
+import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -57,9 +56,16 @@ public class Inquiry extends BaseEntity {
 
     private LocalDateTime answeredAt;
 
-    public enum Status { WAITING, ANSWERED }
-    
-    public enum StatusFilter { WAITING, ANSWERED, ALL }
+    public enum Status {
+        WAITING,
+        ANSWERED
+    }
+
+    public enum StatusFilter {
+        WAITING,
+        ANSWERED,
+        ALL
+    }
 
     public void answer(String answerText) {
         this.answer = answerText;

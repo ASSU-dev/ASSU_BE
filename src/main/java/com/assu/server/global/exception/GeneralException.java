@@ -1,6 +1,5 @@
 package com.assu.server.global.exception;
 
-
 import com.assu.server.global.apiPayload.code.BaseErrorCode;
 import com.assu.server.global.apiPayload.code.ErrorReasonDTO;
 import lombok.AllArgsConstructor;

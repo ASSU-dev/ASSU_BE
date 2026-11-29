@@ -2,7 +2,6 @@ package com.assu.server.domain.admin.entity;
 
 import com.assu.server.domain.common.entity.BaseEntity;
 import com.assu.server.domain.student.entity.Student;
-import com.assu.server.domain.admin.entity.Admin;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -38,5 +37,4 @@ public class StudentAdmin extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "admin_id", nullable = false)
     private Admin admin;
-
 }

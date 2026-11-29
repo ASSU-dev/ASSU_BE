@@ -9,9 +9,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 
 public record PartnershipDraftRequestDTO(
-        @Schema(description = "제휴 제안서를 작성할 제휴업체 ID", example = "101")
-        @NotNull Long partnerId
-) {
+        @Schema(description = "제휴 제안서를 작성할 제휴업체 ID", example = "101") @NotNull
+        Long partnerId) {
     public Paper toDraftPaper(Admin admin, Partner partner, Store store) {
         return Paper.builder()
                 .admin(admin)
