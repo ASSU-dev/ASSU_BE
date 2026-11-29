@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: App token
         id: app
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.AIOPS_APP_ID }}
           private-key: ${{ secrets.AIOPS_APP_PRIVATE_KEY }}
