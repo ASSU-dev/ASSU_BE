@@ -18,6 +18,7 @@ jobs:
           private-key: ${{ secrets.AIOPS_APP_PRIVATE_KEY }}
           owner: ASSU-dev
           repositories: ASSU_BE_ops
+          permission-contents: write
 
       - name: Dispatch to ASSU_BE_ops
         env:
