@@ -25,7 +25,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Gradle Cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
