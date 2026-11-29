@@ -45,6 +45,7 @@ import com.assu.server.domain.partnership.dto.ManualPartnershipResponseDTO;
 import com.assu.server.domain.store.service.StoreRegistrationLock;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
+import com.assu.server.global.util.DuplicateRequestGuard;
 import com.assu.server.support.CommonMockConfig;
 
 import jakarta.persistence.EntityManager;
@@ -79,12 +80,16 @@ class ManualPartnershipConcurrencyTest {
     private StoreRegistrationLock storeRegistrationLock;
 
     @Autowired
+    private DuplicateRequestGuard duplicateRequestGuard;
+
+    @Autowired
     private EntityManager em;
 
     @Autowired
     private TransactionTemplate transactionTemplate;
 
     private Object mockRedisTemplate;
+    private Object guardRedisTemplate;
     private Long adminId;
     private String storeName;
 
@@ -107,6 +112,8 @@ class ManualPartnershipConcurrencyTest {
     void setUp() {
         mockRedisTemplate = ReflectionTestUtils.getField(storeRegistrationLock, "redisTemplate");
         ReflectionTestUtils.setField(storeRegistrationLock, "redisTemplate", realRedisTemplate);
+        guardRedisTemplate = ReflectionTestUtils.getField(duplicateRequestGuard, "redisTemplate");
+        ReflectionTestUtils.setField(duplicateRequestGuard, "redisTemplate", realRedisTemplate);
         storeName = "동시성가게-" + UUID.randomUUID();
         adminId = transactionTemplate.execute(status -> persistAdmin().getId());
     }
@@ -114,6 +121,7 @@ class ManualPartnershipConcurrencyTest {
     @AfterEach
     void tearDown() {
         ReflectionTestUtils.setField(storeRegistrationLock, "redisTemplate", mockRedisTemplate);
+        ReflectionTestUtils.setField(duplicateRequestGuard, "redisTemplate", guardRedisTemplate);
         transactionTemplate.executeWithoutResult(status -> {
             em.createQuery("delete from Paper p where p.admin.id = :adminId")
                     .setParameter("adminId", adminId).executeUpdate();
@@ -127,9 +135,8 @@ class ManualPartnershipConcurrencyTest {
     }
 
     @Test
-    void createManualPartnership_whenIdenticalRequestsRunConcurrently_thenCreatesExactlyOneStore() throws Exception {
-        // given
-        ManualPartnershipRequestDTO request = request();
+    void createManualPartnership_whenSameStoreRequestedConcurrently_thenCreatesExactlyOneStore() throws Exception {
+        // given: 같은 가게를 기간만 다르게 요청해 중복 요청 가드가 아닌 가게 등록 락이 경합을 처리하게 한다
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService threads = Executors.newFixedThreadPool(CONCURRENT_REQUESTS);
         List<ManualPartnershipResponseDTO> responses = new ArrayList<>();
@@ -138,6 +145,7 @@ class ManualPartnershipConcurrencyTest {
         try {
             List<Future<ManualPartnershipResponseDTO>> futures = new ArrayList<>();
             for (int i = 0; i < CONCURRENT_REQUESTS; i++) {
+                ManualPartnershipRequestDTO request = request(LocalDate.of(2024, 12, 1).plusDays(i));
                 futures.add(threads.submit(() -> {
                     start.await();
                     return partnershipService.createManualPartnership(request, adminId, null);
@@ -178,12 +186,16 @@ class ManualPartnershipConcurrencyTest {
     }
 
     private ManualPartnershipRequestDTO request() {
+        return request(LocalDate.of(2024, 12, 31));
+    }
+
+    private ManualPartnershipRequestDTO request(LocalDate periodEnd) {
         SelectedPlacePayload place = SelectedPlacePayload.builder()
                 .roadAddress(ADDRESS)
                 .address("서울특별시 동작구 상도동 1")
                 .build();
         return new ManualPartnershipRequestDTO(storeName, place, DETAIL_ADDRESS,
-                LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31), List.of());
+                LocalDate.of(2024, 1, 1), periodEnd, List.of());
     }
 
     private long countStores() {
