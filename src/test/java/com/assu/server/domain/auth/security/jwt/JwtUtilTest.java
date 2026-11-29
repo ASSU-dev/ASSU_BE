@@ -15,11 +15,15 @@ import static org.mockito.Mockito.when;
 import org.springframework.data.redis.core.script.RedisScript;
 import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
+import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -76,10 +80,10 @@ class JwtUtilTest {
 
 	private String buildAccessToken(String jti) {
 		return Jwts.builder()
-			.setClaims(Map.of("userId", 1, "role", "STUDENT"))
-			.setId(jti)
-			.setIssuedAt(new Date())
-			.setExpiration(Date.from(ZonedDateTime.now().plusSeconds(3600).toInstant()))
+			.claims(Map.of("userId", 1, "role", "STUDENT"))
+			.id(jti)
+			.issuedAt(new Date())
+			.expiration(Date.from(ZonedDateTime.now().plusSeconds(3600).toInstant()))
 			.signWith(Keys.hmacShaKeyFor(SECRET_KEY.getBytes(StandardCharsets.UTF_8)))
 			.compact();
 	}
@@ -101,6 +105,52 @@ class JwtUtilTest {
 		Member member = mock(Member.class);
 		when(member.isWithdrawn()).thenReturn(true);
 		return member;
+	}
+
+	private String legacyTokenWithStringAudience(String audience) throws Exception {
+		Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+		long exp = ZonedDateTime.now().plusSeconds(3600).toEpochSecond();
+		String header = encoder.encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
+		String payload = encoder.encodeToString(
+			("{\"userId\":1,\"aud\":\"" + audience + "\",\"exp\":" + exp + "}").getBytes(StandardCharsets.UTF_8));
+		Mac mac = Mac.getInstance("HmacSHA256");
+		mac.init(new SecretKeySpec(SECRET_KEY.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+		String signature = encoder.encodeToString(
+			mac.doFinal((header + "." + payload).getBytes(StandardCharsets.UTF_8)));
+		return header + "." + payload + "." + signature;
+	}
+
+	@Test
+	@DisplayName("jjwt 업그레이드 전에 발급된 문자열 aud 토큰도 audience를 그대로 읽는다")
+	void resolveAudience_whenLegacyStringAudience_thenReadsAsIs() throws Exception {
+		// given
+		String token = legacyTokenWithStringAudience(JwtUtil.AUD_BACKOFFICE);
+
+		// when
+		Claims claims = jwtUtil.validateTokenOnlySignature(token);
+
+		// then
+		assertEquals(JwtUtil.AUD_BACKOFFICE, jwtUtil.resolveAudience(claims));
+		assertDoesNotThrow(() -> jwtUtil.assertAudience(claims, JwtUtil.AUD_BACKOFFICE));
+	}
+
+	@Test
+	@DisplayName("집합으로 파싱되는 aud 토큰도 첫 값을 audience로 읽는다")
+	void resolveAudience_whenAudienceParsedAsSet_thenReadsFirstValue() {
+		// given
+		String token = Jwts.builder()
+			.claims(Map.of("userId", 1))
+			.audience().add(JwtUtil.AUD_APP).and()
+			.expiration(Date.from(ZonedDateTime.now().plusSeconds(3600).toInstant()))
+			.signWith(Keys.hmacShaKeyFor(SECRET_KEY.getBytes(StandardCharsets.UTF_8)))
+			.compact();
+
+		// when
+		Claims claims = jwtUtil.validateTokenOnlySignature(token);
+
+		// then
+		assertEquals(JwtUtil.AUD_APP, jwtUtil.resolveAudience(claims));
+		assertDoesNotThrow(() -> jwtUtil.assertAudience(claims, JwtUtil.AUD_APP));
 	}
 
 	@Test

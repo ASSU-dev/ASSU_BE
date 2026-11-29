@@ -34,6 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -124,11 +125,11 @@ public class JwtUtil {
         Map<String, Object> tokenClaims = new HashMap<>(claims);
         tokenClaims.put(ISSUED_AT_MILLIS_CLAIM, issuedAtMillis);
         return Jwts.builder()
-                .setHeader(Map.of("typ", "JWT"))
-                .setClaims(tokenClaims)
-                .setId(jti)
-                .setIssuedAt(new Date(issuedAtMillis))
-                .setExpiration(Date.from(ZonedDateTime.now().plusSeconds(validSeconds).toInstant()))
+                .header().add("typ", "JWT").and()
+                .claims(tokenClaims)
+                .id(jti)
+                .issuedAt(new Date(issuedAtMillis))
+                .expiration(Date.from(ZonedDateTime.now().plusSeconds(validSeconds).toInstant()))
                 .signWith(key())
                 .compact();
     }
@@ -182,7 +183,7 @@ public class JwtUtil {
      */
     public Claims validateToken(String token) {
         try {
-            return Jwts.parserBuilder().setSigningKey(key()).build().parseClaimsJws(token).getBody();
+            return Jwts.parser().verifyWith(key()).build().parseSignedClaims(token).getPayload();
         } catch (ExpiredJwtException exception) {
             throw new CustomAuthException(ErrorStatus.JWT_ACCESS_TOKEN_EXPIRED);
         } catch (Exception exception) {
@@ -199,7 +200,7 @@ public class JwtUtil {
      */
     public Claims validateTokenOnlySignature(String token) {
         try {
-            return Jwts.parserBuilder().setSigningKey(key()).build().parseClaimsJws(token).getBody();
+            return Jwts.parser().verifyWith(key()).build().parseSignedClaims(token).getPayload();
         } catch (ExpiredJwtException exception) {
             return exception.getClaims(); // 만료되어도 Claims는 사용
         } catch (Exception exception) {
@@ -215,7 +216,7 @@ public class JwtUtil {
      */
     public void validateRefreshToken(String refreshToken) {
         try {
-            Jwts.parserBuilder().setSigningKey(key()).build().parseClaimsJws(refreshToken).getBody();
+            Jwts.parser().verifyWith(key()).build().parseSignedClaims(refreshToken).getPayload();
         } catch (ExpiredJwtException exception) {
             throw new CustomAuthException(ErrorStatus.JWT_REFRESH_TOKEN_EXPIRED);
         } catch (Exception exception) {
@@ -241,8 +242,12 @@ public class JwtUtil {
         }
     }
 
+    // jjwt 0.12부터 aud를 집합으로 파싱하므로, 기존 문자열 토큰과 함께 첫 값을 audience로 본다
     public String resolveAudience(Claims claims) {
         Object aud = claims.get("aud");
+        if (aud instanceof Collection<?> audiences) {
+            aud = audiences.stream().findFirst().orElse(null);
+        }
         if (aud == null || aud.toString().isBlank()) {
             return AUD_APP;
         }
