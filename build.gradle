@@ -26,8 +26,8 @@ ext['rabbit-amqp-client.version'] = '5.36.0'
 
 dependencyManagement {
 	dependencies {
-		dependency 'com.google.guava:guava:33.7.2-jre'
-		dependency 'com.google.protobuf:protobuf-java:4.33.6'
+		dependency 'com.google.guava:guava:33.8.0-jre'
+		dependency 'com.google.protobuf:protobuf-java:4.36.2'
 	}
 }
 
@@ -80,22 +80,22 @@ dependencies {
 	implementation 'io.jsonwebtoken:jjwt-jackson:0.13.0'
 
 	// GSON
-	implementation 'com.google.code.gson:gson:2.11.0'
+	implementation 'com.google.code.gson:gson:2.15.0'
 
 	// S3
-	implementation platform('software.amazon.awssdk:bom:2.25.33')
+	implementation platform('software.amazon.awssdk:bom:2.59.10')
 	implementation 'software.amazon.awssdk:s3'
 	implementation 'software.amazon.awssdk:cloudfront'
 
 	// jsoup (crawl)
-	implementation 'org.jsoup:jsoup:1.23.2'
+	implementation 'org.jsoup:jsoup:1.24.1'
 
 	// lombok
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
 
 	// Swagger 3 (SpringDoc OpenAPI)
-	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.4'
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.10.1'
 
     // chatting
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
@@ -115,17 +115,17 @@ dependencies {
 
 	// JSON 처리
 	implementation 'com.fasterxml.jackson.core:jackson-databind'
-    implementation group: 'org.javassist', name: 'javassist', version: '3.15.0-GA'
+    implementation group: 'org.javassist', name: 'javassist', version: '3.33.0-GA'
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8"
 
 	// 공간 데이터
 	implementation("org.hibernate.orm:hibernate-spatial")
-	implementation("org.locationtech.jts:jts-core:1.19.0")
+	implementation("org.locationtech.jts:jts-core:1.20.0")
 
 	// fcm
 	implementation 'com.squareup.okhttp3:okhttp:4.12.0'
 	//implementation 'com.fasterxml.jackson.core:jackson-databind'
-	implementation 'com.google.auth:google-auth-library-oauth2-http:1.57.0'
+	implementation 'com.google.auth:google-auth-library-oauth2-http:1.58.0'
 	implementation('com.google.firebase:firebase-admin:9.12.0') {
 		exclude group: 'com.fasterxml.jackson.dataformat', module: 'jackson-dataformat-xml'
 	}
@@ -144,11 +144,11 @@ dependencies {
 	// tracing (OTLP → Alloy → Grafana Cloud Tempo)
 	implementation 'io.micrometer:micrometer-tracing-bridge-otel'
 	implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
-	implementation 'net.ttddyy.observation:datasource-micrometer-spring-boot:1.1.1'
+	implementation 'net.ttddyy.observation:datasource-micrometer-spring-boot:1.5.1'
 
 	// scheduler lock
-	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.10.1'
-	implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.10.1'
+	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.11.0'
+	implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.11.0'
 
 	//redirect
 	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
