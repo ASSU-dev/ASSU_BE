@@ -141,7 +141,7 @@ dependencies {
 	// tracing (OTLP → Alloy → Grafana Cloud Tempo)
 	implementation 'io.micrometer:micrometer-tracing-bridge-otel'
 	implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
-	implementation 'net.ttddyy.observation:datasource-micrometer-spring-boot:1.1.1'
+	implementation 'net.ttddyy.observation:datasource-micrometer-spring-boot:2.3.1'
 
 	// scheduler lock
 	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.10.1'
