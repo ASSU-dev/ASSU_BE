@@ -65,6 +65,7 @@ notification -> member
 partner -> admin
 partner -> member
 partnership -> admin
+partnership -> certification
 partnership -> chat
 partnership -> map
 partnership -> member

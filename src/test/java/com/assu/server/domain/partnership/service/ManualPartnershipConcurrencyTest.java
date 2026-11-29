@@ -38,7 +38,7 @@ import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.common.entity.enums.University;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
-import com.assu.server.domain.map.dto.SelectedPlacePayload;
+import com.assu.server.domain.map.dto.SelectedPlacePayloadDTO;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.partnership.dto.ManualPartnershipRequestDTO;
 import com.assu.server.domain.partnership.dto.ManualPartnershipResponseDTO;
@@ -190,7 +190,7 @@ class ManualPartnershipConcurrencyTest {
     }
 
     private ManualPartnershipRequestDTO request(LocalDate periodEnd) {
-        SelectedPlacePayload place = SelectedPlacePayload.builder()
+        SelectedPlacePayloadDTO place = SelectedPlacePayloadDTO.builder()
                 .roadAddress(ADDRESS)
                 .address("서울특별시 동작구 상도동 1")
                 .build();

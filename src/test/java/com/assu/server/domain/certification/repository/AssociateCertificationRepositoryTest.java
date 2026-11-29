@@ -135,7 +135,7 @@ class AssociateCertificationRepositoryTest {
 			.isMarketingTermAgreed(false)
 			.build());
 		Student student = studentRepository.save(Student.builder().member(member).build());
-		member.setStudentProfile(student);
+		member.linkProfile(student);
 		memberRepository.save(member);
 		return student;
 	}

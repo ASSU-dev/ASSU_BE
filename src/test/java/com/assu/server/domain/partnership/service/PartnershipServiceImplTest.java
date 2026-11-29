@@ -29,7 +29,7 @@ import com.assu.server.domain.chat.service.ChatService;
 import com.assu.server.domain.common.entity.enums.University;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
-import com.assu.server.domain.map.dto.SelectedPlacePayload;
+import com.assu.server.domain.map.dto.SelectedPlacePayloadDTO;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.notification.service.NotificationCommandService;
 import com.assu.server.domain.partner.entity.Partner;
@@ -731,7 +731,7 @@ class PartnershipServiceImplTest {
 	// ===== createManualPartnership =====
 
 	private ManualPartnershipRequestDTO manualRequest() {
-		SelectedPlacePayload place = SelectedPlacePayload.builder()
+		SelectedPlacePayloadDTO place = SelectedPlacePayloadDTO.builder()
 			.roadAddress("서울특별시 동작구 상도로 369")
 			.address("서울특별시 동작구 상도동 1")
 			.build();

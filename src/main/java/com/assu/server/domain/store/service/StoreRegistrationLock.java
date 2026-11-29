@@ -55,7 +55,7 @@ public class StoreRegistrationLock {
 
     public void acquire(String name, String address, String detailAddress) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            throw new IllegalStateException("StoreRegistrationLock은 트랜잭션 안에서만 사용할 수 있습니다.");
+            throw new GeneralException(ErrorStatus._INTERNAL_SERVER_ERROR, "StoreRegistrationLock은 트랜잭션 안에서만 사용할 수 있습니다.");
         }
         String key = lockKey(name, address, detailAddress);
         String token = UUID.randomUUID().toString();

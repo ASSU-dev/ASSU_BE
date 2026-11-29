@@ -121,7 +121,8 @@ class StoreRegistrationLockTest {
 
         // when / then
         assertThatThrownBy(() -> lock.acquire("가게", "주소", "2층"))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(GeneralException.class)
+                .extracting("code").isEqualTo(ErrorStatus._INTERNAL_SERVER_ERROR);
         verify(redisTemplate, never()).opsForValue();
     }
 

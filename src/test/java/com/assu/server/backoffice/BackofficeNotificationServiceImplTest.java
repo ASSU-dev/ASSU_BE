@@ -26,7 +26,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import com.assu.server.domain.backoffice.dto.BackofficePushSendRequestDTO;
 import com.assu.server.domain.backoffice.entity.BackofficePushLog;
-import com.assu.server.domain.backoffice.entity.PushTargetType;
+import com.assu.server.domain.backoffice.entity.enums.PushTargetType;
 import com.assu.server.domain.backoffice.repository.BackofficePushLogRepository;
 import com.assu.server.domain.backoffice.service.BackofficeNotificationServiceImpl;
 import com.assu.server.domain.member.entity.Member;
