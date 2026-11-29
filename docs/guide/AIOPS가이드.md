@@ -95,7 +95,7 @@ ASSU_BE 이슈에 aiops-fix 라벨
 
 - 같은 지문은 이슈 하나로 모으고 Claude를 다시 띄우지 않는다. 이슈는 하루 5개까지(`DAILY_ISSUE_LIMIT`).
 - 분석 1회 약 2분, 수정 1회 약 1~10분. ops는 비공개 레포라 Actions 무료 한도(월 약 2,000분 = $12 크레딧)에서 차감된다. 월 수십 회여도 10% 안쪽이다. ASSU_BE(공개)의 중계 워크플로는 무료다.
-- Claude 사용량은 구독자 계정 한도를 같이 쓴다. 알림이 폭주하면 Grafana Silence로 `aiops=5xx`를 잠시 음소거한다.
+- Claude 사용량은 구독자 계정 한도를 같이 쓴다. 알림이 폭주해 봇 실행을 멈추려면 ops 레포 Actions에서 `AIOps analyze` 워크플로를 Disable한다(7장).
 - 공개 레포에 올라가는 이슈 본문·제목은 마스킹(토큰·JWT·이메일·전화번호·학번·IP·키 패턴)을 한 번 더 거치고, Secret 값이 포함되면 이슈 생성을 중단한다.
 
 ## 7. 수동 테스트와 끄기
@@ -117,8 +117,12 @@ gh workflow run aiops-fix.yml -R ASSU-dev/ASSU_BE_ops -f issue=<번호>
 #   테스트 알림에는 uri 라벨이 없어서 워크플로가 이슈 없이 바로 끝난다(정상)
 ```
 
-- 잠시 끄기: Grafana Silence(`aiops=5xx`) 또는 ops 레포 Actions에서 `AIOps analyze` 워크플로 Disable.
-- 완전히 되돌리기: manifest `assu-slo.json`에서 규칙 라벨 `aiops`를 빼고 `notification_settings.receiver: Discord`를 되돌린 뒤 머지, 그다음 알림 정책 경로 2개를 삭제한다. 순서를 바꾸면 그 사이 5xx 알림이 갈 곳이 없다.
+- 봇만 잠시 끄기: ops 레포 Actions에서 `AIOps analyze` 워크플로를 Disable한다. Discord 5xx 알림은 그대로 온다.
+  - Grafana Silence(`aiops=5xx`)는 쓰지 않는다. Discord 경로도 같은 라벨로 매칭돼서 5xx Discord 알림까지 함께 멈춘다.
+- 완전히 되돌리기 (순서를 지킨다. 바꾸면 그 사이 5xx 알림이 갈 곳이 없다)
+  1. manifest `assu-slo.json`에서 규칙 라벨 `aiops`를 빼고 `notification_settings.receiver: Discord`를 되돌린 뒤 머지한다.
+  2. manifest Actions `Grafana Alerting Sync` 성공을 확인하고, Grafana Alerting 화면에서 `5xx 에러 발생` 규칙의 Contact point가 `Discord`인지 확인한다.
+  3. 그다음 알림 정책 경로 2개를 삭제한다.
 
 ## 8. 트러블슈팅
 
