@@ -8,6 +8,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -25,7 +26,8 @@ import org.junit.jupiter.api.Test;
 
 class DomainCycleArchitectureTest {
 
-    private static final Path BASELINE = Path.of("src/test/resources/architecture/domain-cycle-baseline.txt");
+    private static final String BASELINE_PATH = "src/test/resources/architecture/domain-cycle-baseline.txt";
+    private static final Path BASELINE = resolveBaseline();
     private static final Pattern DOMAIN = Pattern.compile("^com\\.assu\\.server\\.domain\\.(\\w+)\\..*");
 
     @Test
@@ -97,5 +99,24 @@ class DomainCycleArchitectureTest {
     private Optional<String> domainOf(String className) {
         Matcher matcher = DOMAIN.matcher(className);
         return matcher.matches() ? Optional.of(matcher.group(1)) : Optional.empty();
+    }
+
+    // 작업 디렉터리와 무관하게 찾도록, 컴파일된 테스트 클래스 위치에서 프로젝트 루트(settings.gradle)를 거슬러 찾는다
+    private static Path resolveBaseline() {
+        try {
+            Path location = Path.of(DomainCycleArchitectureTest.class
+                    .getProtectionDomain()
+                    .getCodeSource()
+                    .getLocation()
+                    .toURI());
+            for (Path dir = location; dir != null; dir = dir.getParent()) {
+                if (Files.exists(dir.resolve("settings.gradle"))) {
+                    return dir.resolve(BASELINE_PATH);
+                }
+            }
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException("테스트 클래스 위치를 확인할 수 없습니다", e);
+        }
+        throw new IllegalStateException("프로젝트 루트(settings.gradle)를 찾을 수 없습니다");
     }
 }
