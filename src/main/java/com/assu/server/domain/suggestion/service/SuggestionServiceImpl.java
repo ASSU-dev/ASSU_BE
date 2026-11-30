@@ -14,8 +14,9 @@ import com.assu.server.domain.student.entity.Student;
 import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
+import com.assu.server.global.util.DuplicateRequestGuard;
 import com.assu.server.infra.discord.DiscordNotifier;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -25,6 +26,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class SuggestionServiceImpl implements SuggestionService {
 
     private final SuggestionRepository suggestionRepository;
@@ -32,10 +34,13 @@ public class SuggestionServiceImpl implements SuggestionService {
     private final StudentRepository studentRepository;
     private final NotificationCommandService notificationCommandService;
     private final DiscordNotifier discordNotifier;
+    private final DuplicateRequestGuard duplicateRequestGuard;
 
     @Override
     @Transactional
     public WriteSuggestionResponseDTO writeSuggestion(WriteSuggestionRequestDTO request, Long userId) {
+        duplicateRequestGuard.acquire("suggestion-create", userId, DuplicateRequestGuard.DEFAULT_TTL,
+                request.adminId(), request.storeName(), request.benefit());
 
         Admin admin = adminRepository.findByIdAndMember_DeletedAtIsNull(request.adminId())
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_ADMIN));

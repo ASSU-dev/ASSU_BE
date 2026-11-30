@@ -16,22 +16,28 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
+import com.assu.server.domain.certification.service.CertificationService;
 import com.assu.server.domain.chat.entity.ChattingRoom;
 import com.assu.server.domain.chat.repository.ChatRepository;
 import com.assu.server.domain.chat.service.ChatService;
 import com.assu.server.domain.common.entity.enums.University;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
+import com.assu.server.domain.map.dto.SelectedPlacePayload;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.notification.service.NotificationCommandService;
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.partnership.dto.AdminPartnershipCheckResponseDTO;
+import com.assu.server.domain.partnership.dto.ManualPartnershipRequestDTO;
+import com.assu.server.domain.partnership.dto.PartnershipDraftRequestDTO;
+import com.assu.server.domain.partnership.dto.PartnershipDraftResponseDTO;
 import com.assu.server.domain.partnership.dto.PartnershipFinalRequestDTO;
 import com.assu.server.domain.partnership.dto.PartnershipStatusUpdateRequestDTO;
 import com.assu.server.domain.partnership.dto.PartnershipStatusUpdateResponseDTO;
@@ -43,6 +49,7 @@ import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
+import com.assu.server.domain.store.service.StoreRegistrationLock;
 import com.assu.server.domain.student.entity.PartnershipUsage;
 import com.assu.server.domain.student.entity.Student;
 import com.assu.server.domain.student.repository.PartnershipUsageRepository;
@@ -51,7 +58,9 @@ import com.assu.server.domain.student.service.StudentService;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
 import com.assu.server.global.exception.GeneralException;
+import com.assu.server.global.util.DuplicateRequestGuard;
 import com.assu.server.infra.s3.AmazonS3Manager;
+import com.assu.server.support.InMemoryDuplicateRequestGuard;
 
 @ExtendWith(MockitoExtension.class)
 class PartnershipServiceImplTest {
@@ -100,6 +109,14 @@ class PartnershipServiceImplTest {
 	@Mock
 	private AmazonS3Manager amazonS3Manager;
 
+	@Mock
+	private StoreRegistrationLock storeRegistrationLock;
+
+	@Mock
+	private CertificationService certificationService;
+
+	private final DuplicateRequestGuard duplicateRequestGuard = InMemoryDuplicateRequestGuard.create();
+
 	private static final Long ADMIN_ID = 10L;
 	private static final Long PARTNER_ID = 20L;
 	private static final Long PAPER_ID = 100L;
@@ -111,7 +128,8 @@ class PartnershipServiceImplTest {
 			partnershipUsageRepository, studentRepository, studentService, contentRepository,
 			notificationService, chatService, chatRepository,
 			paperRepository, paperContentRepository, goodsRepository,
-			adminRepository, partnerRepository, storeRepository, amazonS3Manager);
+			adminRepository, partnerRepository, storeRepository, amazonS3Manager, duplicateRequestGuard,
+			storeRegistrationLock, certificationService);
 	}
 
 	private Admin admin() {
@@ -130,7 +148,7 @@ class PartnershipServiceImplTest {
 	void recordPartnershipUsage_ContentNotFound_ThrowsException() {
 		// 1. Given
 		PartnershipFinalRequestDTO request = new PartnershipFinalRequestDTO(
-			500L, ADMIN_ID, "03", "총학생회", "역전할머니 맥주", "생맥주 1잔 무료", 1000L, null, List.of());
+			500L, ADMIN_ID, "03", "총학생회", "역전할머니 맥주", "생맥주 1잔 무료", 1000L, null, List.of(), null);
 		when(contentRepository.findById(1000L)).thenReturn(Optional.empty());
 
 		Member member = mock(Member.class);
@@ -144,44 +162,120 @@ class PartnershipServiceImplTest {
 		verify(partnershipUsageRepository, never()).saveAll(any());
 	}
 
-	@Test
-	@DisplayName("제휴 이용 기록 시 참여 학생 전원에 대해 스탬프 적립이 호출되고 이용 내역 저장 후 주문 알림이 전송된다")
-	void recordPartnershipUsage_Success_StampsAndNotifies() {
-		// 1. Given (요청자 1L + 동행 2L, 중복 ID는 Set으로 제거됨)
-		PartnershipFinalRequestDTO request = new PartnershipFinalRequestDTO(
-			500L, ADMIN_ID, "03", "총학생회", "역전할머니 맥주", "생맥주 1잔 무료", 1000L, null, List.of(1L, 2L));
+	private PartnershipFinalRequestDTO usageRequest(List<Long> userIds, Long sessionId) {
+		return new PartnershipFinalRequestDTO(
+			500L, ADMIN_ID, "03", "총학생회", "역전할머니 맥주", "생맥주 1잔 무료", 1000L, null, userIds, sessionId);
+	}
 
-		Paper paper = Paper.builder().id(PAPER_ID).build();
-		PaperContent content = PaperContent.builder().id(1000L).paper(paper).build();
-		when(contentRepository.findById(1000L)).thenReturn(Optional.of(content));
-
+	private Member requester() {
 		Member member = mock(Member.class);
 		when(member.getId()).thenReturn(1L);
+		return member;
+	}
 
+	private void givenContentOfStore(Long storeId) {
+		Store store = Store.builder().id(storeId).partner(partner()).build();
+		Paper paper = Paper.builder().id(PAPER_ID).store(store).build();
+		PaperContent content = PaperContent.builder().id(1000L).paper(paper).build();
+		when(contentRepository.findById(1000L)).thenReturn(Optional.of(content));
+	}
+
+	private void givenStore() {
+		Store store = Store.builder().id(500L).partner(partner()).build();
+		when(storeRepository.findById(500L)).thenReturn(Optional.of(store));
+	}
+
+	@Test
+	void recordPartnershipUsage_whenParticipantsCertified_thenStampsSavesAndNotifies() {
+		// given
+		givenContentOfStore(500L);
+		givenStore();
+		when(certificationService.claimCertifiedParticipants(1L, 500L, null, List.of(1L, 2L, 3L)))
+			.thenReturn(List.of(1L, 2L));
 		Student student1 = Student.builder().id(1L).university(University.SSU).build();
 		Student student2 = Student.builder().id(2L).university(University.SSU).build();
-		when(studentRepository.findAllById(any())).thenReturn(List.of(student1, student2));
+		when(studentRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(student1, student2));
 
-		Partner storePartner = partner();
-		Store store = Store.builder().id(500L).partner(storePartner).build();
-		when(storeRepository.findById(500L)).thenReturn(Optional.of(store));
+		// when
+		partnershipService.recordPartnershipUsage(usageRequest(List.of(1L, 2L, 3L), null), requester());
 
-		// 2. When
-		partnershipService.recordPartnershipUsage(request, member);
-
-		// 3. Then (참여 학생 전원에 대해 스탬프 적립이 호출됨 - 실제 증가/이벤트 응모 로직은 StudentService 책임)
+		// then
 		verify(studentService, times(1)).addStampIfNotStampedToday(1L);
 		verify(studentService, times(1)).addStampIfNotStampedToday(2L);
+		verify(studentService, never()).addStampIfNotStampedToday(3L);
 
-		// 이용 내역 저장 내용 확인
 		@SuppressWarnings("unchecked")
 		ArgumentCaptor<List<PartnershipUsage>> usageCaptor = ArgumentCaptor.forClass(List.class);
 		verify(partnershipUsageRepository, times(1)).saveAll(usageCaptor.capture());
 		assertEquals(2, usageCaptor.getValue().size());
 		assertEquals(PAPER_ID, usageCaptor.getValue().get(0).getPaperId());
 
-		// 파트너에게 주문 알림 전송 확인
 		verify(notificationService, times(1)).sendOrder(PARTNER_ID, 0L, "03", "생맥주 1잔 무료");
+	}
+
+	@Test
+	void recordPartnershipUsage_whenSessionIdGiven_thenPassesSessionIdToCertificationClaim() {
+		// given
+		givenContentOfStore(500L);
+		givenStore();
+		when(certificationService.claimCertifiedParticipants(1L, 500L, 123L, null)).thenReturn(List.of(1L));
+		when(studentRepository.findAllById(List.of(1L))).thenReturn(List.of(Student.builder().id(1L).build()));
+
+		// when
+		partnershipService.recordPartnershipUsage(usageRequest(null, 123L), requester());
+
+		// then
+		verify(certificationService, times(1)).claimCertifiedParticipants(1L, 500L, 123L, null);
+		verify(partnershipUsageRepository, times(1)).saveAll(any());
+	}
+
+	@Test
+	void recordPartnershipUsage_whenCertificationAlreadyClaimed_thenRecordsNothing() {
+		// given
+		givenContentOfStore(500L);
+		givenStore();
+		when(certificationService.claimCertifiedParticipants(1L, 500L, null, List.of(1L, 2L))).thenReturn(List.of());
+
+		// when
+		partnershipService.recordPartnershipUsage(usageRequest(List.of(1L, 2L), null), requester());
+
+		// then
+		verify(studentService, never()).addStampIfNotStampedToday(any());
+		verify(partnershipUsageRepository, never()).saveAll(any());
+		verify(notificationService, never()).sendOrder(any(), any(), any(), any());
+	}
+
+	@Test
+	void recordPartnershipUsage_whenNoCertification_thenThrowsUsageCertificationRequired() {
+		// given
+		givenContentOfStore(500L);
+		givenStore();
+		when(certificationService.claimCertifiedParticipants(1L, 500L, null, null))
+			.thenThrow(new GeneralException(ErrorStatus.USAGE_CERTIFICATION_REQUIRED));
+
+		// when
+		GeneralException exception = assertThrows(GeneralException.class,
+			() -> partnershipService.recordPartnershipUsage(usageRequest(null, null), requester()));
+
+		// then
+		assertEquals(ErrorStatus.USAGE_CERTIFICATION_REQUIRED, exception.getCode());
+		verify(partnershipUsageRepository, never()).saveAll(any());
+		verify(notificationService, never()).sendOrder(any(), any(), any(), any());
+	}
+
+	@Test
+	void recordPartnershipUsage_whenContentBelongsToOtherStore_thenThrowsNoSuchContent() {
+		// given
+		givenContentOfStore(999L);
+
+		// when
+		GeneralException exception = assertThrows(GeneralException.class,
+			() -> partnershipService.recordPartnershipUsage(usageRequest(null, null), mock(Member.class)));
+
+		// then
+		assertEquals(ErrorStatus.NO_SUCH_CONTENT, exception.getCode());
+		verifyNoInteractions(certificationService);
+		verify(partnershipUsageRepository, never()).saveAll(any());
 	}
 
 	// ===== updatePartnershipStatus =====
@@ -262,6 +356,187 @@ class PartnershipServiceImplTest {
 		// 3. Then
 		assertEquals("ACTIVE", response.prevStatus());
 		assertEquals("ACTIVE", response.newStatus());
+		verify(chatService, never()).sendGuideMessage(any());
+		verify(notificationService, never()).sendChat(any(), any(), any(), any());
+	}
+
+	private Paper paperIn(ActivationStatus status) {
+		return Paper.builder().id(PAPER_ID).admin(admin()).partner(partner()).isActivated(status).build();
+	}
+
+	private void assertStatusChangeRejected(Paper paper, String requested, Long memberId, UserRole role,
+		ErrorStatus expected) {
+		// given
+		ActivationStatus before = paper.getIsActivated();
+		when(paperRepository.findWithLockById(PAPER_ID)).thenReturn(Optional.of(paper));
+
+		// when
+		GeneralException exception = assertThrows(GeneralException.class,
+			() -> partnershipService.updatePartnershipStatus(
+				PAPER_ID, new PartnershipStatusUpdateRequestDTO(requested), memberId, role));
+
+		// then
+		assertEquals(expected, exception.getCode());
+		assertEquals(before, paper.getIsActivated());
+		verifyNoInteractions(chatService, notificationService);
+	}
+
+	@Test
+	void updatePartnershipStatus_whenPartnerApproves_thenForbidden() {
+		assertStatusChangeRejected(paperIn(ActivationStatus.SUSPEND), "ACTIVE", PARTNER_ID, UserRole.PARTNER,
+			ErrorStatus.PAPER_STATUS_CHANGE_FORBIDDEN);
+	}
+
+	@Test
+	void updatePartnershipStatus_whenAdminSubmitsProposal_thenForbidden() {
+		assertStatusChangeRejected(paperIn(ActivationStatus.BLANK), "SUSPEND", ADMIN_ID, UserRole.ADMIN,
+			ErrorStatus.PAPER_STATUS_CHANGE_FORBIDDEN);
+	}
+
+	@Test
+	void updatePartnershipStatus_whenAdminRequestsBlank_thenForbidden() {
+		assertStatusChangeRejected(paperIn(ActivationStatus.SUSPEND), "BLANK", ADMIN_ID, UserRole.ADMIN,
+			ErrorStatus.PAPER_STATUS_CHANGE_FORBIDDEN);
+	}
+
+	@Test
+	void updatePartnershipStatus_whenPartnerRequestsBlank_thenForbidden() {
+		assertStatusChangeRejected(paperIn(ActivationStatus.SUSPEND), "BLANK", PARTNER_ID, UserRole.PARTNER,
+			ErrorStatus.PAPER_STATUS_CHANGE_FORBIDDEN);
+	}
+
+	@Test
+	void updatePartnershipStatus_whenAdminReactivatesTerminatedPaper_thenConflict() {
+		assertStatusChangeRejected(paperIn(ActivationStatus.INACTIVE), "ACTIVE", ADMIN_ID, UserRole.ADMIN,
+			ErrorStatus.PAPER_ALREADY_TERMINATED);
+	}
+
+	@Test
+	void updatePartnershipStatus_whenPartnerResubmitsTerminatedPaper_thenConflict() {
+		assertStatusChangeRejected(paperIn(ActivationStatus.INACTIVE), "SUSPEND", PARTNER_ID, UserRole.PARTNER,
+			ErrorStatus.PAPER_ALREADY_TERMINATED);
+	}
+
+	@Test
+	void updatePartnershipStatus_whenPaperHasNoPartner_thenBadRequest() {
+		Paper manualPaper = Paper.builder().id(PAPER_ID).admin(admin()).isActivated(ActivationStatus.ACTIVE).build();
+		assertStatusChangeRejected(manualPaper, "INACTIVE", ADMIN_ID, UserRole.ADMIN,
+			ErrorStatus.PAPER_WITHOUT_PARTNER);
+	}
+
+	@Test
+	void updatePartnershipStatus_whenTerminatedPaperRequestedAsInactiveAgain_thenNoOp() {
+		// given
+		Paper paper = paperIn(ActivationStatus.INACTIVE);
+		when(paperRepository.findWithLockById(PAPER_ID)).thenReturn(Optional.of(paper));
+
+		// when
+		PartnershipStatusUpdateResponseDTO response = partnershipService.updatePartnershipStatus(
+			PAPER_ID, new PartnershipStatusUpdateRequestDTO("INACTIVE"), PARTNER_ID, UserRole.PARTNER);
+
+		// then
+		assertEquals("INACTIVE", response.prevStatus());
+		assertEquals("INACTIVE", response.newStatus());
+		verifyNoInteractions(chatService, notificationService);
+	}
+
+	@Test
+	void updatePartnershipStatus_whenPartnerSubmitsDraft_thenSendsGuideMessageToAdmin() {
+		// given
+		Admin admin = admin();
+		Partner partner = partner();
+		Paper paper = Paper.builder()
+			.id(PAPER_ID).admin(admin).partner(partner).isActivated(ActivationStatus.BLANK).build();
+		when(paperRepository.findWithLockById(PAPER_ID)).thenReturn(Optional.of(paper));
+		when(adminRepository.findById(ADMIN_ID)).thenReturn(Optional.of(admin));
+		when(partnerRepository.findById(PARTNER_ID)).thenReturn(Optional.of(partner));
+		ChattingRoom room = ChattingRoom.builder().id(1L).admin(admin).partner(partner).build();
+		when(chatRepository.findChattingRoomByAdminIdAndPartnerId(ADMIN_ID, PARTNER_ID)).thenReturn(room);
+
+		// when
+		partnershipService.updatePartnershipStatus(
+			PAPER_ID, new PartnershipStatusUpdateRequestDTO("SUSPEND"), PARTNER_ID, UserRole.PARTNER);
+
+		// then
+		assertEquals(ActivationStatus.SUSPEND, paper.getIsActivated());
+		verify(chatService, times(1)).sendGuideMessage(any());
+		verify(notificationService, times(1))
+			.sendChat(eq(ADMIN_ID), eq(1L), eq("역전할머니 맥주"), anyString());
+	}
+
+	@Test
+	void updatePartnershipStatus_whenPartnerTerminatesActivePaper_thenInactiveWithoutGuideMessage() {
+		// given
+		Admin admin = admin();
+		Partner partner = partner();
+		Paper paper = Paper.builder()
+			.id(PAPER_ID).admin(admin).partner(partner).isActivated(ActivationStatus.ACTIVE).build();
+		when(paperRepository.findWithLockById(PAPER_ID)).thenReturn(Optional.of(paper));
+		when(adminRepository.findById(ADMIN_ID)).thenReturn(Optional.of(admin));
+		when(partnerRepository.findById(PARTNER_ID)).thenReturn(Optional.of(partner));
+
+		// when
+		PartnershipStatusUpdateResponseDTO response = partnershipService.updatePartnershipStatus(
+			PAPER_ID, new PartnershipStatusUpdateRequestDTO("INACTIVE"), PARTNER_ID, UserRole.PARTNER);
+
+		// then
+		assertEquals("INACTIVE", response.newStatus());
+		assertEquals(ActivationStatus.INACTIVE, paper.getIsActivated());
+		verifyNoInteractions(chatService, notificationService);
+	}
+
+	// ===== createDraftPartnership =====
+
+	private void givenDraftTargets(Admin admin, Partner partner) {
+		when(adminRepository.findById(ADMIN_ID)).thenReturn(Optional.of(admin));
+		when(partnerRepository.findByIdAndMember_DeletedAtIsNull(PARTNER_ID)).thenReturn(Optional.of(partner));
+	}
+
+	@Test
+	void createDraftPartnership_whenSameDraftRequestedTwice_thenCreatesAndNotifiesOnlyOnce() {
+		// given
+		Admin admin = admin();
+		Partner partner = partner();
+		givenDraftTargets(admin, partner);
+		when(paperRepository.findTopByAdmin_IdAndPartner_IdAndIsActivatedInOrderByIdDesc(
+			ADMIN_ID, PARTNER_ID, List.of(ActivationStatus.BLANK))).thenReturn(Optional.empty());
+		when(storeRepository.findByPartner(partner)).thenReturn(Optional.of(Store.builder().id(500L).build()));
+		ChattingRoom room = ChattingRoom.builder().id(1L).admin(admin).partner(partner).build();
+		when(chatRepository.findChattingRoomByAdminIdAndPartnerId(ADMIN_ID, PARTNER_ID)).thenReturn(room);
+		PartnershipDraftRequestDTO request = new PartnershipDraftRequestDTO(PARTNER_ID);
+		partnershipService.createDraftPartnership(request, ADMIN_ID);
+
+		// when
+		GeneralException exception = assertThrows(GeneralException.class,
+			() -> partnershipService.createDraftPartnership(request, ADMIN_ID));
+
+		// then
+		assertEquals(ErrorStatus.DUPLICATE_REQUEST, exception.getCode());
+		verify(paperRepository, times(1)).save(any(Paper.class));
+		verify(notificationService, times(1)).sendPartnerProposal(eq(PARTNER_ID), any(), anyString());
+		verify(chatService, times(1)).sendGuideMessage(any());
+		verify(notificationService, times(1)).sendChat(eq(PARTNER_ID), eq(1L), anyString(), anyString());
+	}
+
+	@Test
+	void createDraftPartnership_whenBlankDraftAlreadyExists_thenReturnsExistingWithoutNotifying() {
+		// given
+		Admin admin = admin();
+		Partner partner = partner();
+		givenDraftTargets(admin, partner);
+		Paper existingDraft = Paper.builder()
+			.id(PAPER_ID).admin(admin).partner(partner).isActivated(ActivationStatus.BLANK).build();
+		when(paperRepository.findTopByAdmin_IdAndPartner_IdAndIsActivatedInOrderByIdDesc(
+			ADMIN_ID, PARTNER_ID, List.of(ActivationStatus.BLANK))).thenReturn(Optional.of(existingDraft));
+
+		// when
+		PartnershipDraftResponseDTO response =
+			partnershipService.createDraftPartnership(new PartnershipDraftRequestDTO(PARTNER_ID), ADMIN_ID);
+
+		// then
+		assertEquals(PAPER_ID, response.paperId());
+		verify(paperRepository, never()).save(any(Paper.class));
+		verify(notificationService, never()).sendPartnerProposal(any(), any(), any());
 		verify(chatService, never()).sendGuideMessage(any());
 		verify(notificationService, never()).sendChat(any(), any(), any(), any());
 	}
@@ -451,5 +726,53 @@ class PartnershipServiceImplTest {
 		verify(paperRepository, times(1)).delete(paper);
 		// partner가 있는 제휴이므로 매장은 삭제되지 않음
 		verify(storeRepository, never()).delete(any(Store.class));
+	}
+
+	// ===== createManualPartnership =====
+
+	private ManualPartnershipRequestDTO manualRequest() {
+		SelectedPlacePayload place = SelectedPlacePayload.builder()
+			.roadAddress("서울특별시 동작구 상도로 369")
+			.address("서울특별시 동작구 상도동 1")
+			.build();
+		return new ManualPartnershipRequestDTO("역전할머니맥주", place, "2층",
+			LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31), List.of());
+	}
+
+	@Test
+	@DisplayName("같은 가게 등록 락을 얻지 못하면 STORE_REGISTRATION_IN_PROGRESS 예외가 발생하고 가게를 조회하거나 생성하지 않는다")
+	void createManualPartnership_whenStoreLockNotAcquired_thenThrowsWithoutCreatingStore() {
+		// given
+		doThrow(new GeneralException(ErrorStatus.STORE_REGISTRATION_IN_PROGRESS))
+			.when(storeRegistrationLock).acquire("역전할머니맥주", "서울특별시 동작구 상도로 369", "2층");
+
+		// when
+		GeneralException exception = assertThrows(GeneralException.class,
+			() -> partnershipService.createManualPartnership(manualRequest(), ADMIN_ID, null));
+
+		// then
+		assertEquals(ErrorStatus.STORE_REGISTRATION_IN_PROGRESS, exception.getCode());
+		verifyNoInteractions(adminRepository, storeRepository, paperRepository);
+	}
+
+	@Test
+	@DisplayName("수동 제휴 등록 시 어떤 DB 조회보다 먼저 가게 등록 락을 획득한 뒤 가게를 조회·생성한다")
+	void createManualPartnership_whenStoreAbsent_thenAcquiresLockBeforeAnyLookupAndCreatesStore() {
+		// given
+		when(adminRepository.findById(ADMIN_ID)).thenReturn(Optional.of(admin()));
+		when(storeRepository.findByNameAndAddressAndDetailAddress("역전할머니맥주", "서울특별시 동작구 상도로 369", "2층"))
+			.thenReturn(Optional.empty());
+		when(storeRepository.save(any(Store.class))).thenAnswer(invocation -> invocation.getArgument(0));
+		when(paperRepository.save(any(Paper.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+		// when
+		partnershipService.createManualPartnership(manualRequest(), ADMIN_ID, null);
+
+		// then
+		InOrder inOrder = inOrder(storeRegistrationLock, adminRepository, storeRepository);
+		inOrder.verify(storeRegistrationLock).acquire("역전할머니맥주", "서울특별시 동작구 상도로 369", "2층");
+		inOrder.verify(adminRepository).findById(ADMIN_ID);
+		inOrder.verify(storeRepository).findByNameAndAddressAndDetailAddress("역전할머니맥주", "서울특별시 동작구 상도로 369", "2층");
+		inOrder.verify(storeRepository).save(any(Store.class));
 	}
 }

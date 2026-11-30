@@ -2,6 +2,7 @@ package com.assu.server.domain.partnership.service;
 
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
+import com.assu.server.domain.certification.service.CertificationService;
 import com.assu.server.domain.chat.dto.ChatRequestDTO;
 import com.assu.server.domain.chat.entity.ChattingRoom;
 import com.assu.server.domain.chat.repository.ChatRepository;
@@ -20,6 +21,7 @@ import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
+import com.assu.server.domain.store.service.StoreRegistrationLock;
 import com.assu.server.domain.student.entity.PartnershipUsage;
 import com.assu.server.domain.student.entity.Student;
 import com.assu.server.domain.student.repository.PartnershipUsageRepository;
@@ -28,6 +30,7 @@ import com.assu.server.domain.student.service.StudentService;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
 import com.assu.server.global.exception.GeneralException;
+import com.assu.server.global.util.DuplicateRequestGuard;
 import com.assu.server.infra.s3.AmazonS3Manager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -59,46 +62,44 @@ public class PartnershipServiceImpl implements PartnershipService {
     private final PartnerRepository partnerRepository;
     private final StoreRepository storeRepository;
     private final AmazonS3Manager amazonS3Manager;
+    private final DuplicateRequestGuard duplicateRequestGuard;
+    private final StoreRegistrationLock storeRegistrationLock;
+    private final CertificationService certificationService;
 
     @Override
     @Transactional
     public void recordPartnershipUsage(PartnershipFinalRequestDTO dto, Member member) {
-        // 1. 제휴 내용(PaperContent) 조회
         PaperContent content = contentRepository.findById(dto.contentId()).orElseThrow(
             () -> new GeneralException(ErrorStatus.NO_SUCH_CONTENT)
         );
-        Long paperId = content.getPaper().getId();
-
-        // 2. 중복을 허용하지 않는 Set을 사용하여 모든 사용자 ID를 수집
-        Set<Long> uniqueUserIds = new HashSet<>();
-        // 요청자 본인 ID 추가
-        uniqueUserIds.add(member.getId());
-        // DTO에 포함된 사용자 ID들 추가 (null일 경우 무시)
-        if (dto.userIds() != null) {
-            uniqueUserIds.addAll(dto.userIds());
+        Paper paper = content.getPaper();
+        if (paper.getStore() == null || !paper.getStore().getId().equals(dto.storeId())) {
+            throw new GeneralException(ErrorStatus.NO_SUCH_CONTENT);
         }
-
-        // 3. 모든 학생 정보를 DB에서 한 번의 쿼리로 조회 (N+1 문제 해결)
-        List<Student> studentsToUpdate = studentRepository.findAllById(uniqueUserIds);
-
-        // 4. 조회된 학생들에 대해 PartnershipUsage 생성 및 스탬프 업데이트
-        List<PartnershipUsage> usages = studentsToUpdate.stream()
-            .map(student -> {
-                studentService.addStampIfNotStampedToday(student.getId());
-                return dto.toPartnershipUsage(student, paperId);
-            })
-            .collect(Collectors.toList());
-
-        // 5. 생성된 모든 Usage 기록을 한 번에 저장
-        partnershipUsageRepository.saveAll(usages);
         Store store = storeRepository.findById(dto.storeId()).orElseThrow(
             () -> new GeneralException(ErrorStatus.NO_SUCH_STORE)
         );
+
+        // 클라이언트가 보낸 userIds 대신 서버의 인증 기록으로 참여자를 정하고, 인증 한 건당 한 번만 기록한다
+        List<Long> participantIds = certificationService.claimCertifiedParticipants(
+            member.getId(), dto.storeId(), dto.sessionId(), dto.userIds());
+        if (participantIds.isEmpty()) {
+            return;
+        }
+
+        List<Student> studentsToUpdate = studentRepository.findAllById(participantIds);
+
+        List<PartnershipUsage> usages = studentsToUpdate.stream()
+            .map(student -> {
+                studentService.addStampIfNotStampedToday(student.getId());
+                return dto.toPartnershipUsage(student, paper.getId());
+            })
+            .collect(Collectors.toList());
+
+        partnershipUsageRepository.saveAll(usages);
         Partner partner = store.getPartner();
         Long partnerId = partner.getId();
         notificationService.sendOrder(partnerId, 0L, dto.tableNumber(), dto.partnershipContent());
-
-        // @Transactional 환경에서는 studentsToUpdate의 변경 사항(스탬프)이 자동으로 DB에 반영됩니다.
     }
 
     @Override
@@ -134,26 +135,16 @@ public class PartnershipServiceImpl implements PartnershipService {
     @Override
     @Transactional(readOnly = true)
     public Page<WritePartnershipResponseDTO> listPartnershipsForAdmin(Pageable pageable, Long adminId) {
-        Page<Paper> paperPage = paperRepository.findByAdmin_IdAndIsActivated(adminId, ActivationStatus.ACTIVE, pageable);
-
-        List<Paper> papers = paperPage.getContent().stream()
-                .filter(p -> p.getStore() != null)
-                .toList();
-
-        List<WritePartnershipResponseDTO> dtos = buildPartnershipDTOs(papers);
+        Page<Paper> paperPage = paperRepository.findWithStoreByAdminIdAndStatus(adminId, ActivationStatus.ACTIVE, pageable);
+        List<WritePartnershipResponseDTO> dtos = buildPartnershipDTOs(paperPage.getContent());
         return new PageImpl<>(dtos, pageable, paperPage.getTotalElements());
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<WritePartnershipResponseDTO> listPartnershipsForPartner(Pageable pageable, Long partnerId) {
-        Page<Paper> paperPage = paperRepository.findByPartner_IdAndIsActivated(partnerId, ActivationStatus.ACTIVE, pageable);
-
-        List<Paper> papers = paperPage.getContent().stream()
-                .filter(p -> p.getAdmin() != null)
-                .toList();
-
-        List<WritePartnershipResponseDTO> dtos = buildPartnershipDTOs(papers);
+        Page<Paper> paperPage = paperRepository.findWithAdminByPartnerIdAndStatus(partnerId, ActivationStatus.ACTIVE, pageable);
+        List<WritePartnershipResponseDTO> dtos = buildPartnershipDTOs(paperPage.getContent());
         return new PageImpl<>(dtos, pageable, paperPage.getTotalElements());
     }
 
@@ -200,6 +191,9 @@ public class PartnershipServiceImpl implements PartnershipService {
         ActivationStatus prev = paper.getIsActivated();
         ActivationStatus next = parseStatus(request.status());
 
+        if (next != prev) {
+            assertStatusChangeAllowed(paper, prev, next, role);
+        }
         paper.changeStatus(next);
 
         if (next == prev) {
@@ -250,10 +244,17 @@ public class PartnershipServiceImpl implements PartnershipService {
         if (request == null || adminId == null)
             throw new DatabaseException(ErrorStatus._BAD_REQUEST);
 
+        duplicateRequestGuard.acquire("partnership-manual", adminId, DuplicateRequestGuard.DEFAULT_TTL,
+                request.storeName(), request.storeDetailAddress(), request.selectedPlace().getPlaceId(),
+                request.selectedPlace().getRoadAddress(), request.selectedPlace().getAddress(),
+                request.partnershipPeriodStart(), request.partnershipPeriodEnd(), request.options(),
+                contractImage == null ? null : contractImage.getOriginalFilename() + ":" + contractImage.getSize());
+        String address = pickDisplayAddress(request.selectedPlace().getRoadAddress(), request.selectedPlace().getAddress());
+        // InnoDB REPEATABLE READ 스냅샷은 첫 SELECT 시점에 잡히므로 락은 어떤 조회보다 먼저 획득해야 선행 요청이 커밋한 가게가 보인다
+        storeRegistrationLock.acquire(request.storeName(), address, request.storeDetailAddress());
+
         Admin admin = adminRepository.findById(adminId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_ADMIN));
-
-        String address = pickDisplayAddress(request.selectedPlace().getRoadAddress(), request.selectedPlace().getAddress());
 
         Store store = storeRepository
                 .findByNameAndAddressAndDetailAddress(request.storeName(), address, request.storeDetailAddress())
@@ -284,6 +285,7 @@ public class PartnershipServiceImpl implements PartnershipService {
             try {
                 String keyName = amazonS3Manager.generateKeyName("contract-images");
                 amazonS3Manager.uploadFile(keyName, contractImage);
+                amazonS3Manager.deleteFileOnRollback(keyName);
                 paper.updateContractImageKey(keyName);
                 paperRepository.save(paper);
             } catch (Exception e) {
@@ -307,10 +309,21 @@ public class PartnershipServiceImpl implements PartnershipService {
     @Override
     @Transactional
     public PartnershipDraftResponseDTO createDraftPartnership(PartnershipDraftRequestDTO request, Long adminId) {
+        duplicateRequestGuard.acquire("partnership-draft", adminId, DuplicateRequestGuard.DEFAULT_TTL,
+                request.partnerId());
+
         Admin admin = adminRepository.findById(adminId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_ADMIN));
         Partner partner = partnerRepository.findByIdAndMember_DeletedAtIsNull(request.partnerId())
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_PARTNER));
+
+        // 제휴업체가 아직 작성하지 않은 초안(BLANK)이 있으면 새로 만들지 않고 그 초안을 돌려줘 알림·안내 메시지 중복을 막는다
+        Optional<Paper> pendingDraft = paperRepository.findTopByAdmin_IdAndPartner_IdAndIsActivatedInOrderByIdDesc(
+                admin.getId(), partner.getId(), List.of(ActivationStatus.BLANK));
+        if (pendingDraft.isPresent()) {
+            return PartnershipDraftResponseDTO.of(pendingDraft.get());
+        }
+
         Store store = storeRepository.findByPartner(partner)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_STORE));
 
@@ -489,6 +502,28 @@ public class PartnershipServiceImpl implements PartnershipService {
         } catch (Exception e) {
             throw new DatabaseException(ErrorStatus._BAD_REQUEST);
         }
+    }
+
+    private void assertStatusChangeAllowed(Paper paper, ActivationStatus prev, ActivationStatus next, UserRole role) {
+        if (paper.getPartner() == null) {
+            throw new GeneralException(ErrorStatus.PAPER_WITHOUT_PARTNER);
+        }
+        if (prev == ActivationStatus.INACTIVE) {
+            throw new GeneralException(ErrorStatus.PAPER_ALREADY_TERMINATED);
+        }
+        if (!canRequestStatus(role, next)) {
+            throw new GeneralException(ErrorStatus.PAPER_STATUS_CHANGE_FORBIDDEN);
+        }
+    }
+
+    // SUSPEND 안내 메시지는 제휴업체 명의, ACTIVE 안내 메시지는 학생회 명의로 나가므로 각 상태는 해당 역할만 요청할 수 있다
+    private boolean canRequestStatus(UserRole role, ActivationStatus next) {
+        return switch (next) {
+            case SUSPEND -> role == UserRole.PARTNER;
+            case ACTIVE -> role == UserRole.ADMIN;
+            case INACTIVE -> role == UserRole.ADMIN || role == UserRole.PARTNER;
+            case BLANK -> false;
+        };
     }
 
     private String pickDisplayAddress(String road, String jibun) {

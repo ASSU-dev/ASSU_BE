@@ -1,0 +1,27 @@
+name: AIOps fix relay
+
+on:
+  issues:
+    types: [labeled]
+
+jobs:
+  relay:
+    if: github.event.label.name == 'aiops-fix' && contains(github.event.issue.labels.*.name, 'aiops')
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: App token
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.AIOPS_APP_ID }}
+          private-key: ${{ secrets.AIOPS_APP_PRIVATE_KEY }}
+          owner: ASSU-dev
+          repositories: ASSU_BE_ops
+          permission-contents: write
+
+      - name: Dispatch to ASSU_BE_ops
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh api repos/ASSU-dev/ASSU_BE_ops/dispatches -f event_type=aiops-fix -F "client_payload[issue]=$ISSUE"

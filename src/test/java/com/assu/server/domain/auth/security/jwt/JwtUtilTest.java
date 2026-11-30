@@ -3,6 +3,8 @@ package com.assu.server.domain.auth.security.jwt;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -10,13 +12,18 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.springframework.data.redis.core.script.RedisScript;
 import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
+import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -73,10 +80,10 @@ class JwtUtilTest {
 
 	private String buildAccessToken(String jti) {
 		return Jwts.builder()
-			.setClaims(Map.of("userId", 1, "role", "STUDENT"))
-			.setId(jti)
-			.setIssuedAt(new Date())
-			.setExpiration(Date.from(ZonedDateTime.now().plusSeconds(3600).toInstant()))
+			.claims(Map.of("userId", 1, "role", "STUDENT"))
+			.id(jti)
+			.issuedAt(new Date())
+			.expiration(Date.from(ZonedDateTime.now().plusSeconds(3600).toInstant()))
 			.signWith(Keys.hmacShaKeyFor(SECRET_KEY.getBytes(StandardCharsets.UTF_8)))
 			.compact();
 	}
@@ -100,6 +107,52 @@ class JwtUtilTest {
 		return member;
 	}
 
+	private String legacyTokenWithStringAudience(String audience) throws Exception {
+		Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+		long exp = ZonedDateTime.now().plusSeconds(3600).toEpochSecond();
+		String header = encoder.encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
+		String payload = encoder.encodeToString(
+			("{\"userId\":1,\"aud\":\"" + audience + "\",\"exp\":" + exp + "}").getBytes(StandardCharsets.UTF_8));
+		Mac mac = Mac.getInstance("HmacSHA256");
+		mac.init(new SecretKeySpec(SECRET_KEY.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+		String signature = encoder.encodeToString(
+			mac.doFinal((header + "." + payload).getBytes(StandardCharsets.UTF_8)));
+		return header + "." + payload + "." + signature;
+	}
+
+	@Test
+	@DisplayName("jjwt 업그레이드 전에 발급된 문자열 aud 토큰도 audience를 그대로 읽는다")
+	void resolveAudience_whenLegacyStringAudience_thenReadsAsIs() throws Exception {
+		// given
+		String token = legacyTokenWithStringAudience(JwtUtil.AUD_BACKOFFICE);
+
+		// when
+		Claims claims = jwtUtil.validateTokenOnlySignature(token);
+
+		// then
+		assertEquals(JwtUtil.AUD_BACKOFFICE, jwtUtil.resolveAudience(claims));
+		assertDoesNotThrow(() -> jwtUtil.assertAudience(claims, JwtUtil.AUD_BACKOFFICE));
+	}
+
+	@Test
+	@DisplayName("집합으로 파싱되는 aud 토큰도 첫 값을 audience로 읽는다")
+	void resolveAudience_whenAudienceParsedAsSet_thenReadsFirstValue() {
+		// given
+		String token = Jwts.builder()
+			.claims(Map.of("userId", 1))
+			.audience().add(JwtUtil.AUD_APP).and()
+			.expiration(Date.from(ZonedDateTime.now().plusSeconds(3600).toInstant()))
+			.signWith(Keys.hmacShaKeyFor(SECRET_KEY.getBytes(StandardCharsets.UTF_8)))
+			.compact();
+
+		// when
+		Claims claims = jwtUtil.validateTokenOnlySignature(token);
+
+		// then
+		assertEquals(JwtUtil.AUD_APP, jwtUtil.resolveAudience(claims));
+		assertDoesNotThrow(() -> jwtUtil.assertAudience(claims, JwtUtil.AUD_APP));
+	}
+
 	@Test
 	@DisplayName("탈퇴 회원의 Access 토큰으로는 인증 객체를 만들지 않는다")
 	void getAuthentication_WithdrawnMember_ThrowsRevoked() {
@@ -117,13 +170,11 @@ class JwtUtilTest {
 	}
 
 	@Test
-	@DisplayName("탈퇴 회원의 Refresh 토큰은 회전하지 않는다")
+	@DisplayName("탈퇴 회원의 Refresh 토큰은 Redis에서 꺼내기 전에 거절해 회전하지 않는다")
 	void rotateRefreshToken_WithdrawnMember_ThrowsRevoked() {
 		// 1. Given
 		String jti = UUID.randomUUID().toString();
 		String refreshToken = buildAccessToken(jti);
-		when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-		when(valueOperations.get("refresh:1:" + jti)).thenReturn(refreshToken);
 		Member member = withdrawnMember();
 		when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
 
@@ -133,7 +184,8 @@ class JwtUtilTest {
 
 		// 3. Then
 		assertEquals(ErrorStatus.JWT_ACCESS_TOKEN_REVOKED, exception.getCode());
-		verify(redisTemplate, never()).delete(anyString());
+		verify(redisTemplate, never()).opsForValue();
+		verify(redisTemplate, never()).execute(any(RedisScript.class), anyList(), any(Object[].class));
 	}
 
 	@Test
