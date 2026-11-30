@@ -52,14 +52,13 @@ public class SSUAuthAdapter implements RealmAuthAdapter {
 
     @Override
     public Member loadMember(String studentNumber) {
-        Member member = ssuAuthRepository
+        SSUAuth ssuAuth = ssuAuthRepository
                 .findByStudentNumber(studentNumber)
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER))
-                .getMember();
+                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+        Member member = ssuAuth.getMember();
 
-        SSUAuth ssuAuth = member.getSsuAuth();
         ssuAuth.recordAuthentication(LocalDateTime.now());
-        ssuAuthRepository.save(member.getSsuAuth());
+        ssuAuthRepository.save(ssuAuth);
 
         if (member.isWithdrawn()) {
             member.restore();

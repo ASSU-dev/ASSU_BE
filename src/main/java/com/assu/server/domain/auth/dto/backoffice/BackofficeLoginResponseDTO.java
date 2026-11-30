@@ -19,8 +19,8 @@ public record BackofficeLoginResponseDTO(
         @Schema(description = "액세스/리프레시 토큰") TokensDTO tokens,
 
         @Schema(description = "운영자 기본 정보") UserBasicInfoDTO basicInfo) {
-    public static BackofficeLoginResponseDTO from(Member member, TokensDTO tokens) {
+    public static BackofficeLoginResponseDTO from(Member member, TokensDTO tokens, UserBasicInfoDTO basicInfo) {
         return new BackofficeLoginResponseDTO(
-                member.getId(), member.getRole(), member.getIsActivated(), tokens, UserBasicInfoDTO.from(member));
+                member.getId(), member.getRole(), member.getIsActivated(), tokens, basicInfo);
     }
 }

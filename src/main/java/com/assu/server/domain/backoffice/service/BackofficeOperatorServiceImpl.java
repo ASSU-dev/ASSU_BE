@@ -1,5 +1,6 @@
 package com.assu.server.domain.backoffice.service;
 
+import com.assu.server.domain.auth.entity.CommonAuth;
 import com.assu.server.domain.auth.entity.enums.AuthRealm;
 import com.assu.server.domain.auth.repository.CommonAuthRepository;
 import com.assu.server.domain.auth.security.adapter.RealmAuthAdapter;
@@ -14,6 +15,8 @@ import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,16 +49,21 @@ public class BackofficeOperatorServiceImpl implements BackofficeOperatorService 
 
         BackofficeUser backofficeUser = backofficeUserRepository.save(
                 BackofficeUser.builder().member(member).name(request.name()).build());
-        member.linkProfile(backofficeUser);
-
-        return BackofficeOperatorResponseDTO.from(member, backofficeUser);
+        return BackofficeOperatorResponseDTO.from(member, backofficeUser, request.email());
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<BackofficeOperatorResponseDTO> listOperators() {
-        return backofficeUserRepository.findAll().stream()
-                .map(user -> BackofficeOperatorResponseDTO.from(user.getMember(), user))
+        List<BackofficeUser> users = backofficeUserRepository.findAll();
+        Map<Long, String> emailByMemberId =
+                commonAuthRepository
+                        .findAllById(users.stream().map(BackofficeUser::getId).toList())
+                        .stream()
+                        .collect(Collectors.toMap(CommonAuth::getId, CommonAuth::getEmail));
+        return users.stream()
+                .map(user ->
+                        BackofficeOperatorResponseDTO.from(user.getMember(), user, emailByMemberId.get(user.getId())))
                 .toList();
     }
 

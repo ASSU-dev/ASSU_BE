@@ -27,39 +27,15 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     void anonymizeReportedByMemberId(@Param("memberId") Long memberId);
 
     @Override
-    @EntityGraph(
-            attributePaths = {
-                "reporter",
-                "reporter.studentProfile",
-                "reporter.adminProfile",
-                "reporter.partnerProfile",
-                "reporter.backofficeProfile",
-                "reported"
-            })
+    @EntityGraph(attributePaths = {"reporter", "reported"})
     Page<Report> findAll(Pageable pageable);
 
     @Override
-    @EntityGraph(
-            attributePaths = {
-                "reporter",
-                "reporter.studentProfile",
-                "reporter.adminProfile",
-                "reporter.partnerProfile",
-                "reporter.backofficeProfile",
-                "reported"
-            })
+    @EntityGraph(attributePaths = {"reporter", "reported"})
     Optional<Report> findById(Long id);
 
     List<Report> findAllByTargetTypeAndTargetId(ReportTargetType targetType, Long targetId);
 
-    @EntityGraph(
-            attributePaths = {
-                "reporter",
-                "reporter.studentProfile",
-                "reporter.adminProfile",
-                "reporter.partnerProfile",
-                "reporter.backofficeProfile",
-                "reported"
-            })
+    @EntityGraph(attributePaths = {"reporter", "reported"})
     List<Report> findAllByStatusIn(List<ReportStatus> statuses);
 }

@@ -1,5 +1,7 @@
 package com.assu.server.domain.auth.service;
 
+import com.assu.server.domain.admin.entity.Admin;
+import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
 import com.assu.server.domain.common.enums.ActivationStatus;
@@ -7,6 +9,8 @@ import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.deviceToken.repository.DeviceTokenRepository;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
+import com.assu.server.domain.partner.entity.Partner;
+import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import io.jsonwebtoken.Claims;
@@ -27,6 +31,8 @@ public class WithdrawalServiceImpl implements WithdrawalService {
     private final PaperRepository paperRepository;
     private final JwtUtil jwtUtil;
     private final PhoneAuthService phoneAuthService;
+    private final PartnerRepository partnerRepository;
+    private final AdminRepository adminRepository;
 
     @Override
     public void withdrawCurrentUser(String authorization) {
@@ -86,12 +92,15 @@ public class WithdrawalServiceImpl implements WithdrawalService {
     }
 
     private String resolvePhoneNum(Member member) {
-        if (member.getRole() == UserRole.PARTNER && member.getPartnerProfile() != null) {
-            return member.getPartnerProfile().getPhoneNum();
-        }
-        if (member.getRole() == UserRole.ADMIN && member.getAdminProfile() != null) {
-            return member.getAdminProfile().getPhoneNum();
-        }
-        return null;
+        return switch (member.getRole()) {
+            case PARTNER ->
+                partnerRepository
+                        .findById(member.getId())
+                        .map(Partner::getPhoneNum)
+                        .orElse(null);
+            case ADMIN ->
+                adminRepository.findById(member.getId()).map(Admin::getPhoneNum).orElse(null);
+            default -> null;
+        };
     }
 }

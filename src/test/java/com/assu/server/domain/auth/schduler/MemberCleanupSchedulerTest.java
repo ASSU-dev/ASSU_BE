@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.assu.server.domain.appreview.entity.AppReview;
 import com.assu.server.domain.appreview.repository.AppReviewRepository;
+import com.assu.server.domain.auth.entity.SSUAuth;
+import com.assu.server.domain.auth.repository.SSUAuthRepository;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.deviceToken.entity.DeviceToken;
@@ -49,6 +51,9 @@ class MemberCleanupSchedulerTest {
 
     @Autowired
     private StudentRepository studentRepository;
+
+    @Autowired
+    private SSUAuthRepository ssuAuthRepository;
 
     @Autowired
     private PartnerRepository partnerRepository;
@@ -140,6 +145,8 @@ class MemberCleanupSchedulerTest {
 
         assertThat(memberRepository.findById(studentA.getId())).isEmpty();
         assertThat(memberRepository.findById(studentC.getId())).isEmpty();
+        assertThat(studentRepository.findById(studentA.getId())).isEmpty();
+        assertThat(ssuAuthRepository.findById(studentA.getId())).isEmpty();
         assertThat(appReviewRepository.findById(appReviewId)).isEmpty();
         assertThat(deviceTokenRepository.findById(deviceTokenId)).isEmpty();
 
@@ -169,9 +176,13 @@ class MemberCleanupSchedulerTest {
                 .deletedAt(deletedAt)
                 .build());
 
-        Student student =
-                studentRepository.save(Student.builder().member(member).build());
-        member.linkProfile(student);
+        studentRepository.save(Student.builder().member(member).build());
+        ssuAuthRepository.save(SSUAuth.builder()
+                .member(member)
+                .studentNumber("2026" + member.getId())
+                .isAuthenticated(true)
+                .authenticatedAt(LocalDateTime.now())
+                .build());
 
         return memberRepository.save(member);
     }
@@ -195,7 +206,6 @@ class MemberCleanupSchedulerTest {
                 .latitude(37.0)
                 .longitude(127.0)
                 .build());
-        member.linkProfile(partner);
 
         storeRepository.save(Store.builder()
                 .partner(partner)

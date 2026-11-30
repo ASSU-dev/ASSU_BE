@@ -50,6 +50,7 @@ public class ChatServiceImpl implements ChatService {
     private final PartnerRepository partnerRepository;
     private final AdminRepository adminRepository;
     private final MessageRepository messageRepository;
+    private final ChatMemberNameResolver chatMemberNameResolver;
     private final StoreRepository storeRepository;
     private final WebSocketBroadcaster webSocketBroadcaster;
     private final NotificationCommandService notificationCommandService;
@@ -176,7 +177,7 @@ public class ChatServiceImpl implements ChatService {
                     ChatRoomUpdateDTO.of(request.roomId(), savedDTO.message(), savedDTO.sentAt(), totalUnreadCount);
 
             // 4-3. 발신자 이름 찾기 (기존 컨트롤러 로직)
-            String senderName = sender.resolveName();
+            String senderName = chatMemberNameResolver.resolve(sender);
 
             // 4-4. 알림 전송
             notificationCommandService.sendChat(request.receiverId(), request.roomId(), senderName, request.message());

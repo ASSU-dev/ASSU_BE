@@ -1,8 +1,12 @@
 package com.assu.server.domain.auth.security.jwt;
 
 import com.assu.server.domain.auth.dto.common.TokensDTO;
+import com.assu.server.domain.auth.entity.CommonAuth;
+import com.assu.server.domain.auth.entity.SSUAuth;
 import com.assu.server.domain.auth.entity.enums.AuthRealm;
 import com.assu.server.domain.auth.exception.CustomAuthException;
+import com.assu.server.domain.auth.repository.CommonAuthRepository;
+import com.assu.server.domain.auth.repository.SSUAuthRepository;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
@@ -92,6 +96,8 @@ public class JwtUtil {
     private int refreshValidSeconds;
 
     private final MemberRepository memberRepository;
+    private final CommonAuthRepository commonAuthRepository;
+    private final SSUAuthRepository ssuAuthRepository;
     private final RedisTemplate<String, String> redisTemplate;
     private final MeterRegistry meterRegistry;
 
@@ -285,7 +291,7 @@ public class JwtUtil {
 
         // DB 조회
         Member member = memberRepository
-                .findWithProfilesById(memberId)
+                .findById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
         assertNotWithdrawn(member);
 
@@ -314,9 +320,8 @@ public class JwtUtil {
         Claims claims = validateTokenOnlySignature(expiredAccessToken);
 
         Long userId = ((Number) claims.get("userId")).longValue();
-        Member member = memberRepository
-                .findWithProfilesById(userId)
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_MEMBER));
+        Member member =
+                memberRepository.findById(userId).orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_MEMBER));
 
         UserRole role = UserRole.valueOf((String) claims.get("role"));
         String authRealmString = (String) claims.get("authRealm");
@@ -328,10 +333,16 @@ public class JwtUtil {
 
         AuthRealm realm = AuthRealm.valueOf(authRealmString);
         if (realm == AuthRealm.COMMON) {
-            username = member.getCommonAuth().getEmail();
-            password = member.getCommonAuth().getHashedPassword();
+            CommonAuth commonAuth = commonAuthRepository
+                    .findById(member.getId())
+                    .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_MEMBER));
+            username = commonAuth.getEmail();
+            password = commonAuth.getHashedPassword();
         } else if (realm == AuthRealm.SSU) {
-            username = member.getSsuAuth().getStudentNumber();
+            SSUAuth ssuAuth = ssuAuthRepository
+                    .findById(member.getId())
+                    .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_MEMBER));
+            username = ssuAuth.getStudentNumber();
             password = ""; // 더미 처리
         }
 

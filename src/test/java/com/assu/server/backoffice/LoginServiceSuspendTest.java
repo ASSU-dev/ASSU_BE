@@ -56,15 +56,14 @@ class LoginServiceSuspendTest {
                 .isMarketingTermAgreed(false)
                 .build());
 
-        CommonAuth commonAuth = commonAuthRepository.save(CommonAuth.builder()
+        commonAuthRepository.save(CommonAuth.builder()
                 .member(member)
                 .email("pending-login@test.com")
                 .hashedPassword(passwordEncoder.encode("password123"))
                 .lastLoginAt(LocalDateTime.now())
                 .build());
-        member.linkCommonAuth(commonAuth);
 
-        Partner partner = partnerRepository.save(Partner.builder()
+        partnerRepository.save(Partner.builder()
                 .member(member)
                 .name("Pending Partner")
                 .phoneNum("01011112222")
@@ -75,7 +74,6 @@ class LoginServiceSuspendTest {
                 .latitude(37.0)
                 .longitude(127.0)
                 .build());
-        member.linkProfile(partner);
         memberRepository.save(member);
 
         assertThatThrownBy(() ->

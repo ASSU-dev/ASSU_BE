@@ -1,6 +1,7 @@
 package com.assu.server.domain.auth.service;
 
 import com.assu.server.domain.auth.dto.common.TokensDTO;
+import com.assu.server.domain.auth.dto.common.UserBasicInfoDTO;
 import com.assu.server.domain.auth.dto.login.CommonLoginRequestDTO;
 import com.assu.server.domain.auth.dto.login.LoginResponseDTO;
 import com.assu.server.domain.auth.dto.login.RefreshResponseDTO;
@@ -38,6 +39,7 @@ public class LoginServiceImpl implements LoginService {
     private final AuthenticationManager authenticationManager;
     private final JwtUtil jwtUtil;
     private final StudentRepository studentRepository;
+    private final UserBasicInfoReader userBasicInfoReader;
     private final MeterRegistry meterRegistry;
     private final LoginAttemptLimiter loginAttemptLimiter;
 
@@ -83,7 +85,7 @@ public class LoginServiceImpl implements LoginService {
             Member member = adapter.loadMember(authentication.getName());
             TokensDTO tokens = jwtUtil.issueTokens(
                     member.getId(), authentication.getName(), member.getRole(), adapter.authRealmValue());
-            return LoginResponseDTO.from(member, tokens);
+            return LoginResponseDTO.from(member, tokens, userBasicInfoReader.read(member));
         });
 
         meterRegistry.counter("auth.login.result", "result", "success").increment();
@@ -115,10 +117,9 @@ public class LoginServiceImpl implements LoginService {
         }
 
         // 2) Student 정보 업데이트
-        Student student = member.getStudentProfile();
-        if (student == null) {
-            throw new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER);
-        }
+        Student student = studentRepository
+                .findById(member.getId())
+                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
 
         Major major = Major.fromDisplayName(authResponse.majorStr());
 
@@ -137,7 +138,7 @@ public class LoginServiceImpl implements LoginService {
 
         meterRegistry.counter("auth.login.result", "result", "success").increment();
 
-        return LoginResponseDTO.from(member, tokens);
+        return LoginResponseDTO.from(member, tokens, UserBasicInfoDTO.from(student));
     }
 
     /**

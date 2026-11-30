@@ -10,6 +10,8 @@ import static org.mockito.Mockito.when;
 
 import com.assu.server.domain.auth.dto.common.TokensDTO;
 import com.assu.server.domain.auth.exception.CustomAuthException;
+import com.assu.server.domain.auth.repository.CommonAuthRepository;
+import com.assu.server.domain.auth.repository.SSUAuthRepository;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
@@ -94,7 +96,12 @@ class JwtUtilRedisIntegrationTest {
         Member member = mock(Member.class);
         when(member.isWithdrawn()).thenReturn(false);
         when(memberRepository.findById(MEMBER_ID)).thenReturn(Optional.of(member));
-        jwtUtil = new JwtUtil(memberRepository, redisTemplate, new SimpleMeterRegistry());
+        jwtUtil = new JwtUtil(
+                memberRepository,
+                mock(CommonAuthRepository.class),
+                mock(SSUAuthRepository.class),
+                redisTemplate,
+                new SimpleMeterRegistry());
         jwtUtil.secretKey = "integration-test-secret-key-for-jwt-util-1234567890";
         ReflectionTestUtils.setField(jwtUtil, "accessValidSeconds", 3600);
         ReflectionTestUtils.setField(jwtUtil, "backofficeAccessValidSeconds", 1800);

@@ -138,8 +138,6 @@ class AssociateCertificationRepositoryTest {
                 .build());
         Student student =
                 studentRepository.save(Student.builder().member(member).build());
-        member.linkProfile(student);
-        memberRepository.save(member);
         return student;
     }
 

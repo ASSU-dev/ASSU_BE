@@ -9,6 +9,7 @@ import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class BlockServiceImpl implements BlockService {
     private final BlockRepository blockRepository;
     private final MemberRepository memberRepository;
+    private final ChatMemberNameResolver chatMemberNameResolver;
 
     @Transactional
     @Override
@@ -88,7 +90,11 @@ public class BlockServiceImpl implements BlockService {
 
         List<Block> blockList = blockRepository.findByBlocker(blocker);
 
-        return BlockResponseDTO.BlockMemberDTO.fromList(blockList);
+        List<Member> blockedMembers = blockList.stream()
+                .map(Block::getBlocked)
+                .filter(Objects::nonNull)
+                .toList();
+        return BlockResponseDTO.BlockMemberDTO.fromList(blockList, chatMemberNameResolver.resolveAll(blockedMembers));
     }
 
     // 차단 대상은 ADMIN/PARTNER만 허용
@@ -97,6 +103,6 @@ public class BlockServiceImpl implements BlockService {
         if (blockedRole != UserRole.ADMIN && blockedRole != UserRole.PARTNER) {
             throw new GeneralException(ErrorStatus._BAD_REQUEST);
         }
-        return blocked.resolveName();
+        return chatMemberNameResolver.resolve(blocked);
     }
 }

@@ -1,11 +1,14 @@
 package com.assu.server.domain.backoffice.service;
 
 import com.assu.server.domain.admin.entity.Admin;
+import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.service.WithdrawalService;
 import com.assu.server.domain.backoffice.dto.BackofficeDocumentUrlResponseDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeMemberDetailDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeMemberSummaryDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeProfileImageResponseDTO;
+import com.assu.server.domain.backoffice.repository.MemberProfileRepository;
+import com.assu.server.domain.backoffice.repository.MemberProfileRow;
 import com.assu.server.domain.common.dto.PageResponseDTO;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
@@ -13,6 +16,7 @@ import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.member.service.ProfileImageService;
 import com.assu.server.domain.partner.entity.Partner;
+import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
@@ -20,11 +24,6 @@ import com.assu.server.global.exception.GeneralException;
 import com.assu.server.infra.discord.DiscordNotifier;
 import com.assu.server.infra.s3.AmazonS3Manager;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -42,6 +41,9 @@ import org.springframework.web.multipart.MultipartFile;
 public class BackofficeMemberServiceImpl implements BackofficeMemberService {
 
     private final MemberRepository memberRepository;
+    private final MemberProfileRepository memberProfileRepository;
+    private final PartnerRepository partnerRepository;
+    private final AdminRepository adminRepository;
     private final StoreRepository storeRepository;
     private final WithdrawalService withdrawalService;
     private final AmazonS3Manager amazonS3Manager;
@@ -52,8 +54,8 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
     @Transactional(readOnly = true)
     public PageResponseDTO<BackofficeMemberSummaryDTO> listMembers(
             UserRole role, ActivationStatus status, Boolean deleted, Pageable pageable) {
-        Page<Member> page = memberRepository.searchMemberSummaries(role, status, deleted, pageable);
-        return PageResponseDTO.of(page.map(BackofficeMemberSummaryDTO::from));
+        Page<MemberProfileRow> page = memberProfileRepository.searchMemberSummaries(role, status, deleted, pageable);
+        return PageResponseDTO.of(page.map(this::toSummary));
     }
 
     @Override
@@ -65,13 +67,13 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
     @Override
     @Transactional(readOnly = true)
     public BackofficeMemberDetailDTO getMemberDetail(Long memberId) {
-        Member member = findMemberWithRoleProfile(memberId);
-        return toMemberDetail(member);
+        return toMemberDetail(findMemberWithRoleProfile(memberId));
     }
 
     @Override
     public BackofficeMemberSummaryDTO approveMember(Long memberId) {
-        Member member = findMemberWithRoleProfile(memberId);
+        MemberProfileRow row = findMemberWithRoleProfile(memberId);
+        Member member = row.member();
         assertApprovalTarget(member);
         assertApprovable(member);
 
@@ -79,23 +81,24 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
         LocalDateTime now = LocalDateTime.now();
 
         if (member.getRole() == UserRole.PARTNER) {
-            Partner partner = member.getPartnerProfile();
+            Partner partner = row.partner();
             partner.verifyLicense(now);
             activatePartnerStore(partner);
         } else {
-            Admin admin = member.getAdminProfile();
+            Admin admin = row.admin();
             admin.verifySign(now);
         }
 
         String roleLabel = member.getRole() == UserRole.PARTNER ? "제휴업체" : "학생회";
         runAfterCommit(() -> discordNotifier.send("✅ " + roleLabel + " 회원가입이 승인되었습니다."));
 
-        return BackofficeMemberSummaryDTO.from(member);
+        return toSummary(row);
     }
 
     @Override
     public BackofficeMemberSummaryDTO rejectMember(Long memberId) {
-        Member member = findMemberWithRoleProfile(memberId);
+        MemberProfileRow row = findMemberWithRoleProfile(memberId);
+        Member member = row.member();
         assertApprovalTarget(member);
         assertPendingApproval(member);
 
@@ -104,7 +107,7 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
         String roleLabel = member.getRole() == UserRole.PARTNER ? "제휴업체" : "학생회";
         runAfterCommit(() -> discordNotifier.send("❌ " + roleLabel + " 회원가입이 거절되었습니다."));
 
-        return BackofficeMemberSummaryDTO.from(member);
+        return toSummary(row);
     }
 
     @Override
@@ -128,7 +131,7 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
         }
 
         withdrawalService.restoreMember(member);
-        return BackofficeMemberSummaryDTO.from(loadProfileForSummary(member));
+        return toSummary(findMemberWithRoleProfile(memberId));
     }
 
     @Override
@@ -147,15 +150,18 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
 
     @Override
     public BackofficeMemberSummaryDTO verifyPartnerLicense(Long memberId) {
-        Member member = findMemberWithRoleProfile(memberId);
-        Partner partner = findPartnerProfile(member);
+        MemberProfileRow row = findMemberWithRoleProfile(memberId);
+        if (row.member().getRole() != UserRole.PARTNER) {
+            throw new GeneralException(ErrorStatus.NO_SUCH_PARTNER);
+        }
+        Partner partner = row.partner();
 
         if (partner.getLicenseUrl() == null || partner.getLicenseUrl().isBlank()) {
             throw new GeneralException(ErrorStatus.LICENSE_NOT_FOUND);
         }
 
         partner.verifyLicense(LocalDateTime.now());
-        return BackofficeMemberSummaryDTO.from(member);
+        return toSummary(row);
     }
 
     @Override
@@ -185,77 +191,39 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
         profileImageService.deleteProfileImage(partner.getId());
     }
 
-    private Member findMemberWithRoleProfile(Long memberId) {
-        Member member =
-                memberRepository.findById(memberId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
-        assertNotBackofficeOperator(member);
+    // 역할에 맞는 프로필이 없으면 존재하지 않는 회원으로 본다
+    private MemberProfileRow findMemberWithRoleProfile(Long memberId) {
+        MemberProfileRow row = memberProfileRepository
+                .findByMemberId(memberId)
+                .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
+        assertNotBackofficeOperator(row.member());
 
-        return switch (member.getRole()) {
-            case STUDENT ->
-                memberRepository
-                        .findStudentWithProfileById(memberId)
-                        .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
-            case ADMIN ->
-                memberRepository
-                        .findAdminWithProfileById(memberId)
-                        .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
+        boolean hasRoleProfile = switch (row.member().getRole()) {
+            case STUDENT -> row.student() != null && row.ssuAuth() != null;
+            case ADMIN -> row.admin() != null;
+            case PARTNER -> row.partner() != null;
+            case BACKOFFICE -> false;
+        };
+        if (!hasRoleProfile) {
+            throw new GeneralException(ErrorStatus.NO_SUCH_MEMBER);
+        }
+        return row;
+    }
+
+    private BackofficeMemberDetailDTO toMemberDetail(MemberProfileRow row) {
+        return switch (row.member().getRole()) {
+            case STUDENT -> BackofficeMemberDetailDTO.fromStudent(row.member(), row.student(), row.studentNumber());
+            case ADMIN -> BackofficeMemberDetailDTO.fromAdmin(row.member(), row.admin(), row.email());
             case PARTNER ->
-                memberRepository
-                        .findPartnerWithProfileById(memberId)
-                        .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
+                BackofficeMemberDetailDTO.fromPartner(
+                        row.member(), row.partner(), row.email(), resolveProfileImageUrl(row.member()));
             case BACKOFFICE -> throw new GeneralException(ErrorStatus.NO_SUCH_MEMBER);
         };
     }
 
-    private Map<Long, Member> loadProfilesForSummaries(List<Member> members) {
-        if (members.isEmpty()) {
-            return Map.of();
-        }
-
-        Map<Long, Member> enriched = new HashMap<>();
-
-        List<Long> studentIds = members.stream()
-                .filter(member -> member.getRole() == UserRole.STUDENT)
-                .map(Member::getId)
-                .toList();
-        if (!studentIds.isEmpty()) {
-            putAllById(enriched, memberRepository.findStudentsWithProfileByIdIn(studentIds));
-        }
-
-        List<Long> adminIds = members.stream()
-                .filter(member -> member.getRole() == UserRole.ADMIN)
-                .map(Member::getId)
-                .toList();
-        if (!adminIds.isEmpty()) {
-            putAllById(enriched, memberRepository.findAdminsWithProfileByIdIn(adminIds));
-        }
-
-        List<Long> partnerIds = members.stream()
-                .filter(member -> member.getRole() == UserRole.PARTNER)
-                .map(Member::getId)
-                .toList();
-        if (!partnerIds.isEmpty()) {
-            putAllById(enriched, memberRepository.findPartnersWithProfileByIdIn(partnerIds));
-        }
-
-        return enriched;
-    }
-
-    private Member loadProfileForSummary(Member member) {
-        return loadProfilesForSummaries(List.of(member)).getOrDefault(member.getId(), member);
-    }
-
-    private void putAllById(Map<Long, Member> target, List<Member> members) {
-        target.putAll(members.stream().collect(Collectors.toMap(Member::getId, Function.identity())));
-    }
-
-    private BackofficeMemberDetailDTO toMemberDetail(Member member) {
-        return switch (member.getRole()) {
-            case STUDENT -> BackofficeMemberDetailDTO.fromStudent(member);
-            case ADMIN -> BackofficeMemberDetailDTO.fromAdmin(member);
-            case PARTNER -> BackofficeMemberDetailDTO.fromPartner(member, resolveProfileImageUrl(member));
-            case BACKOFFICE -> throw new GeneralException(ErrorStatus.NO_SUCH_MEMBER);
-        };
+    private BackofficeMemberSummaryDTO toSummary(MemberProfileRow row) {
+        return BackofficeMemberSummaryDTO.of(
+                row.member(), row.resolveName(), row.email(), row.studentNumber(), row.partner(), row.admin());
     }
 
     private String resolveProfileImageUrl(Member member) {
@@ -267,27 +235,13 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
     }
 
     private Partner findPartner(Long memberId) {
-        Member member = memberRepository
-                .findPartnerWithProfileById(memberId)
+        return partnerRepository
+                .findById(memberId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_PARTNER));
-        return findPartnerProfile(member);
-    }
-
-    private Partner findPartnerProfile(Member member) {
-        if (member.getRole() != UserRole.PARTNER || member.getPartnerProfile() == null) {
-            throw new GeneralException(ErrorStatus.NO_SUCH_PARTNER);
-        }
-        return member.getPartnerProfile();
     }
 
     private Admin findAdmin(Long memberId) {
-        Member member = memberRepository
-                .findAdminWithProfileById(memberId)
-                .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_ADMIN));
-        if (member.getAdminProfile() == null) {
-            throw new GeneralException(ErrorStatus.NO_SUCH_ADMIN);
-        }
-        return member.getAdminProfile();
+        return adminRepository.findById(memberId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_ADMIN));
     }
 
     private void assertNotBackofficeOperator(Member member) {

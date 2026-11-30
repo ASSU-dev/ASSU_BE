@@ -81,6 +81,9 @@ class ChatServiceImplTest {
     private MessageRepository messageRepository;
 
     @Mock
+    private ChatMemberNameResolver chatMemberNameResolver;
+
+    @Mock
     private StoreRepository storeRepository;
 
     @Mock
@@ -437,7 +440,7 @@ class ChatServiceImplTest {
         when(chatRepository.findById(ROOM_ID)).thenReturn(Optional.of(room));
 
         Member sender = givenMember(PARTNER_ID);
-        when(sender.resolveName()).thenReturn("역전할머니 맥주");
+        when(chatMemberNameResolver.resolve(sender)).thenReturn("역전할머니 맥주");
 
         Member receiver = givenMember(ADMIN_ID);
         when(presenceTracker.isInRoom(ADMIN_ID, ROOM_ID)).thenReturn(false);

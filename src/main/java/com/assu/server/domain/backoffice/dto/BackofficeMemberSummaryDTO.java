@@ -1,8 +1,10 @@
 package com.assu.server.domain.backoffice.dto;
 
+import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
+import com.assu.server.domain.partner.entity.Partner;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
@@ -18,14 +20,10 @@ public record BackofficeMemberSummaryDTO(
         @Schema(description = "가입 시각") LocalDateTime createdAt,
         @Schema(description = "사업자등록증 검증 여부 (Partner)") Boolean isLicenseVerified,
         @Schema(description = "인감 검증 여부 (Admin)") Boolean isSignVerified) {
-    public static BackofficeMemberSummaryDTO from(Member member) {
-        String name = member.resolveName();
-        String email = member.getCommonAuth() != null ? member.getCommonAuth().getEmail() : null;
-        String studentNumber = member.getSsuAuth() != null ? member.getSsuAuth().getStudentNumber() : null;
-        Boolean isLicenseVerified =
-                member.getPartnerProfile() != null ? member.getPartnerProfile().getIsLicenseVerified() : null;
-        Boolean isSignVerified =
-                member.getAdminProfile() != null ? member.getAdminProfile().getIsSignVerified() : null;
+    public static BackofficeMemberSummaryDTO of(
+            Member member, String name, String email, String studentNumber, Partner partner, Admin admin) {
+        Boolean isLicenseVerified = partner != null ? partner.getIsLicenseVerified() : null;
+        Boolean isSignVerified = admin != null ? admin.getIsSignVerified() : null;
 
         return new BackofficeMemberSummaryDTO(
                 member.getId(),

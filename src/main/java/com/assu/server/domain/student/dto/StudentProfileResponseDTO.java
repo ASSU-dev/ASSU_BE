@@ -1,9 +1,9 @@
 package com.assu.server.domain.student.dto;
 
+import com.assu.server.domain.auth.entity.SSUAuth;
 import com.assu.server.domain.common.entity.enums.Department;
 import com.assu.server.domain.common.entity.enums.EnrollmentStatus;
 import com.assu.server.domain.common.entity.enums.Major;
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.student.entity.Student;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
@@ -26,9 +26,8 @@ public record StudentProfileResponseDTO(
         EnrollmentStatus enrollmentStatus,
 
         @Schema(description = "학년/학기", example = "3학년 1학기") String yearSemester) {
-    public static StudentProfileResponseDTO from(Member member) {
-        Student student = member.getStudentProfile();
-        String studentNumber = member.getSsuAuth() != null ? member.getSsuAuth().getStudentNumber() : null;
+    public static StudentProfileResponseDTO from(Student student, SSUAuth ssuAuth) {
+        String studentNumber = ssuAuth != null ? ssuAuth.getStudentNumber() : null;
 
         return StudentProfileResponseDTO.builder()
                 .name(student != null ? student.getName() : null)

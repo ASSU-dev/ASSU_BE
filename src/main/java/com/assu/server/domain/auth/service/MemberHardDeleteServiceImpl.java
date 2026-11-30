@@ -1,7 +1,11 @@
 package com.assu.server.domain.auth.service;
 
+import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.admin.repository.StudentAdminRepository;
 import com.assu.server.domain.appreview.repository.AppReviewRepository;
+import com.assu.server.domain.auth.repository.CommonAuthRepository;
+import com.assu.server.domain.auth.repository.SSUAuthRepository;
+import com.assu.server.domain.backoffice.repository.BackofficeUserRepository;
 import com.assu.server.domain.certification.repository.AssociateCertificationRepository;
 import com.assu.server.domain.certification.repository.QRCertificationRepository;
 import com.assu.server.domain.chat.repository.BlockRepository;
@@ -15,12 +19,14 @@ import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.notification.repository.NotificationOutboxRepository;
 import com.assu.server.domain.notification.repository.NotificationRepository;
 import com.assu.server.domain.notification.repository.NotificationSettingRepository;
+import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.report.repository.ReportRepository;
 import com.assu.server.domain.review.repository.ReviewRepository;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.domain.student.repository.PartnershipUsageRepository;
 import com.assu.server.domain.student.repository.StampEventApplicantRepository;
+import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.domain.student.repository.UserPaperRepository;
 import com.assu.server.domain.suggestion.repository.SuggestionRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
@@ -64,6 +70,12 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
     private final StudentAdminRepository studentAdminRepository;
     private final SuggestionRepository suggestionRepository;
     private final StampEventApplicantRepository stampEventApplicantRepository;
+    private final StudentRepository studentRepository;
+    private final AdminRepository adminRepository;
+    private final PartnerRepository partnerRepository;
+    private final BackofficeUserRepository backofficeUserRepository;
+    private final SSUAuthRepository ssuAuthRepository;
+    private final CommonAuthRepository commonAuthRepository;
     private final AmazonS3Manager amazonS3Manager;
     private final ImageCdnManager imageCdnManager;
 
@@ -98,6 +110,7 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
         }
 
         List<String> s3Keys = collectS3Keys(member);
+        deleteProfileAndCredentials(memberId);
         memberRepository.delete(member);
         deleteS3FilesAfterCommit(memberId, s3Keys);
         log.info("탈퇴 회원 하드 삭제 완료: memberId={}, role={}", memberId, member.getRole());
@@ -107,14 +120,24 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
     private List<String> collectS3Keys(Member member) {
         List<String> keys = new ArrayList<>();
         keys.add(member.getProfileUrl());
-        if (member.getAdminProfile() != null) {
-            keys.add(member.getAdminProfile().getSignImageUrl());
+        if (member.getRole() == UserRole.ADMIN) {
+            adminRepository.findById(member.getId()).ifPresent(admin -> keys.add(admin.getSignImageUrl()));
         }
-        if (member.getPartnerProfile() != null) {
-            keys.add(member.getPartnerProfile().getLicenseUrl());
+        if (member.getRole() == UserRole.PARTNER) {
+            partnerRepository.findById(member.getId()).ifPresent(partner -> keys.add(partner.getLicenseUrl()));
         }
         keys.removeIf(key -> key == null || key.isBlank());
         return keys;
+    }
+
+    // 프로필·인증 정보가 member를 FK로 참조하므로 member보다 먼저 지운다
+    private void deleteProfileAndCredentials(Long memberId) {
+        studentRepository.findById(memberId).ifPresent(studentRepository::delete);
+        adminRepository.findById(memberId).ifPresent(adminRepository::delete);
+        partnerRepository.findById(memberId).ifPresent(partnerRepository::delete);
+        backofficeUserRepository.findById(memberId).ifPresent(backofficeUserRepository::delete);
+        ssuAuthRepository.findById(memberId).ifPresent(ssuAuthRepository::delete);
+        commonAuthRepository.findById(memberId).ifPresent(commonAuthRepository::delete);
     }
 
     // 롤백되면 DB에는 남는데 파일만 사라지므로 커밋 후에 지운다

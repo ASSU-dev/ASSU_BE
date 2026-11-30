@@ -12,6 +12,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
 import com.assu.server.domain.common.enums.ActivationStatus;
@@ -20,6 +21,7 @@ import com.assu.server.domain.deviceToken.repository.DeviceTokenRepository;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.partner.entity.Partner;
+import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import io.jsonwebtoken.Claims;
@@ -52,6 +54,12 @@ class WithdrawalServiceImplTest {
 
     @Mock
     private PhoneAuthService phoneAuthService;
+
+    @Mock
+    private PartnerRepository partnerRepository;
+
+    @Mock
+    private AdminRepository adminRepository;
 
     private static final String AUTHORIZATION = "Bearer access-token";
     private static final String RAW_TOKEN = "access-token";
@@ -218,7 +226,7 @@ class WithdrawalServiceImplTest {
         when(partner.getPhoneNum()).thenReturn("01012345678");
         Member member = mock(Member.class);
         when(member.getRole()).thenReturn(UserRole.PARTNER);
-        when(member.getPartnerProfile()).thenReturn(partner);
+        when(partnerRepository.findById(member.getId())).thenReturn(Optional.of(partner));
         doThrow(new CustomAuthException(ErrorStatus.EXISTED_PHONE))
                 .when(phoneAuthService)
                 .assertPhoneNotInUse("01012345678");

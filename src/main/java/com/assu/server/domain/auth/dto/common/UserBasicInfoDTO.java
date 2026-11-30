@@ -1,6 +1,8 @@
 package com.assu.server.domain.auth.dto.common;
 
-import com.assu.server.domain.member.entity.Member;
+import com.assu.server.domain.admin.entity.Admin;
+import com.assu.server.domain.backoffice.entity.BackofficeUser;
+import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.student.entity.Student;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -15,49 +17,31 @@ public record UserBasicInfoDTO(
         @Schema(description = "단과대", example = "IT공과대학") String department,
 
         @Schema(description = "전공/학과", example = "소프트웨어학부") String major) {
-    public static UserBasicInfoDTO from(Member member) {
-        String name = null;
-        String university = null;
-        String department = null;
-        String major = null;
+    public static UserBasicInfoDTO from(Student student) {
+        return new UserBasicInfoDTO(
+                student.getName(),
+                student.getUniversity() != null ? student.getUniversity().getDisplayName() : null,
+                student.getDepartment() != null ? student.getDepartment().getDisplayName() : null,
+                student.getMajor() != null ? student.getMajor().getDisplayName() : null);
+    }
 
-        switch (member.getRole()) {
-            case STUDENT -> {
-                Student student = member.getStudentProfile();
-                if (student != null) {
-                    name = student.getName();
-                    university = student.getUniversity().getDisplayName();
-                    department = student.getDepartment().getDisplayName();
-                    major = student.getMajor().getDisplayName();
-                }
-            }
-            case ADMIN -> {
-                var admin = member.getAdminProfile();
-                if (admin != null) {
-                    name = admin.getName();
-                    university = admin.getUniversity() != null
-                            ? admin.getUniversity().getDisplayName()
-                            : null;
-                    department = admin.getDepartment() != null
-                            ? admin.getDepartment().getDisplayName()
-                            : null;
-                    major = admin.getMajor() != null ? admin.getMajor().getDisplayName() : null;
-                }
-            }
-            case PARTNER -> {
-                var partner = member.getPartnerProfile();
-                if (partner != null) {
-                    name = partner.getName();
-                }
-            }
-            case BACKOFFICE -> {
-                var backofficeUser = member.getBackofficeProfile();
-                if (backofficeUser != null) {
-                    name = backofficeUser.getName();
-                }
-            }
-        }
+    public static UserBasicInfoDTO from(Admin admin) {
+        return new UserBasicInfoDTO(
+                admin.getName(),
+                admin.getUniversity() != null ? admin.getUniversity().getDisplayName() : null,
+                admin.getDepartment() != null ? admin.getDepartment().getDisplayName() : null,
+                admin.getMajor() != null ? admin.getMajor().getDisplayName() : null);
+    }
 
-        return new UserBasicInfoDTO(name, university, department, major);
+    public static UserBasicInfoDTO from(Partner partner) {
+        return nameOnly(partner.getName());
+    }
+
+    public static UserBasicInfoDTO from(BackofficeUser backofficeUser) {
+        return nameOnly(backofficeUser.getName());
+    }
+
+    public static UserBasicInfoDTO nameOnly(String name) {
+        return new UserBasicInfoDTO(name, null, null, null);
     }
 }

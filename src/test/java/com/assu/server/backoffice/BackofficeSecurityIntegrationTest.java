@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.assu.server.domain.admin.entity.Admin;
+import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.entity.CommonAuth;
 import com.assu.server.domain.auth.entity.enums.AuthRealm;
 import com.assu.server.domain.auth.repository.CommonAuthRepository;
@@ -26,6 +27,7 @@ import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.domain.student.entity.Student;
+import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.domain.student.service.StudentServiceImpl;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.support.CommonMockConfig;
@@ -68,6 +70,12 @@ class BackofficeSecurityIntegrationTest {
 
     @Autowired
     private PartnerRepository partnerRepository;
+
+    @Autowired
+    private StudentRepository studentRepository;
+
+    @Autowired
+    private AdminRepository adminRepository;
 
     @Autowired
     private StoreRepository storeRepository;
@@ -281,7 +289,6 @@ class BackofficeSecurityIntegrationTest {
                 .latitude(37.0)
                 .longitude(127.0)
                 .build());
-        member.linkProfile(partner);
 
         storeRepository.save(Store.builder()
                 .partner(partner)
@@ -323,7 +330,6 @@ class BackofficeSecurityIntegrationTest {
                 .latitude(37.0)
                 .longitude(127.0)
                 .build());
-        member.linkProfile(partner);
         memberRepository.save(member);
     }
 
@@ -363,7 +369,8 @@ class BackofficeSecurityIntegrationTest {
                 .lastLoginAt(LocalDateTime.now())
                 .build());
 
-        member.linkProfile(Student.builder().member(member).name("Test Student").build());
+        studentRepository.save(
+                Student.builder().member(member).name("Test Student").build());
 
         return memberRepository.save(member);
     }
@@ -383,7 +390,7 @@ class BackofficeSecurityIntegrationTest {
                 .lastLoginAt(LocalDateTime.now())
                 .build());
 
-        member.linkProfile(Admin.builder()
+        adminRepository.save(Admin.builder()
                 .member(member)
                 .name("Test Admin")
                 .isPhoneVerified(false)

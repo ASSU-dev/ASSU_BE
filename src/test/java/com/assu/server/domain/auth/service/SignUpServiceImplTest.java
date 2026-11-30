@@ -283,7 +283,7 @@ class SignUpServiceImplTest {
                 true, true, new StudentTokenAuthPayloadDTO("sToken", "20211438", University.SSU));
 
         Member member = stubWithdrawnStudentAccount();
-        Student student = member.getStudentProfile();
+        Student student = studentRepository.findById(member.getId()).orElseThrow();
 
         // 2. When
         signUpService.signupSsuStudent(request, AUTH_RESPONSE);
@@ -313,7 +313,7 @@ class SignUpServiceImplTest {
         when(member.getRole()).thenReturn(UserRole.STUDENT);
         when(member.getIsActivated()).thenReturn(ActivationStatus.ACTIVE);
         when(member.isWithdrawn()).thenReturn(true);
-        when(member.getStudentProfile()).thenReturn(student);
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
 
         SSUAuth ssuAuth = mock(SSUAuth.class);
         when(ssuAuth.getMember()).thenReturn(member);
@@ -434,6 +434,7 @@ class SignUpServiceImplTest {
 
         ArgumentCaptor<Member> memberCaptor = ArgumentCaptor.forClass(Member.class);
         when(memberRepository.save(memberCaptor.capture())).thenReturn(savedMember);
+        when(adminRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         when(realmAuthAdapter.supports(AuthRealm.COMMON)).thenReturn(true);
         when(amazonS3Manager.generateKeyName("admins/1/sign", "png")).thenReturn("key");
@@ -480,7 +481,7 @@ class SignUpServiceImplTest {
         when(partner.getName()).thenReturn("숭실카페");
         when(partner.getPhoneNum()).thenReturn(PHONE);
         Member member = stubWithdrawnCommonAccount(UserRole.PARTNER);
-        when(member.getPartnerProfile()).thenReturn(partner);
+        when(partnerRepository.findById(member.getId())).thenReturn(Optional.of(partner));
         when(realmAuthAdapter.supports(AuthRealm.COMMON)).thenReturn(true);
         when(realmAuthAdapter.passwordEncoder()).thenReturn(passwordEncoder);
         when(passwordEncoder.encode("P@ssw0rd!")).thenReturn("hashed");
@@ -518,7 +519,7 @@ class SignUpServiceImplTest {
         Partner partner = mock(Partner.class);
         when(partner.getPhoneNum()).thenReturn(PHONE);
         Member member = stubWithdrawnCommonAccount(UserRole.PARTNER);
-        when(member.getPartnerProfile()).thenReturn(partner);
+        when(partnerRepository.findById(member.getId())).thenReturn(Optional.of(partner));
         when(realmAuthAdapter.supports(AuthRealm.COMMON)).thenReturn(true);
         when(realmAuthAdapter.passwordEncoder()).thenReturn(passwordEncoder);
         when(passwordEncoder.encode("P@ssw0rd!")).thenReturn("hashed");
@@ -586,7 +587,7 @@ class SignUpServiceImplTest {
         Member member = mock(Member.class);
         when(member.getRole()).thenReturn(UserRole.PARTNER);
         when(member.isWithdrawn()).thenReturn(true);
-        when(member.getPartnerProfile()).thenReturn(partner);
+        when(partnerRepository.findById(member.getId())).thenReturn(Optional.of(partner));
         stubCommonAuthLookup(member);
 
         MockMultipartFile licenseImage =
@@ -695,7 +696,7 @@ class SignUpServiceImplTest {
         when(member.getRole()).thenReturn(role);
         lenient().when(member.getIsActivated()).thenReturn(ActivationStatus.ACTIVE);
         when(member.isWithdrawn()).thenReturn(true);
-        when(member.getCommonAuth()).thenReturn(commonAuth);
+        when(commonAuthRepository.findById(1L)).thenReturn(Optional.of(commonAuth));
         stubCommonAuthLookup(member);
         return member;
     }

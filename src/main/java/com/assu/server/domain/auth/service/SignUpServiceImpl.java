@@ -3,6 +3,7 @@ package com.assu.server.domain.auth.service;
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.dto.common.TokensDTO;
+import com.assu.server.domain.auth.dto.common.UserBasicInfoDTO;
 import com.assu.server.domain.auth.dto.signup.AdminSignUpRequestDTO;
 import com.assu.server.domain.auth.dto.signup.PartnerBatchSignUpItemDTO;
 import com.assu.server.domain.auth.dto.signup.PartnerSignUpRequestDTO;
@@ -119,7 +120,6 @@ public class SignUpServiceImpl implements SignUpService {
                 .university(University.SSU) // Todo: 추후 다른 대학도 추가할 시 로직 변경 필요
                 .stamp(0)
                 .build());
-        member.linkProfile(student);
 
         // 6) 가입 시점 사용 가능 제휴 동기화 (자정 배치와 별개로 즉시 반영)
         // 커밋 전 Student는 REQUIRES_NEW 트랜잭션에서 조회되지 않으므로 커밋 이후 실행
@@ -129,15 +129,14 @@ public class SignUpServiceImpl implements SignUpService {
         // 7) JWT 토큰 발급
         TokensDTO tokens = jwtUtil.issueTokens(member.getId(), authResponse.studentNumber(), UserRole.STUDENT, "SSU");
 
-        return SignUpResponseDTO.from(member, tokens);
+        return SignUpResponseDTO.from(member, tokens, UserBasicInfoDTO.from(student));
     }
 
     private SignUpResponseDTO restoreWithdrawnStudent(
             Member member, StudentTokenSignUpRequestDTO req, USaintAuthResponseDTO authResponse) {
-        Student student = member.getStudentProfile();
-        if (student == null) {
-            throw new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER);
-        }
+        Student student = studentRepository
+                .findById(member.getId())
+                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
 
         member.restore();
         member.updateTermAgreements(req.locationAgree(), req.marketingAgree());
@@ -158,7 +157,7 @@ public class SignUpServiceImpl implements SignUpService {
 
         TokensDTO tokens = jwtUtil.issueTokens(member.getId(), authResponse.studentNumber(), UserRole.STUDENT, "SSU");
 
-        return SignUpResponseDTO.from(member, tokens);
+        return SignUpResponseDTO.from(member, tokens, UserBasicInfoDTO.from(student));
     }
 
     @Override
@@ -215,13 +214,11 @@ public class SignUpServiceImpl implements SignUpService {
                 .latitude(lat)
                 .longitude(lng)
                 .build());
-        member.linkProfile(partner);
-
         linkStore(partner, info.name(), address, info.detailAddress(), lat, lng, point);
 
         TransactionCallbacks.runAfterCommit(() -> discordNotifier.send("🔔 새 제휴업체 가입 승인 요청이 있습니다. 백오피스에서 확인해 주세요."));
 
-        return SignUpResponseDTO.from(member, null);
+        return SignUpResponseDTO.from(member, null, UserBasicInfoDTO.from(partner));
     }
 
     /**
@@ -243,6 +240,12 @@ public class SignUpServiceImpl implements SignUpService {
         return member;
     }
 
+    private CommonAuth findCommonAuth(Member member) {
+        return commonAuthRepository
+                .findById(member.getId())
+                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+    }
+
     // 이메일만으로는 소유를 증명할 수 없으므로, SMS 인증한 번호가 기존 번호와 같아야 복구한다
     private void assertRegisteredPhone(String registeredPhone, String verifiedPhone) {
         if (!verifiedPhone.equals(registeredPhone)) {
@@ -258,10 +261,9 @@ public class SignUpServiceImpl implements SignUpService {
             Double lat,
             Double lng,
             Point point) {
-        Partner partner = member.getPartnerProfile();
-        if (partner == null) {
-            throw new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER);
-        }
+        Partner partner = partnerRepository
+                .findById(member.getId())
+                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
         assertRegisteredPhone(partner.getPhoneNum(), req.phoneNumber());
 
         // isActivated는 유지한다 — 승인받았던 업체는 재승인 없이 바로 로그인 가능
@@ -270,7 +272,7 @@ public class SignUpServiceImpl implements SignUpService {
         memberRepository.save(member);
 
         RealmAuthAdapter adapter = pickAdapter(AuthRealm.COMMON);
-        member.getCommonAuth()
+        findCommonAuth(member)
                 .updatePassword(
                         adapter.passwordEncoder().encode(req.commonAuth().password()));
 
@@ -282,7 +284,7 @@ public class SignUpServiceImpl implements SignUpService {
 
         linkStore(partner, info.name(), address, info.detailAddress(), lat, lng, point);
 
-        return SignUpResponseDTO.from(member, null);
+        return SignUpResponseDTO.from(member, null, UserBasicInfoDTO.from(partner));
     }
 
     private String uploadPartnerLicense(Long memberId, MultipartFile licenseImage) {
@@ -359,11 +361,9 @@ public class SignUpServiceImpl implements SignUpService {
                             .latitude(lat)
                             .longitude(lng)
                             .build());
-                    member.linkProfile(partner);
-
                     linkStore(partner, req.name(), roadAddress, null, lat, lng, point);
 
-                    return SignUpResponseDTO.from(member, null);
+                    return SignUpResponseDTO.from(member, null, UserBasicInfoDTO.from(partner));
                 })
                 .toList();
     }
@@ -424,18 +424,15 @@ public class SignUpServiceImpl implements SignUpService {
                 .latitude(lat)
                 .longitude(lng)
                 .build());
-        member.linkProfile(admin);
-
         TransactionCallbacks.runAfterCommit(() -> discordNotifier.send("🔔 새 학생회 가입 승인 요청이 있습니다. 백오피스에서 확인해 주세요."));
 
-        return SignUpResponseDTO.from(member, null);
+        return SignUpResponseDTO.from(member, null, UserBasicInfoDTO.from(admin));
     }
 
     private SignUpResponseDTO restoreWithdrawnAdmin(Member member, AdminSignUpRequestDTO req, MultipartFile signImage) {
-        Admin admin = member.getAdminProfile();
-        if (admin == null) {
-            throw new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER);
-        }
+        Admin admin = adminRepository
+                .findById(member.getId())
+                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
         assertRegisteredPhone(admin.getPhoneNum(), req.phoneNumber());
 
         CommonInfoPayloadDTO info = req.commonInfo();
@@ -453,7 +450,7 @@ public class SignUpServiceImpl implements SignUpService {
         memberRepository.save(member);
 
         RealmAuthAdapter adapter = pickAdapter(AuthRealm.COMMON);
-        member.getCommonAuth()
+        findCommonAuth(member)
                 .updatePassword(
                         adapter.passwordEncoder().encode(req.commonAuth().password()));
 
@@ -472,7 +469,7 @@ public class SignUpServiceImpl implements SignUpService {
                 lng);
         adminRepository.save(admin);
 
-        return SignUpResponseDTO.from(member, null);
+        return SignUpResponseDTO.from(member, null, UserBasicInfoDTO.from(admin));
     }
 
     private String uploadAdminSign(Long memberId, MultipartFile signImage) {

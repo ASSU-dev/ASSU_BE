@@ -21,6 +21,7 @@ import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,9 @@ class BlockServiceImplTest {
     @Mock
     private MemberRepository memberRepository;
 
+    @Mock
+    private ChatMemberNameResolver chatMemberNameResolver;
+
     private static final Long BLOCKER_ID = 1L;
     private static final Long BLOCKED_ID = 2L;
 
@@ -54,7 +58,7 @@ class BlockServiceImplTest {
     private Member givenBlockedAdmin(String name) {
         Member blocked = mock(Member.class);
         when(blocked.getRole()).thenReturn(UserRole.ADMIN);
-        when(blocked.resolveName()).thenReturn(name);
+        when(chatMemberNameResolver.resolve(blocked)).thenReturn(name);
         when(memberRepository.findById(BLOCKED_ID)).thenReturn(Optional.of(blocked));
         return blocked;
     }
@@ -151,7 +155,7 @@ class BlockServiceImplTest {
         Member blocker = givenBlocker();
         Member blocked = mock(Member.class);
         when(blocked.getRole()).thenReturn(UserRole.PARTNER);
-        when(blocked.resolveName()).thenReturn("역전할머니 맥주");
+        when(chatMemberNameResolver.resolve(blocked)).thenReturn("역전할머니 맥주");
         when(memberRepository.findById(BLOCKED_ID)).thenReturn(Optional.of(blocked));
         when(blockRepository.existsBlockRelationBetween(blocker, blocked)).thenReturn(false);
 
@@ -187,7 +191,7 @@ class BlockServiceImplTest {
 
         Member blockedMember = mock(Member.class);
         when(blockedMember.getId()).thenReturn(BLOCKED_ID);
-        when(blockedMember.resolveName()).thenReturn("역전할머니 맥주");
+        when(chatMemberNameResolver.resolveAll(List.of(blockedMember))).thenReturn(Map.of(BLOCKED_ID, "역전할머니 맥주"));
 
         Block block = Block.builder().blocker(blocker).blocked(blockedMember).build();
         when(blockRepository.findByBlocker(blocker)).thenReturn(List.of(block));

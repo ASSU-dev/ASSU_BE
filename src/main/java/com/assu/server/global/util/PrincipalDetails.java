@@ -36,12 +36,6 @@ public class PrincipalDetails implements UserDetails {
     }
 
     @Override
-    public String getPassword() {
-        // 폼 로그인/DaoAuthenticationProvider를 쓴다면 반드시 반환
-        return member.getCommonAuth().getHashedPassword();
-    }
-
-    @Override
     public String getUsername() {
         // 인증 후 Authentication.getName() 으로 쓰일 값
         return member.getId().toString();
