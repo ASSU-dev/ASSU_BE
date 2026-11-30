@@ -57,7 +57,7 @@ public class GroupCertificationController {
                 }
             } catch (Exception e) {
                 log.error("### ERROR ### 인증 처리 중 오류 발생: {}", e.getMessage(), e);
-                if (!(e instanceof GeneralException)) {
+                if (isUnexpected(e)) {
                     meterRegistry
                             .counter("certification.group.result", "result", "failure", "reason", "unexpected")
                             .increment();
@@ -67,5 +67,13 @@ public class GroupCertificationController {
             }
         }
         return null;
+    }
+
+    // 4xx GeneralException은 서비스가 사유별로 이미 집계하므로, 그 외 예외와 5xx만 unexpected로 센다
+    private boolean isUnexpected(Exception e) {
+        if (e instanceof GeneralException generalException) {
+            return generalException.getErrorReasonHttpStatus().getHttpStatus().is5xxServerError();
+        }
+        return true;
     }
 }
