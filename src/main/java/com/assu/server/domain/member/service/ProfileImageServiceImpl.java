@@ -111,8 +111,10 @@ public class ProfileImageServiceImpl implements ProfileImageService {
         try {
             amazonS3Manager.deleteFile(currentKey);
         } catch (Exception e) {
-            log.error("프로필 이미지 삭제 실패 memberId={}, key={}", memberId, currentKey, e);
-            throw new CustomAuthException(ErrorStatus.PROFILE_IMAGE_DELETE_FAILED);
+            throw new CustomAuthException(
+                    ErrorStatus.PROFILE_IMAGE_DELETE_FAILED,
+                    "프로필 이미지 삭제 실패 memberId=" + memberId + ", key=" + currentKey,
+                    e);
         }
 
         imageCdnManager.invalidate(currentKey);

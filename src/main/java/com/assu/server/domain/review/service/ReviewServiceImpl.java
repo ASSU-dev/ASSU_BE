@@ -85,7 +85,7 @@ public class ReviewServiceImpl implements ReviewService {
             }
         } catch (Exception e) {
             uploadedKeys.forEach(amazonS3Manager::deleteFileQuietly);
-            throw new CustomReviewException(ErrorStatus.IMAGE_UPLOAD_FAILED);
+            throw new CustomReviewException(ErrorStatus.IMAGE_UPLOAD_FAILED, e);
         }
         return uploadedKeys;
     }

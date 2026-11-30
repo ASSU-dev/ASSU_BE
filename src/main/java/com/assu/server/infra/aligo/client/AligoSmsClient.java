@@ -6,7 +6,6 @@ import com.assu.server.infra.aligo.exception.AligoException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -16,7 +15,6 @@ import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class AligoSmsClient {
@@ -56,13 +54,10 @@ public class AligoSmsClient {
                         clientResponse -> clientResponse
                                 .bodyToMono(String.class)
                                 .defaultIfEmpty("")
-                                .flatMap(errorBody -> {
-                                    log.error(
-                                            "Aligo API 호출 실패. status={}, body={}",
-                                            clientResponse.statusCode(),
-                                            errorBody);
-                                    return Mono.error(new AligoException(ErrorStatus.FAILED_TO_SEND_SMS));
-                                }))
+                                .flatMap(errorBody -> Mono.error(new AligoException(
+                                        ErrorStatus.FAILED_TO_SEND_SMS,
+                                        "Aligo API 호출 실패. status=" + clientResponse.statusCode() + ", body="
+                                                + errorBody))))
                 .bodyToMono(String.class)
                 .block();
 
@@ -72,8 +67,7 @@ public class AligoSmsClient {
                     .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                     .readValue(body);
         } catch (Exception e) {
-            log.error("Aligo 응답 파싱 실패. 원본 body: {}", body, e);
-            throw new AligoException(ErrorStatus.FAILED_TO_PARSE_ALIGO);
+            throw new AligoException(ErrorStatus.FAILED_TO_PARSE_ALIGO, "Aligo 응답 파싱 실패. 원본 body: " + body, e);
         }
     }
 }

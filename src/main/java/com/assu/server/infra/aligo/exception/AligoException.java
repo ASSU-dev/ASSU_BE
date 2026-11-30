@@ -8,4 +8,12 @@ public class AligoException extends GeneralException {
     public AligoException(BaseErrorCode errorCode) {
         super(errorCode);
     }
+
+    public AligoException(BaseErrorCode errorCode, String message) {
+        super(errorCode, message);
+    }
+
+    public AligoException(BaseErrorCode errorCode, String message, Throwable cause) {
+        super(errorCode, message, cause);
+    }
 }

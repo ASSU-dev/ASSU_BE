@@ -7,4 +7,8 @@ public class DatabaseException extends GeneralException {
     public DatabaseException(BaseErrorCode code) {
         super(code);
     }
+
+    public DatabaseException(BaseErrorCode code, Throwable cause) {
+        super(code, cause);
+    }
 }

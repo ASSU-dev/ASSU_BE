@@ -141,7 +141,8 @@ public class PhoneAuthServiceImpl implements PhoneAuthService {
 
         if (!"1".equals(response.getResult_code())) {
             releaseFailedSend(phoneNumber, authNumber, reservationId, windowId);
-            throw new CustomAuthException(ErrorStatus.FAILED_TO_SEND_SMS);
+            throw new CustomAuthException(
+                    ErrorStatus.FAILED_TO_SEND_SMS, "Aligo 발송 실패 result_code=" + response.getResult_code());
         }
     }
 

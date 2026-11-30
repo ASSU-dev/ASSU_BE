@@ -300,7 +300,7 @@ public class PartnershipServiceImpl implements PartnershipService {
                 paper.updateContractImageKey(keyName);
                 paperRepository.save(paper);
             } catch (Exception e) {
-                throw new DatabaseException(ErrorStatus.IMAGE_UPLOAD_FAILED);
+                throw new DatabaseException(ErrorStatus.IMAGE_UPLOAD_FAILED, e);
             }
         }
 
