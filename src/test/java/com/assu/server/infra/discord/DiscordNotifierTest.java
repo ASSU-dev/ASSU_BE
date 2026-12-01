@@ -1,6 +1,7 @@
 package com.assu.server.infra.discord;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -37,6 +38,7 @@ class DiscordNotifierTest {
 	private ObservationRegistry observationRegistry;
 	private final List<String> receivedPaths = new CopyOnWriteArrayList<>();
 	private final List<String> receivedBodies = new CopyOnWriteArrayList<>();
+	private final List<DiscordNotifier> notifiers = new CopyOnWriteArrayList<>();
 	private volatile long responseDelayMillis;
 
 	@BeforeEach
@@ -54,6 +56,7 @@ class DiscordNotifierTest {
 
 	@AfterEach
 	void tearDown() {
+		notifiers.forEach(DiscordNotifier::shutdown);
 		server.stop(0);
 		serverExecutor.shutdownNow();
 	}
@@ -65,6 +68,7 @@ class DiscordNotifierTest {
 
 		notifier.send("알림 메시지");
 
+		await().atMost(Duration.ofSeconds(5)).until(() -> meterRegistry.find("http.client.requests").timer() != null);
 		assertThat(receivedPaths).containsExactly("/api/webhooks/" + WEBHOOK_ID + "/" + WEBHOOK_TOKEN);
 		assertThat(receivedBodies).singleElement().asString().contains("알림 메시지");
 		Timer timer = meterRegistry.find("http.client.requests").timer();
@@ -75,8 +79,8 @@ class DiscordNotifierTest {
 	}
 
 	@Test
-	@DisplayName("Discord 응답이 지연되면 read timeout으로 끊고 예외를 밖으로 던지지 않는다")
-	void send_whenDiscordResponseDelayed_thenTimesOut() {
+	@DisplayName("Discord 응답이 지연되어도 호출 스레드는 바로 반환되고 전송은 read timeout으로 끊긴다")
+	void send_whenDiscordResponseDelayed_thenReturnsImmediatelyAndTimesOut() {
 		responseDelayMillis = 10_000;
 		DiscordNotifier notifier = notifier(webhookUrl());
 
@@ -84,9 +88,10 @@ class DiscordNotifierTest {
 		notifier.send("알림 메시지");
 		Duration elapsed = Duration.ofNanos(System.nanoTime() - startedAt);
 
-		assertThat(elapsed).isLessThan(DiscordNotifier.READ_TIMEOUT.plusSeconds(2));
+		assertThat(elapsed).isLessThan(Duration.ofMillis(500));
+		await().atMost(DiscordNotifier.READ_TIMEOUT.plusSeconds(3))
+			.until(() -> meterRegistry.find("http.client.requests").timer() != null);
 		Timer timer = meterRegistry.find("http.client.requests").timer();
-		assertThat(timer).isNotNull();
 		assertThat(timer.getId().getTag("exception")).isNotEqualTo("none");
 	}
 
@@ -101,7 +106,10 @@ class DiscordNotifierTest {
 	}
 
 	private DiscordNotifier notifier(String webhookUrl) {
-		return new DiscordNotifier(RestClient.builder().observationRegistry(observationRegistry), webhookUrl);
+		DiscordNotifier notifier =
+			new DiscordNotifier(RestClient.builder().observationRegistry(observationRegistry), webhookUrl);
+		notifiers.add(notifier);
+		return notifier;
 	}
 
 	private String webhookUrl() {

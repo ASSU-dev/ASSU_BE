@@ -5,11 +5,13 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -20,11 +22,13 @@ public class DiscordNotifier {
     static final String WEBHOOK_PATH_TEMPLATE = "/api/webhooks/{id}/{token}";
     static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
     static final Duration READ_TIMEOUT = Duration.ofSeconds(3);
+    static final int QUEUE_CAPACITY = 100;
 
     private static final Pattern WEBHOOK_URL = Pattern.compile("^(https?://[^/]+)/api/webhooks/([^/]+)/([^/?#]+)/?$");
 
     private final RestClient restClient;
     private final WebhookTarget webhookTarget;
+    private final ThreadPoolTaskExecutor executor;
 
     public DiscordNotifier(
             RestClient.Builder builder,
@@ -35,12 +39,22 @@ public class DiscordNotifier {
         this.restClient = builder.requestFactory(ClientHttpRequestFactoryBuilder.detect().build(settings))
                 .build();
         this.webhookTarget = WebhookTarget.parse(serviceAlertWebhookUrl);
+        this.executor = createExecutor();
     }
 
     public void send(String message) {
         if (webhookTarget == null) {
             return;
         }
+        executor.execute(() -> post(message));
+    }
+
+    @PreDestroy
+    void shutdown() {
+        executor.shutdown();
+    }
+
+    private void post(String message) {
         try {
             restClient.post()
                     .uri(webhookTarget.origin() + WEBHOOK_PATH_TEMPLATE, webhookTarget.id(), webhookTarget.token())
@@ -51,6 +65,20 @@ public class DiscordNotifier {
         } catch (Exception e) {
             log.warn("[Discord] 알림 전송 실패 message={}", message, e);
         }
+    }
+
+    private static ThreadPoolTaskExecutor createExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(1);
+        executor.setQueueCapacity(QUEUE_CAPACITY);
+        executor.setThreadNamePrefix("discord-notifier-");
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(5);
+        executor.setRejectedExecutionHandler(
+                (task, pool) -> log.warn("[Discord] 전송 대기열이 가득 차 알림을 버립니다 capacity={}", QUEUE_CAPACITY));
+        executor.initialize();
+        return executor;
     }
 
     private record WebhookTarget(String origin, String id, String token) {
