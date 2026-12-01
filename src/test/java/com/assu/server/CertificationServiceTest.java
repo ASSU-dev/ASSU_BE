@@ -26,6 +26,7 @@ import com.assu.server.domain.certification.dto.CertificationPersonalRequestDTO;
 import com.assu.server.domain.certification.dto.CertificationProgressResponseDTO;
 import com.assu.server.domain.certification.dto.GroupSessionRequest;
 import com.assu.server.domain.certification.entity.AssociateCertification;
+import com.assu.server.domain.certification.entity.enums.SessionJoinStatus;
 import com.assu.server.domain.certification.entity.enums.SessionStatus;
 import com.assu.server.domain.certification.repository.AssociateCertificationRepository;
 import com.assu.server.domain.certification.service.CertificationServiceImpl;
@@ -33,6 +34,7 @@ import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.domain.student.entity.Student;
+import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.domain.common.entity.enums.Department;
 import com.assu.server.domain.common.entity.enums.Major;
 import com.assu.server.domain.common.entity.enums.University;
@@ -63,6 +65,9 @@ class CertificationServiceImplTest {
 
 	@Mock
 	private WebSocketBroadcaster webSocketBroadcaster;
+
+	@Mock
+	private StudentRepository studentRepository;
 
 	@Spy
 	private MeterRegistry meterRegistry = new SimpleMeterRegistry();
@@ -106,8 +111,9 @@ class CertificationServiceImplTest {
 			.thenReturn(List.of(matchingAdmin));
 
 		// 중복 체크 및 인원 상태 설정
-		when(sessionManager.hasUser(sessionId, userId)).thenReturn(false);
-		when(sessionManager.snapshotUserIds(sessionId)).thenReturn(List.of(1L, 2L)); // 본인 포함 2명
+		when(sessionManager.joinSession(sessionId, userId, targetPeople))
+			.thenReturn(joined(1L, 2L)); // 본인 포함 2명
+		when(sessionManager.removeSession(sessionId)).thenReturn(true);
 
 		// Store 객체 (Partner 포함 여부에 따라 Mock 혹은 Builder 사용)
 		Store mockStore = Store.builder().id(storeId).build();
@@ -118,13 +124,13 @@ class CertificationServiceImplTest {
 
 		// 3. Then (검증)
 		// - AssociateCertification 저장 확인
-		verify(associateCertificationRepository, times(1)).save(any());
+		verify(associateCertificationRepository, times(1)).saveAll(any());
 
 		// - Redis 세션 삭제 확인
 		verify(sessionManager, times(1)).removeSession(sessionId);
 
 		// - 메시지 전송 확인 (DTO 필드명 type과 status 혼동 주의, 현재 DTO상 type이 'completed'여야 함)
-		verify(webSocketBroadcaster).send(
+		verify(webSocketBroadcaster).sendAfterCommit(
 			eq("/certification/progress/" + sessionId),
 			argThat((CertificationProgressResponseDTO resp) -> "completed".equals(resp.type()))
 		);
@@ -156,8 +162,7 @@ class CertificationServiceImplTest {
 		when(adminService.findMatchingAdmins(any(), any(), any())).thenReturn(List.of(matchingAdmin));
 
 		// 현재 인증된 유저 리스트 (이미 1명 있고, 이번에 참여자가 추가되어 총 2명이 된 상황)
-		List<Long> currentUsers = List.of(1L, participantId);
-		when(sessionManager.snapshotUserIds(sessionId)).thenReturn(currentUsers);
+		when(sessionManager.joinSession(sessionId, participantId, 4)).thenReturn(joined(1L, participantId));
 
 		// 2. When (실행)
 		certificationService.handleCertification(dto, participantMember);
@@ -165,7 +170,7 @@ class CertificationServiceImplTest {
 		// 3. Then (구독 경로 및 데이터 검증)
 		// - 첫 번째 인자: 구독 경로가 "/certification/progress/100"인지 확인
 		// - 두 번째 인자: 전달된 DTO의 내용이 'progress'이고 인원수가 2명인지 확인
-		verify(webSocketBroadcaster).send(
+		verify(webSocketBroadcaster).sendAfterCommit(
 			eq("/certification/progress/" + sessionId),
 			argThat((CertificationProgressResponseDTO resp) -> {
 				return resp.type().equals("progress") &&
@@ -204,13 +209,17 @@ class CertificationServiceImplTest {
 
 		Admin matchingAdmin = Admin.builder().id(77L).isPhoneVerified(false).build();
 		when(adminService.findMatchingAdmins(any(), any(), any())).thenReturn(List.of(matchingAdmin));
-		when(sessionManager.hasUser(sessionId, 1L)).thenReturn(false);
 
 		// 마지막 인원이 참여하여 정원이 찬 상황 가정
-		when(sessionManager.snapshotUserIds(sessionId)).thenReturn(List.of(1L, 2L));
+		when(sessionManager.joinSession(sessionId, 1L, targetPeople)).thenReturn(joined(1L, 2L));
+		when(sessionManager.removeSession(sessionId)).thenReturn(true);
 
 		Store mockStore = Store.builder().id(storeId).build();
 		when(storeRepository.findById(storeId)).thenReturn(Optional.of(mockStore));
+
+		Student participant1 = Student.builder().id(1L).build();
+		Student participant2 = Student.builder().id(2L).build();
+		when(studentRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(participant1, participant2));
 
 		// 2. When (실행)
 		certificationService.handleCertification(dto, mockMember);
@@ -220,17 +229,24 @@ class CertificationServiceImplTest {
 		// A. 세션 매니저의 removeSession이 호출되었는지 (세션 종료 확인)
 		verify(sessionManager, times(1)).removeSession(sessionId);
 
-		// B. AssociateCertification 저장 내용 검증 (ArgumentCaptor 활용)
-		ArgumentCaptor<AssociateCertification> captor = ArgumentCaptor.forClass(AssociateCertification.class);
-		verify(associateCertificationRepository).save(captor.capture());
+		// B. 참여자별 AssociateCertification 저장 내용 검증 (ArgumentCaptor 활용)
+		@SuppressWarnings("unchecked")
+		ArgumentCaptor<List<AssociateCertification>> captor = ArgumentCaptor.forClass(List.class);
+		verify(associateCertificationRepository).saveAll(captor.capture());
 
-		AssociateCertification savedEntity = captor.getValue();
+		List<AssociateCertification> savedEntities = captor.getValue();
+		assertEquals(2, savedEntities.size());
+		assertEquals(List.of(participant1, participant2),
+			savedEntities.stream().map(AssociateCertification::getStudent).toList());
 
-		// 엔티티 필드값 검증
-		assertEquals(SessionStatus.COMPLETED, savedEntity.getStatus()); // 상태가 COMPLETED인가?
-		assertTrue(savedEntity.getIsCertified()); // 인증 여부가 true인가?
-		assertEquals(targetPeople, savedEntity.getPeopleNumber()); // 정원 정보가 일치하는가?
-		assertEquals(mockStore, savedEntity.getStore()); // 연결된 상점 정보가 맞는가?
+		for (AssociateCertification savedEntity : savedEntities) {
+			assertEquals(SessionStatus.COMPLETED, savedEntity.getStatus());
+			assertTrue(savedEntity.getIsCertified());
+			assertEquals(targetPeople, savedEntity.getPeopleNumber());
+			assertEquals(mockStore, savedEntity.getStore());
+			assertEquals(sessionId, savedEntity.getSessionId());
+			assertNull(savedEntity.getUsedAt());
+		}
 	}
 
 	@Test
@@ -316,7 +332,8 @@ class CertificationServiceImplTest {
 		when(sessionManager.getSessionInfo(sessionId, "peopleNumber")).thenReturn("2");
 		Admin matchingAdmin = Admin.builder().id(77L).isPhoneVerified(false).build();
 		when(adminService.findMatchingAdmins(any(), any(), any())).thenReturn(List.of(matchingAdmin));
-		when(sessionManager.hasUser(sessionId, userId)).thenReturn(true);
+		when(sessionManager.joinSession(sessionId, userId, 2))
+			.thenReturn(new CertificationSessionManager.JoinResult(SessionJoinStatus.DUPLICATE, List.of()));
 		when(sessionManager.snapshotUserIds(sessionId)).thenReturn(List.of(userId));
 		GroupSessionRequest dto = new GroupSessionRequest(77L, sessionId);
 
@@ -325,6 +342,7 @@ class CertificationServiceImplTest {
 
 		// then
 		assertEquals(1, count("certification.group.result", "failure", "doubled"));
+		verify(webSocketBroadcaster).send(eq("/certification/progress/" + sessionId), any());
 	}
 
 	@Test
@@ -340,8 +358,7 @@ class CertificationServiceImplTest {
 		when(sessionManager.getSessionInfo(sessionId, "peopleNumber")).thenReturn("2");
 		Admin matchingAdmin = Admin.builder().id(77L).isPhoneVerified(false).build();
 		when(adminService.findMatchingAdmins(any(), any(), any())).thenReturn(List.of(matchingAdmin));
-		when(sessionManager.hasUser(sessionId, 1L)).thenReturn(false);
-		when(sessionManager.snapshotUserIds(sessionId)).thenReturn(List.of(1L, 2L));
+		when(sessionManager.joinSession(sessionId, 1L, 2)).thenReturn(joined(1L, 2L));
 		when(storeRepository.findById(storeId)).thenReturn(Optional.empty());
 		GroupSessionRequest dto = new GroupSessionRequest(77L, sessionId);
 
@@ -350,5 +367,81 @@ class CertificationServiceImplTest {
 
 		// then
 		assertEquals(1, count("certification.group.result", "failure", "store_not_found"));
+	}
+
+	@Test
+	void handleCertification_whenSessionFull_thenRejectedWithoutSaving() {
+		// given
+		Long sessionId = 100L;
+		Member member = givenMatchedMember(sessionId, 3L, 2);
+		when(sessionManager.joinSession(sessionId, 3L, 2))
+			.thenReturn(new CertificationSessionManager.JoinResult(SessionJoinStatus.FULL, List.of()));
+		GroupSessionRequest dto = new GroupSessionRequest(77L, sessionId);
+
+		// when
+		GeneralException exception = assertThrows(GeneralException.class,
+			() -> certificationService.handleCertification(dto, member));
+
+		// then
+		assertEquals(ErrorStatus.SESSION_NOT_OPENED, exception.getCode());
+		assertEquals(1, count("certification.group.result", "failure", "full"));
+		verify(associateCertificationRepository, never()).saveAll(any());
+		verify(webSocketBroadcaster, never()).sendAfterCommit(any(), any());
+	}
+
+	@Test
+	void handleCertification_whenSessionRemovedBeforeJoin_thenNoSuchSession() {
+		// given
+		Long sessionId = 100L;
+		Member member = givenMatchedMember(sessionId, 3L, 2);
+		when(sessionManager.joinSession(sessionId, 3L, 2))
+			.thenReturn(new CertificationSessionManager.JoinResult(SessionJoinStatus.NO_SESSION, List.of()));
+		GroupSessionRequest dto = new GroupSessionRequest(77L, sessionId);
+
+		// when
+		GeneralException exception = assertThrows(GeneralException.class,
+			() -> certificationService.handleCertification(dto, member));
+
+		// then
+		assertEquals(ErrorStatus.NO_SUCH_SESSION, exception.getCode());
+		verify(associateCertificationRepository, never()).saveAll(any());
+	}
+
+	@Test
+	void handleCertification_whenCompletionAlreadyClaimed_thenDoesNotSaveOrSendCompleted() {
+		// given (정원은 채웠지만 세션 키 삭제는 다른 요청이 먼저 수행)
+		Long sessionId = 100L;
+		Long storeId = 500L;
+		Member member = givenMatchedMember(sessionId, 2L, 2);
+		when(sessionManager.joinSession(sessionId, 2L, 2)).thenReturn(joined(1L, 2L));
+		when(storeRepository.findById(storeId)).thenReturn(Optional.of(Store.builder().id(storeId).build()));
+		when(sessionManager.removeSession(sessionId)).thenReturn(false);
+		GroupSessionRequest dto = new GroupSessionRequest(77L, sessionId);
+
+		// when
+		GeneralException exception = assertThrows(GeneralException.class,
+			() -> certificationService.handleCertification(dto, member));
+
+		// then
+		assertEquals(ErrorStatus.NO_SUCH_SESSION, exception.getCode());
+		verify(associateCertificationRepository, never()).saveAll(any());
+		verify(webSocketBroadcaster, never()).sendAfterCommit(any(), any());
+		assertEquals(0, count("certification.group.result", "completed", "none"));
+	}
+
+	private CertificationSessionManager.JoinResult joined(Long... userIds) {
+		return new CertificationSessionManager.JoinResult(SessionJoinStatus.JOINED, List.of(userIds));
+	}
+
+	private Member givenMatchedMember(Long sessionId, Long userId, int targetPeople) {
+		Member member = mock(Member.class);
+		when(member.getId()).thenReturn(userId);
+		when(member.getStudentProfile()).thenReturn(mock(Student.class));
+		when(sessionManager.exists(sessionId)).thenReturn(true);
+		when(sessionManager.getSessionInfo(sessionId, "storeId")).thenReturn("500");
+		when(sessionManager.getSessionInfo(sessionId, "peopleNumber")).thenReturn(String.valueOf(targetPeople));
+		Admin matchingAdmin = Admin.builder().id(77L).isPhoneVerified(false).build();
+		when(adminService.findMatchingAdmins(any(), any(), any())).thenReturn(List.of(matchingAdmin));
+		return member;
 	}
 }

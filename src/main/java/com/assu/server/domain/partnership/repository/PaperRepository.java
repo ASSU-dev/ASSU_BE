@@ -2,10 +2,12 @@ package com.assu.server.domain.partnership.repository;
 
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.partnership.entity.Paper;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +17,10 @@ import java.util.List;
 import java.util.Optional;
 
 public interface PaperRepository extends JpaRepository<Paper, Long> {
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT p FROM Paper p WHERE p.id = :paperId")
+	Optional<Paper> findWithLockById(@Param("paperId") Long paperId);
 
 	@Query("SELECT p FROM Paper p " +
 		"WHERE p.store.id = :storeId " +
@@ -27,7 +33,25 @@ public interface PaperRepository extends JpaRepository<Paper, Long> {
 
     // Admin 기준 (ACTIVE)
     List<Paper> findByAdmin_IdAndIsActivated(Long adminId, ActivationStatus status, Sort sort);
-    Page<Paper> findByAdmin_IdAndIsActivated(Long adminId, ActivationStatus status, Pageable pageable);
+
+    @Query(value = """
+        SELECT p FROM Paper p
+        JOIN FETCH p.admin a
+        JOIN FETCH p.store s
+        WHERE a.id = :adminId
+          AND p.isActivated = :status
+        """,
+        countQuery = """
+        SELECT COUNT(p) FROM Paper p
+        WHERE p.admin.id = :adminId
+          AND p.isActivated = :status
+          AND p.store IS NOT NULL
+        """)
+    Page<Paper> findWithStoreByAdminIdAndStatus(
+            @Param("adminId") Long adminId,
+            @Param("status") ActivationStatus status,
+            Pageable pageable
+    );
 
     boolean existsByAdmin_Id(Long adminId);
     boolean existsByPartner_Id(Long partnerId);
@@ -44,15 +68,57 @@ public interface PaperRepository extends JpaRepository<Paper, Long> {
 
     // Partner 기준 (ACTIVE)
     List<Paper> findByPartner_IdAndIsActivated(Long partnerId, ActivationStatus status, Sort sort);
-    Page<Paper>  findByPartner_IdAndIsActivated(Long partnerId, ActivationStatus status, Pageable pageable);
+
+    @Query(value = """
+        SELECT p FROM Paper p
+        JOIN FETCH p.admin a
+        LEFT JOIN FETCH p.store s
+        WHERE p.partner.id = :partnerId
+          AND p.isActivated = :status
+        """,
+        countQuery = """
+        SELECT COUNT(p) FROM Paper p
+        WHERE p.partner.id = :partnerId
+          AND p.isActivated = :status
+          AND p.admin IS NOT NULL
+        """)
+    Page<Paper> findWithAdminByPartnerIdAndStatus(
+            @Param("partnerId") Long partnerId,
+            @Param("status") ActivationStatus status,
+            Pageable pageable
+    );
     long countByStore_Id(Long storeId);
 
-    @Query("SELECT p FROM Paper p WHERE p.store.id = :storeId AND p.isActivated = :status")
-    Page<Paper> findByStore_IdAndActivationStatus(
+    @Query(value = """
+        SELECT p FROM Paper p
+        JOIN FETCH p.admin a
+        JOIN FETCH p.store s
+        WHERE s.id = :storeId
+          AND p.isActivated = :status
+        """,
+        countQuery = """
+        SELECT COUNT(p) FROM Paper p
+        WHERE p.store.id = :storeId
+          AND p.isActivated = :status
+          AND p.admin IS NOT NULL
+        """)
+    Page<Paper> findWithAdminByStoreIdAndStatus(
             @Param("storeId") Long storeId,
             @Param("status") ActivationStatus status,
             Pageable pageable
     );
+
+    @Query(value = """
+        SELECT p FROM Paper p
+        JOIN FETCH p.admin a
+        JOIN FETCH p.store s
+        """,
+        countQuery = """
+        SELECT COUNT(p) FROM Paper p
+        WHERE p.admin IS NOT NULL
+          AND p.store IS NOT NULL
+        """)
+    Page<Paper> findAllWithAdminAndStore(Pageable pageable);
 
 
     @Query("""
@@ -89,14 +155,6 @@ public interface PaperRepository extends JpaRepository<Paper, Long> {
             @Param("partnerId") Long partnerId,
             @Param("status") ActivationStatus status
     );
-
-    @Query("""
-        SELECT p FROM Paper p
-        WHERE p.store.id IN :storeIds
-          AND p.isActivated = :status
-        ORDER BY p.id DESC
-        """)
-    List<Paper> findByStoreIdIn(@Param("storeIds") List<Long> storeIds, @Param("status") ActivationStatus status);
 
     @Modifying
     @Query("""

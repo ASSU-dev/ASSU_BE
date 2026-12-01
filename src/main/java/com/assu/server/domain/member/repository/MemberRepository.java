@@ -31,14 +31,13 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Query("SELECT m FROM Member m WHERE m.id = :id")
     Optional<Member> findWithLockById(@Param("id") Long id);
 
-    List<Member> findByRole(UserRole role);
-
     @Query("SELECT m.id FROM Member m")
     List<Long> findAllIds();
 
     @Query("SELECT m.id FROM Member m WHERE m.role = :role")
     List<Long> findIdsByRole(@Param("role") UserRole role);
 
+    @EntityGraph(attributePaths = {"studentProfile", "adminProfile", "partnerProfile", "backofficeProfile", "ssuAuth", "commonAuth"})
     @Query(
             value = """
                     SELECT m FROM Member m
@@ -98,7 +97,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     Optional<Member> findPartnerWithProfileById(@Param("id") Long id);
 
     @Query("""
-            SELECT DISTINCT m FROM Member m
+            SELECT m FROM Member m
             JOIN FETCH m.ssuAuth
             JOIN FETCH m.studentProfile
             WHERE m.id IN :ids
@@ -107,7 +106,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     List<Member> findStudentsWithProfileByIdIn(@Param("ids") Collection<Long> ids);
 
     @Query("""
-            SELECT DISTINCT m FROM Member m
+            SELECT m FROM Member m
             LEFT JOIN FETCH m.commonAuth
             JOIN FETCH m.adminProfile
             WHERE m.id IN :ids
@@ -116,7 +115,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     List<Member> findAdminsWithProfileByIdIn(@Param("ids") Collection<Long> ids);
 
     @Query("""
-            SELECT DISTINCT m FROM Member m
+            SELECT m FROM Member m
             LEFT JOIN FETCH m.commonAuth
             JOIN FETCH m.partnerProfile
             WHERE m.id IN :ids

@@ -14,13 +14,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.assu.server.domain.auth.dto.common.TokensDTO;
 import com.assu.server.domain.auth.dto.login.CommonLoginRequestDTO;
 import com.assu.server.domain.auth.dto.login.LoginResponseDTO;
 import com.assu.server.domain.auth.dto.login.RefreshResponseDTO;
-import com.assu.server.domain.auth.dto.signup.student.StudentTokenAuthPayloadDTO;
 import com.assu.server.domain.auth.dto.ssu.USaintAuthResponseDTO;
 import com.assu.server.domain.auth.entity.enums.AuthRealm;
 import com.assu.server.domain.auth.exception.CustomAuthException;
@@ -29,7 +31,6 @@ import com.assu.server.domain.auth.security.jwt.JwtUtil;
 import com.assu.server.domain.auth.security.userdetails.CommonUserDetails;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
-import com.assu.server.domain.common.entity.enums.University;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
@@ -49,25 +50,30 @@ class LoginServiceImplTest {
 	private JwtUtil jwtUtil;
 
 	@Mock
-	private SSUAuthService ssuAuthService;
-
-	@Mock
 	private StudentRepository studentRepository;
 
 	@Mock
 	private RealmAuthAdapter commonAdapter;
 
+	@Mock
+	private LoginAttemptLimiter loginAttemptLimiter;
+
+	@Mock
+	private TransactionTemplate transactionTemplate;
+
 	@BeforeEach
 	void setUp() {
 		loginService = new LoginServiceImpl(
-			authenticationManager, jwtUtil, ssuAuthService, studentRepository, new SimpleMeterRegistry(),
-			List.of(commonAdapter));
+			authenticationManager, jwtUtil, studentRepository, new SimpleMeterRegistry(),
+			loginAttemptLimiter, List.of(commonAdapter), transactionTemplate);
+		lenient().when(transactionTemplate.execute(any()))
+			.thenAnswer(inv -> inv.<TransactionCallback<Object>>getArgument(0).doInTransaction(null));
 	}
 
 	@Test
-	@DisplayName("백오피스 계정이 공통 로그인을 시도하면 BACKOFFICE_USE_DEDICATED_LOGIN 예외가 발생한다")
-	void loginCommon_BackofficeAccount_ThrowsException() {
-		// 1. Given
+	@DisplayName("백오피스 계정이 공통 로그인을 시도하면 비밀번호가 맞아도 일반 로그인 실패로 응답하고 시도 횟수를 초기화하지 않는다")
+	void loginCommon_whenBackofficeAccount_thenFailsLikeBadCredentialsWithoutReset() {
+		// given
 		CommonLoginRequestDTO request = new CommonLoginRequestDTO("back@assu.com", "password1!");
 
 		CommonUserDetails userDetails = new CommonUserDetails(
@@ -79,12 +85,10 @@ class LoginServiceImplTest {
 
 		when(commonAdapter.supports(AuthRealm.COMMON)).thenReturn(true);
 
-		// 2. When
-		GeneralException exception = assertThrows(GeneralException.class,
-			() -> loginService.loginCommon(request));
-
-		// 3. Then
-		assertEquals(ErrorStatus.BACKOFFICE_USE_DEDICATED_LOGIN, exception.getCode());
+		// when & then
+		assertThrows(BadCredentialsException.class, () -> loginService.loginCommon(request));
+		verify(loginAttemptLimiter).checkAttempt("back@assu.com");
+		verify(loginAttemptLimiter, never()).reset(any());
 		verify(jwtUtil, never()).issueTokens(any(), any(), any(), any());
 	}
 
@@ -123,21 +127,52 @@ class LoginServiceImplTest {
 		assertEquals(ActivationStatus.ACTIVE, response.status());
 		assertEquals("access-token", response.tokens().accessToken());
 		assertEquals("refresh-token", response.tokens().refreshToken());
+		verify(loginAttemptLimiter).reset("partner@assu.com");
+	}
+
+	@Test
+	@DisplayName("로그인 시도가 차단된 계정은 비밀번호를 확인하지 않고 LOGIN_ATTEMPTS_EXCEEDED 예외가 발생한다")
+	void loginCommon_whenAttemptsExceeded_thenRejectsBeforeAuthentication() {
+		// given
+		CommonLoginRequestDTO request = new CommonLoginRequestDTO("partner@assu.com", "password1!");
+		doThrow(new CustomAuthException(ErrorStatus.LOGIN_ATTEMPTS_EXCEEDED))
+			.when(loginAttemptLimiter).checkAttempt("partner@assu.com");
+
+		// when
+		CustomAuthException exception = assertThrows(CustomAuthException.class,
+			() -> loginService.loginCommon(request));
+
+		// then
+		assertEquals(ErrorStatus.LOGIN_ATTEMPTS_EXCEEDED, exception.getCode());
+		verify(authenticationManager, never()).authenticate(any());
+	}
+
+	@Test
+	@DisplayName("비밀번호가 틀리면 시도 횟수를 초기화하지 않는다")
+	void loginCommon_whenBadCredentials_thenDoesNotResetAttempts() {
+		// given
+		CommonLoginRequestDTO request = new CommonLoginRequestDTO("partner@assu.com", "wrong-password1!");
+		when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("Bad credentials"));
+
+		// when
+		assertThrows(BadCredentialsException.class, () -> loginService.loginCommon(request));
+
+		// then
+		verify(loginAttemptLimiter).checkAttempt("partner@assu.com");
+		verify(loginAttemptLimiter, never()).reset(any());
 	}
 
 	@Test
 	@DisplayName("미가입 학생이 로그인하면 회원가입 안내 예외가 발생한다")
 	void loginSsuStudent_UnregisteredStudent_ThrowsSignupRequiredException() {
-		StudentTokenAuthPayloadDTO request = new StudentTokenAuthPayloadDTO("s-token", "s-idno", University.SSU);
 		USaintAuthResponseDTO authResponse = USaintAuthResponseDTO.of(
 			"20211438", "student", "재학", "4학년 1학기", "컴퓨터학부");
-		when(ssuAuthService.uSaintAuth(any())).thenReturn(authResponse);
 		when(commonAdapter.supports(AuthRealm.SSU)).thenReturn(true);
 		doThrow(new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER))
 			.when(commonAdapter).loadMember("20211438");
 
 		CustomAuthException exception = assertThrows(CustomAuthException.class,
-			() -> loginService.loginSsuStudent(request));
+			() -> loginService.loginSsuStudent(authResponse));
 
 		assertEquals(ErrorStatus.STUDENT_SIGNUP_REQUIRED, exception.getCode());
 	}
