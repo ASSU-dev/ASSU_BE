@@ -37,4 +37,6 @@ Rules:
 - GitHub issue titles in this repo follow `[TYPE/#issue-number] description`, matching the commit convention — but the issue number is unknown until after creation. `gh issue create` prints the created issue's URL (e.g. `https://github.com/OWNER/REPO/issues/416`); extract the trailing number from that URL (e.g. `issue_number=$(basename "$issue_url")`) and immediately run `gh issue edit "$issue_number" --title "[REFACTOR/#$issue_number] ..."` so the number is never missing. Do not treat `<number>` as literal text — it must be the real number captured from the command output.
 - Clearly describe what the current problem is and why refactoring is needed.
 - Do not include unrelated feature additions in the refactor scope.
+- Create the issue with `gh issue create --label ":recycle: refactor"`.
+- Right after creating the issue, ask the user when it will be worked on: "이번 스프린트 / 다음 스프린트 / 나중에". Then run `.claude/scripts/sprint-add.sh "$issue_number" current|next|later` (see CLAUDE.md > 스프린트 운영). `later` adds it to the board without a sprint. Never skip this step.
 - If there is no reference/attachment, write `- 없음`.
