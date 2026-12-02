@@ -1,0 +1,34 @@
+name: Sprint Rollover
+
+on:
+  schedule:
+    - cron: '0 15 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '변경 없이 결과만 출력'
+        type: boolean
+        default: false
+
+concurrency:
+  group: sprint-rollover
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rollover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Create sprints and carry over unfinished cards
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.PROJECT_TOKEN }}
+          script: |
+            const rollover = require('./.github/scripts/sprint-rollover.js');
+            await rollover({ github, core, dryRun: ${{ inputs.dry_run == true }} });
