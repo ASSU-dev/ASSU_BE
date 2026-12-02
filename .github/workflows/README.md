@@ -9,6 +9,7 @@ ASSU 서버 repo 의 GitHub Actions 워크플로우는 **환경(dev / prod)** �
 ├── ci.yml                          # PR / develop 대상 빌드 검증
 ├── cd-prod-argocd.yml              # prod → ArgoCD GitOps (활성) + v.N 태그·Release 자동 생성 (.github/release.yml 분류)
 ├── cd-dev-argocd.yml               # dev  → ArgoCD GitOps (활성, K3S 노드 분리 완료 후 전환)
+├── sprint-closing.yml              # 매주 월 10:00 KST [Deploy] v.N PR 생성·갱신 + Discord 알림 (PROJECT_TOKEN, SPRINT_DISCORD_WEBHOOK_URL)
 ├── sprint-rollover.yml             # 매주 화 00:00 KST 스프린트 생성 + 미완료 카드 이동 (PROJECT_TOKEN)
 └── unused/                         # 비활성화 보관
     ├── cd-prod-docker.yml          # prod 의 legacy 경로 (ArgoCD 안정화 전까지 rollback 용)
