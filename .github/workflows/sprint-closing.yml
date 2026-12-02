@@ -1,0 +1,41 @@
+name: Sprint Closing
+
+on:
+  schedule:
+    - cron: '0 1 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'PR·Discord 없이 결과만 출력'
+        type: boolean
+        default: false
+
+concurrency:
+  group: sprint-closing
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  closing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Create deploy PR and notify Discord
+        uses: actions/github-script@v7
+        env:
+          SPRINT_DISCORD_WEBHOOK_URL: ${{ secrets.SPRINT_DISCORD_WEBHOOK_URL }}
+        with:
+          github-token: ${{ secrets.PROJECT_TOKEN }}
+          script: |
+            const closing = require('./.github/scripts/sprint-closing.js');
+            await closing({
+              github,
+              core,
+              dryRun: ${{ inputs.dry_run == true }},
+              webhookUrl: process.env.SPRINT_DISCORD_WEBHOOK_URL,
+            });

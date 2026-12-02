@@ -41,5 +41,8 @@ Rules:
 - Hotfix is reserved for critical production issues requiring immediate resolution.
 - Clearly describe the impact scope and urgency.
 - Include any relevant logs or error messages if available.
+- Create the issue with `gh issue create --label ":rotating_light: hotfix"`.
+- Right after creating the issue, ask the user when it will be worked on: "이번 스프린트 / 다음 스프린트 / 나중에". Then run `.claude/scripts/sprint-add.sh "$issue_number" current|next|later` (see CLAUDE.md > 스프린트 운영). `later` adds it to the board without a sprint. Never skip this step.
+- Hotfix branches start from `origin/main` and the PR targets `main`; after it is merged, open a main → develop back-merge PR.
 - If there is no reference/attachment, write `- 없음`.
 - Before including any logs, error messages, or screenshots in the output, mask or remove sensitive information: passwords, API keys, tokens, cookies, Authorization headers, and personal data (email, phone, name). Replace with `[MASKED]`.

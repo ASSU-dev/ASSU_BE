@@ -1,0 +1,21 @@
+changelog:
+  exclude:
+    labels:
+      - "🚀 deploy"
+  categories:
+    - title: ✨ 기능
+      labels:
+        - ":sparkles: feature"
+    - title: 🐛 버그 수정
+      labels:
+        - ":bug: bug"
+        - ":rotating_light: hotfix"
+    - title: ♻️ 리팩토링
+      labels:
+        - ":recycle: refactor"
+    - title: 📦 의존성
+      labels:
+        - dependencies
+    - title: 기타
+      labels:
+        - "*"
