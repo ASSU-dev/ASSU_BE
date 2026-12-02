@@ -435,6 +435,12 @@ git submodule update --init config
 - `config` 서브모듈은 빌드에 필요하므로 워크트리 생성 직후 초기화한다.
 - 이후 빌드/테스트/커밋/푸시는 모두 워크트리 디렉토리에서 실행한다.
 - PR 머지 후 `git worktree remove .claude/worktrees/<dir>`로 정리한다.
+- **hotfix는 `origin/main` 기준**으로 만들고 main 대상 PR을 연다. main 머지 후 main → develop 역머지 PR을 연다.
+
+```bash
+git fetch origin main
+git worktree add -b hotfix/#390-fix-prod-token-expiry .claude/worktrees/hotfix-390-fix-prod-token-expiry origin/main
+```
 
 ### Commit
 
@@ -484,7 +490,55 @@ git submodule update --init config
 > 참고 링크 등
 ```
 
+**PR 라벨 필수** (릴리스 노트 분류 기준, `.github/release.yml`). `gh pr create --label "<라벨>"`로 생성 시 붙인다.
+
+| 커밋 타입 | 라벨 | 릴리스 노트 분류 |
+|---|---|---|
+| FEAT | `:sparkles: feature` | ✨ 기능 |
+| FIX | `:bug: bug` | 🐛 버그 수정 |
+| HOTFIX | `:rotating_light: hotfix` | 🐛 버그 수정 |
+| REFACTOR | `:recycle: refactor` | ♻️ 리팩토링 |
+| DOCS | `:memo: docs` | 기타 |
+| CHORE | `:wrench: chore` | 기타 |
+| TEST | `:white_check_mark: test` | 기타 |
+
+배포 PR(`[Deploy] v.N`)은 `🚀 deploy` 라벨로 노트에서 제외된다. Sprint Closing 워크플로가 자동으로 붙인다.
+
 슬래시 커맨드: `/pr`
+
+---
+
+## 스프린트 운영
+
+[ASSU BE Sprint](https://github.com/orgs/ASSU-dev/projects/3) 보드에서 **1주 스프린트(화 ~ 월)** 단위로 작업하고 배포한다.
+
+### 이슈 생성 시 스프린트 등록
+
+이슈를 만들면 바로 사용자에게 **"이번 스프린트 / 다음 스프린트 / 나중에"** 중 언제 할지 묻고 보드에 등록한다.
+
+```bash
+.claude/scripts/sprint-add.sh <issue-number> current
+.claude/scripts/sprint-add.sh <issue-number> next
+.claude/scripts/sprint-add.sh <issue-number> later
+```
+
+- `later`는 스프린트 값 없이 보드에만 등록한다 (백로그).
+- `gh`에 project 권한이 없으면 먼저 `gh auth refresh -s project`.
+
+### 머지 규칙
+
+- 스프린트 중에는 **develop까지만** 머지한다. main 체리픽은 하지 않는다.
+- FE와 맞춰야 하는 작업은 같은 스프린트 안에 FE도 끝나는 경우에만 develop에 머지한다.
+- 종료일(월)에 develop → main을 한 번에 머지한다. 끝내지 못한 작업은 feature flag로 끄거나, 협의 후 배포를 미룬다.
+- 긴급 수정은 hotfix (Worktree 절 참고).
+
+### 자동화 (`.github/workflows/`)
+
+| 워크플로 | 시점 | 하는 일 |
+|---|---|---|
+| `sprint-closing.yml` | 월 10:00 KST | `[Deploy] v.N` PR 생성·갱신, 완료·미완료 카드 목록, Discord 알림 |
+| `sprint-rollover.yml` | 화 00:00 KST | 현재·다음 스프린트 생성, 지난 스프린트의 미완료 카드를 현재 스프린트로 이동 |
+| `cd-prod-argocd.yml` | main push | prod 배포 후 `v.N` 태그와 Release(자동 릴리스 노트) 생성 |
 
 ---
 

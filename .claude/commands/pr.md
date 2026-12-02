@@ -51,3 +51,6 @@ Rules:
 - In `고민사항 및 리뷰 요구사항`, call out risks, test gaps, migration concerns, deployment concerns, or areas needing focused review.
 - Do not include unrelated refactoring in the summary.
 - Keep each section concise but informative.
+- Every PR needs exactly one type label (release notes are grouped by it, see `.github/release.yml`). Pass it with `gh pr create --label "<label>"`:
+  - FEAT → `:sparkles: feature`, FIX → `:bug: bug`, HOTFIX → `:rotating_light: hotfix`, REFACTOR → `:recycle: refactor`, DOCS → `:memo: docs`, CHORE → `:wrench: chore`, TEST → `:white_check_mark: test`
+- Base branch is `develop`, except hotfix PRs which target `main`.

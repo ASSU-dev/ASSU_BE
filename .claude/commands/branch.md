@@ -1,7 +1,7 @@
 ---
 description: Create or suggest a git branch name using this repository's branch convention.
 argument-hint: "<type> #<issue-number> <brief Korean or English summary>"
-allowed-tools: Bash(git status --short), Bash(git branch --show-current), Bash(git fetch origin develop), Bash(git worktree add *), Bash(git submodule update --init config)
+allowed-tools: Bash(git status --short), Bash(git branch --show-current), Bash(git fetch origin develop), Bash(git fetch origin main), Bash(git worktree add *), Bash(git submodule update --init config)
 ---
 
 You are creating or suggesting a git branch for this repository.
@@ -39,6 +39,7 @@ Process:
 5. If the user only asks for a branch name, suggest the branch name only.
 6. If the user explicitly asks to create the branch, create it as a worktree (never `git switch` in the main working tree — other sessions may be using it):
    `git fetch origin develop && git worktree add -b <branch-name> .claude/worktrees/<dir> origin/develop`, then `git submodule update --init config` inside it. `<dir>` is the branch name with `/#` replaced by `-`.
+   For `hotfix`, use `origin/main` instead of `origin/develop` (fetch `main`).
 
 Allowed commit types:
 
