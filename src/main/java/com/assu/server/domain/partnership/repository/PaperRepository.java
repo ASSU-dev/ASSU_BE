@@ -204,21 +204,35 @@ public interface PaperRepository extends JpaRepository<Paper, Long> {
     @Modifying(flushAutomatically = true)
     @Query("""
         UPDATE Paper p
-        SET p.isActivated = p.statusBeforeWithdrawal,
+        SET p.isActivated = CASE
+                WHEN p.statusBeforeWithdrawal = :activeStatus AND p.partnershipPeriodEnd < :today
+                    THEN :inactiveStatus
+                ELSE p.statusBeforeWithdrawal
+            END,
             p.statusBeforeWithdrawal = null
         WHERE (p.partner.id = :partnerId
                OR p.store.id IN (SELECT s.id FROM Store s WHERE s.partner.id = :partnerId))
         """ + RESTORABLE_AFTER_WITHDRAWAL)
-    void restoreByPartnerRestoration(@Param("partnerId") Long partnerId);
+    void restoreByPartnerRestoration(@Param("partnerId") Long partnerId,
+                                     @Param("today") LocalDate today,
+                                     @Param("activeStatus") ActivationStatus activeStatus,
+                                     @Param("inactiveStatus") ActivationStatus inactiveStatus);
 
     @Modifying(flushAutomatically = true)
     @Query("""
         UPDATE Paper p
-        SET p.isActivated = p.statusBeforeWithdrawal,
+        SET p.isActivated = CASE
+                WHEN p.statusBeforeWithdrawal = :activeStatus AND p.partnershipPeriodEnd < :today
+                    THEN :inactiveStatus
+                ELSE p.statusBeforeWithdrawal
+            END,
             p.statusBeforeWithdrawal = null
         WHERE p.admin.id = :adminId
         """ + RESTORABLE_AFTER_WITHDRAWAL)
-    void restoreByAdminRestoration(@Param("adminId") Long adminId);
+    void restoreByAdminRestoration(@Param("adminId") Long adminId,
+                                   @Param("today") LocalDate today,
+                                   @Param("activeStatus") ActivationStatus activeStatus,
+                                   @Param("inactiveStatus") ActivationStatus inactiveStatus);
 
     @Query("""
         SELECT p.id FROM Paper p

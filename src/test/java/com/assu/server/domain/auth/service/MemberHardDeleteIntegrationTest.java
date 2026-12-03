@@ -28,6 +28,7 @@ import com.assu.server.domain.partnership.entity.PaperContent;
 import com.assu.server.domain.partnership.repository.GoodsRepository;
 import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
+import com.assu.server.domain.partnership.service.PaperQueryService;
 import com.assu.server.domain.review.entity.Review;
 import com.assu.server.domain.review.repository.ReviewRepository;
 import com.assu.server.domain.store.entity.Store;
@@ -121,6 +122,12 @@ class MemberHardDeleteIntegrationTest {
 
     @Autowired
     private BackofficeAdminService backofficeAdminService;
+
+    @Autowired
+    private WithdrawalService withdrawalService;
+
+    @Autowired
+    private PaperQueryService paperQueryService;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -328,6 +335,41 @@ class MemberHardDeleteIntegrationTest {
         verify(jwtUtil).removeAllRefreshTokens(fixture.memberId());
         verify(jwtUtil).revokeAllAccessTokensSince(fixture.memberId());
         verify(amazonS3Manager).deleteFile("contracts/backoffice-deleted.pdf");
+    }
+
+    @Test
+    void restoreMember_whenAdminPaperExpiredDuringWithdrawal_thenKeepsExpiredPaperInactive() {
+        // given
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        Long[] ids = tx.execute(status -> {
+            Member adminMember = createAdminMember(LocalDateTime.now().minusDays(3));
+            Member partnerMember = createPartnerMember(null);
+            Store store = createStore(partnerMember.getPartnerProfile());
+            Paper validPaper = createPaper(adminMember.getAdminProfile(), partnerMember.getPartnerProfile(), store, null);
+            Paper expiredPaper = paperRepository.save(Paper.builder()
+                    .admin(adminMember.getAdminProfile())
+                    .partner(partnerMember.getPartnerProfile())
+                    .store(store)
+                    .isActivated(ActivationStatus.INACTIVE)
+                    .statusBeforeWithdrawal(ActivationStatus.ACTIVE)
+                    .partnershipPeriodStart(LocalDate.now().minusDays(30))
+                    .partnershipPeriodEnd(LocalDate.now().minusDays(1))
+                    .build());
+            paperIds.add(expiredPaper.getId());
+            return new Long[]{adminMember.getId(), validPaper.getId(), expiredPaper.getId()};
+        });
+        paperQueryService.updatePaperStatus();
+
+        // when
+        tx.executeWithoutResult(status -> withdrawalService.restoreMember(memberRepository.findById(ids[0]).orElseThrow()));
+
+        // then
+        Paper validPaper = paperRepository.findById(ids[1]).orElseThrow();
+        Paper expiredPaper = paperRepository.findById(ids[2]).orElseThrow();
+        assertThat(validPaper.getIsActivated()).isEqualTo(ActivationStatus.ACTIVE);
+        assertThat(validPaper.getStatusBeforeWithdrawal()).isNull();
+        assertThat(expiredPaper.getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
+        assertThat(expiredPaper.getStatusBeforeWithdrawal()).isNull();
     }
 
     private Member createStudentMember() {

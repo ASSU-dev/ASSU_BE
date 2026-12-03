@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -223,8 +225,8 @@ class WithdrawalServiceImplTest {
 
 		// 3. Then
 		verify(member, times(1)).restore();
-		verify(paperRepository, times(1)).restoreByAdminRestoration(MEMBER_ID);
-		verify(paperRepository, never()).restoreByPartnerRestoration(anyLong());
+		verify(paperRepository, times(1)).restoreByAdminRestoration(eq(MEMBER_ID), any(LocalDate.class), eq(ActivationStatus.ACTIVE), eq(ActivationStatus.INACTIVE));
+		verify(paperRepository, never()).restoreByPartnerRestoration(anyLong(), any(), any(), any());
 	}
 
 	@Test
@@ -241,7 +243,7 @@ class WithdrawalServiceImplTest {
 		// 3. Then
 		verify(member, times(1)).restore();
 		verify(memberRepository, times(1)).save(member);
-		verify(paperRepository, times(1)).restoreByPartnerRestoration(MEMBER_ID);
+		verify(paperRepository, times(1)).restoreByPartnerRestoration(eq(MEMBER_ID), any(LocalDate.class), eq(ActivationStatus.ACTIVE), eq(ActivationStatus.INACTIVE));
 	}
 
 	@Test
@@ -263,7 +265,7 @@ class WithdrawalServiceImplTest {
 		// 3. Then
 		assertEquals(ErrorStatus.EXISTED_PHONE, exception.getCode());
 		verify(member, never()).restore();
-		verify(paperRepository, never()).restoreByPartnerRestoration(anyLong());
+		verify(paperRepository, never()).restoreByPartnerRestoration(anyLong(), any(), any(), any());
 	}
 
 	@Test
@@ -278,7 +280,7 @@ class WithdrawalServiceImplTest {
 
 		// 3. Then
 		verify(member, times(1)).restore();
-		verify(paperRepository, never()).restoreByPartnerRestoration(anyLong());
-		verify(paperRepository, never()).restoreByAdminRestoration(anyLong());
+		verify(paperRepository, never()).restoreByPartnerRestoration(anyLong(), any(), any(), any());
+		verify(paperRepository, never()).restoreByAdminRestoration(anyLong(), any(), any(), any());
 	}
 }
