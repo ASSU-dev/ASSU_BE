@@ -90,6 +90,12 @@ class StudentHomeAndUsageQueryCountTest {
         Store tiedSecond = persistStore(9_000, false);
         Store low = persistStore(1, false);
         Store lowest = persistStore(0, false);
+        Store suspended = persistStore(20_000, false, ActivationStatus.SUSPEND);
+        Store paperless = persistStore(20_000, false);
+        Store inactivePaper = persistStore(20_000, false);
+        List.of(nullRate, tiedFirst, withdrawn, tiedSecond, low, lowest, suspended)
+                .forEach(store -> persistPaper(store, ActivationStatus.ACTIVE));
+        persistPaper(inactivePaper, ActivationStatus.INACTIVE);
         Paper olderPaper = persistPaper(best);
         persistContent(olderPaper, "1만원 이상", "음료", null);
         Paper newerPaper = persistPaper(best);
@@ -114,6 +120,10 @@ class StudentHomeAndUsageQueryCountTest {
                 .containsOnly("제휴 혜택 제공");
         assertThat(List.of(nullRate.getId(), withdrawn.getId()))
                 .doesNotContain(home.featuredRecommendation().storeId());
+        assertThat(home.curationLists())
+                .flatExtracting(StudentHomeResponseDTO.CurationGroupDTO::stores)
+                .extracting(StudentHomeResponseDTO.CurationStoreDTO::storeId)
+                .doesNotContain(suspended.getId(), paperless.getId(), inactivePaper.getId());
     }
 
     @Test
@@ -262,6 +272,10 @@ class StudentHomeAndUsageQueryCountTest {
     }
 
     private Store persistStore(Integer rate, boolean partnerWithdrawn) {
+        return persistStore(rate, partnerWithdrawn, ActivationStatus.ACTIVE);
+    }
+
+    private Store persistStore(Integer rate, boolean partnerWithdrawn, ActivationStatus storeStatus) {
         sequence++;
         Partner partner = persistPartner("업체" + sequence, partnerWithdrawn);
         Store store = Store.builder()
@@ -269,18 +283,22 @@ class StudentHomeAndUsageQueryCountTest {
                 .name("가게" + sequence)
                 .rate(rate)
                 .storeCategory(StoreCategory.CAFE)
-                .isActivate(ActivationStatus.ACTIVE)
+                .isActivate(storeStatus)
                 .build();
         em.persist(store);
         return store;
     }
 
     private Paper persistPaper(Store store) {
+        return persistPaper(store, ActivationStatus.ACTIVE);
+    }
+
+    private Paper persistPaper(Store store, ActivationStatus paperStatus) {
         Paper paper = Paper.builder()
                 .admin(admin)
                 .partner(store.getPartner())
                 .store(store)
-                .isActivated(ActivationStatus.ACTIVE)
+                .isActivated(paperStatus)
                 .build();
         em.persist(paper);
         return paper;

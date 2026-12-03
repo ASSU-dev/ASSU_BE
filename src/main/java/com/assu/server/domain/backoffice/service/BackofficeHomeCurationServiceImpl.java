@@ -150,7 +150,7 @@ public class BackofficeHomeCurationServiceImpl implements BackofficeHomeCuration
     @Override
     @Transactional(readOnly = true)
     public BackofficeHomeAutoRecommendResponseDTO getAutoRecommendedCuration() {
-        List<Store> candidateStores = storeRepository.findTopRated(PageRequest.of(0, AUTO_RECOMMEND_STORE_COUNT));
+        List<Store> candidateStores = storeRepository.findTopRatedActiveExcludingWithdrawnPartner(PageRequest.of(0, AUTO_RECOMMEND_STORE_COUNT));
 
         if (candidateStores.isEmpty()) {
             return BackofficeHomeAutoRecommendResponseDTO.of(
