@@ -19,9 +19,15 @@ public interface StoreRepository extends JpaRepository<Store,Long> {
         LEFT JOIN FETCH s.partner p
         LEFT JOIN FETCH p.member m
         WHERE m.deletedAt IS NULL
+          AND s.isActivate = com.assu.server.domain.common.enums.ActivationStatus.ACTIVE
+          AND EXISTS (
+            SELECT 1 FROM Paper pa
+            WHERE pa.store = s
+              AND pa.isActivated = com.assu.server.domain.common.enums.ActivationStatus.ACTIVE
+          )
         ORDER BY s.rate DESC NULLS LAST, s.id ASC
     """)
-    List<Store> findTopRatedExcludingWithdrawnPartner(Pageable pageable);
+    List<Store> findTopRatedRecommendable(Pageable pageable);
 
     @Query("""
         SELECT s FROM Store s
