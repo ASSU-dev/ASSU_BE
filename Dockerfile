@@ -12,10 +12,13 @@ RUN ./gradlew dependencies --no-daemon
 # Stage 2: Build
 FROM dependencies AS builder
 
-COPY src src
-COPY config config
+ARG CONFIG_PROFILE
+RUN test -n "$CONFIG_PROFILE"
 
-RUN ./gradlew bootJar -x test --no-daemon \
+COPY src src
+COPY config/${CONFIG_PROFILE} config/${CONFIG_PROFILE}
+
+RUN ./gradlew bootJar -x test --no-daemon -PconfigProfile=${CONFIG_PROFILE} \
     && java -Djarmode=tools -jar build/libs/*.jar extract --layers --launcher --destination extracted
 
 # Stage 3: Final Image
