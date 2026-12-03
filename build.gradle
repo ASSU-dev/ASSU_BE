@@ -159,9 +159,14 @@ tasks.named('test') {
 }
 
 tasks.register('copyPrivateConfig', Copy) {
-	from './config/local'
-	from './config/dev'
-	from './config/prod'
+	def configProfile = project.findProperty('configProfile')
+	if (configProfile) {
+		from "./config/${configProfile}"
+	} else {
+		from './config/local'
+		from './config/dev'
+		from './config/prod'
+	}
 
 	into 'src/main/resources'
 
