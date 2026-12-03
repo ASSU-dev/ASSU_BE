@@ -31,9 +31,13 @@ public interface StoreRepository extends JpaRepository<Store,Long> {
 
     @Query("""
         SELECT s FROM Store s
+        LEFT JOIN s.partner p
+        LEFT JOIN p.member m
+        WHERE m.deletedAt IS NULL
+          AND s.isActivate = com.assu.server.domain.common.enums.ActivationStatus.ACTIVE
         ORDER BY s.rate DESC NULLS LAST, s.id ASC
     """)
-    List<Store> findTopRated(Pageable pageable);
+    List<Store> findTopRatedActiveExcludingWithdrawnPartner(Pageable pageable);
 
     @Query("""
         SELECT DISTINCT p.store.id FROM UserPaper up
