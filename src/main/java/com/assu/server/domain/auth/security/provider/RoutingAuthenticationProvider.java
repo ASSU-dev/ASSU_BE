@@ -11,16 +11,22 @@ import org.springframework.security.authentication.dao.AbstractUserDetailsAuthen
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class RoutingAuthenticationProvider extends AbstractUserDetailsAuthenticationProvider {
 
+    private static final String USER_NOT_FOUND_PASSWORD = "userNotFoundPassword";
+
     private final List<RealmAuthAdapter> adapters;
+    private final Map<AuthRealm, String> userNotFoundPasswordHashes = new ConcurrentHashMap<>();
 
     @Override
     public boolean supports(Class<?> authentication) {
@@ -68,7 +74,23 @@ public class RoutingAuthenticationProvider extends AbstractUserDetailsAuthentica
         AuthRealm realm = resolveRealm(authentication);
         RealmAuthAdapter adapter = pickAdapter(realm);
         log.debug("[AUTH_CHAIN] stage=provider-route realm={} adapter={}", realm, adapter.getClass().getSimpleName());
-        return adapter.loadUserDetails(username);
+        try {
+            return adapter.loadUserDetails(username);
+        } catch (UsernameNotFoundException exception) {
+            mitigateAgainstTimingAttack(realm, adapter, authentication);
+            throw exception;
+        }
+    }
+
+    // 계정이 없을 때도 비밀번호 해시 비교 시간을 들여 응답 시간으로 가입 여부를 알 수 없게 한다
+    private void mitigateAgainstTimingAttack(
+            AuthRealm realm, RealmAuthAdapter adapter, UsernamePasswordAuthenticationToken authentication) {
+        if (authentication.getCredentials() == null) {
+            return;
+        }
+        String dummyHash = userNotFoundPasswordHashes.computeIfAbsent(
+                realm, key -> adapter.passwordEncoder().encode(USER_NOT_FOUND_PASSWORD));
+        adapter.passwordEncoder().matches(authentication.getCredentials().toString(), dummyHash);
     }
 }
 

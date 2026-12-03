@@ -227,6 +227,29 @@ class BackofficeSecurityIntegrationTest {
     }
 
     @Test
+    @DisplayName("가입되지 않은 이메일로 공통 로그인하면 비밀번호 오류와 같은 응답을 받는다")
+    void commonLoginWithUnknownEmailRespondsLikeWrongPassword() throws Exception {
+        createPartnerMemberWithPassword("known@test.com", ActivationStatus.ACTIVE, "password123");
+
+        String unknownEmailBody = mockMvc.perform(post("/auth/commons/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"unknown@test.com","password":"password123"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andReturn().getResponse().getContentAsString();
+        String wrongPasswordBody = mockMvc.perform(post("/auth/commons/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"known@test.com","password":"wrong-password1"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(unknownEmailBody).isEqualTo(wrongPasswordBody);
+    }
+
+    @Test
     @DisplayName("SUSPEND Partner는 공통 로그인 시 승인 대기 에러 반환")
     void suspendPartnerCannotLoginCommon() throws Exception {
         createPartnerMemberWithPassword("pending@test.com", ActivationStatus.SUSPEND, "password123");
