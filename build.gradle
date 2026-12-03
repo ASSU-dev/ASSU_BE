@@ -83,7 +83,7 @@ dependencies {
 	implementation 'com.google.code.gson:gson:2.15.0'
 
 	// S3
-	implementation platform('software.amazon.awssdk:bom:2.59.10')
+	implementation platform('software.amazon.awssdk:bom:2.59.12')
 	implementation 'software.amazon.awssdk:s3'
 	implementation 'software.amazon.awssdk:cloudfront'
 
@@ -147,8 +147,8 @@ dependencies {
 	implementation 'net.ttddyy.observation:datasource-micrometer-spring-boot:1.5.1'
 
 	// scheduler lock
-	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.11.0'
-	implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.11.0'
+	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.12.0'
+	implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.12.0'
 
 	//redirect
 	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
