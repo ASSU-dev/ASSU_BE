@@ -174,8 +174,8 @@ class WithdrawalServiceImplTest {
 	}
 
 	@Test
-	@DisplayName("제휴업체가 아닌 회원이 탈퇴하면 제휴 상태를 변경하지 않는다")
-	void withdrawMember_NonPartner_DoesNotTouchPapers() {
+	@DisplayName("학생회가 탈퇴하면 학생회 명의의 ACTIVE/SUSPEND/BLANK 제휴를 INACTIVE로 전환한다")
+	void withdrawMember_Admin_DeactivatesAdminPapers() {
 		// 1. Given
 		Member member = mock(Member.class);
 		when(member.getId()).thenReturn(MEMBER_ID);
@@ -186,7 +186,45 @@ class WithdrawalServiceImplTest {
 		withdrawalService.withdrawMember(member);
 
 		// 3. Then
+		verify(paperRepository, times(1)).deactivateByAdminWithdrawal(
+			MEMBER_ID,
+			List.of(ActivationStatus.ACTIVE, ActivationStatus.SUSPEND, ActivationStatus.BLANK),
+			ActivationStatus.INACTIVE);
 		verify(paperRepository, never()).deactivateByPartnerWithdrawal(anyLong(), any(), any());
+	}
+
+	@Test
+	@DisplayName("학생이 탈퇴하면 제휴 상태를 변경하지 않는다")
+	void withdrawMember_Student_DoesNotTouchPapers() {
+		// 1. Given
+		Member member = mock(Member.class);
+		when(member.getId()).thenReturn(MEMBER_ID);
+		when(member.isWithdrawn()).thenReturn(false);
+		when(member.getRole()).thenReturn(UserRole.STUDENT);
+
+		// 2. When
+		withdrawalService.withdrawMember(member);
+
+		// 3. Then
+		verify(paperRepository, never()).deactivateByPartnerWithdrawal(anyLong(), any(), any());
+		verify(paperRepository, never()).deactivateByAdminWithdrawal(anyLong(), any(), any());
+	}
+
+	@Test
+	@DisplayName("학생회를 복구하면 탈퇴 시 비활성화된 학생회 제휴를 원래 상태로 되돌린다")
+	void restoreMember_Admin_RestoresAdminPapers() {
+		// 1. Given
+		Member member = mock(Member.class);
+		when(member.getId()).thenReturn(MEMBER_ID);
+		when(member.getRole()).thenReturn(UserRole.ADMIN);
+
+		// 2. When
+		withdrawalService.restoreMember(member);
+
+		// 3. Then
+		verify(member, times(1)).restore();
+		verify(paperRepository, times(1)).restoreByAdminRestoration(MEMBER_ID);
+		verify(paperRepository, never()).restoreByPartnerRestoration(anyLong());
 	}
 
 	@Test
@@ -241,5 +279,6 @@ class WithdrawalServiceImplTest {
 		// 3. Then
 		verify(member, times(1)).restore();
 		verify(paperRepository, never()).restoreByPartnerRestoration(anyLong());
+		verify(paperRepository, never()).restoreByAdminRestoration(anyLong());
 	}
 }

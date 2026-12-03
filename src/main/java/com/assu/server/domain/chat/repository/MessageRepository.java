@@ -18,6 +18,14 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     @Modifying(flushAutomatically = true)
     @Query("UPDATE Message m SET m.receiver = null WHERE m.receiver.id = :memberId")
     void anonymizeReceiverByMemberId(@Param("memberId") Long memberId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Message m WHERE m.chattingRoom.id IN (SELECT r.id FROM ChattingRoom r WHERE r.admin.id = :adminId)")
+    void deleteAllByRoomAdminId(@Param("adminId") Long adminId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Message m WHERE m.chattingRoom.id IN (SELECT r.id FROM ChattingRoom r WHERE r.partner.id = :partnerId)")
+    void deleteAllByRoomPartnerId(@Param("partnerId") Long partnerId);
     @Query("""
         SELECT m FROM Message m
         WHERE m.chattingRoom.id = :roomId

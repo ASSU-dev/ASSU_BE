@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -52,9 +53,6 @@ public interface PaperRepository extends JpaRepository<Paper, Long> {
             @Param("status") ActivationStatus status,
             Pageable pageable
     );
-
-    boolean existsByAdmin_Id(Long adminId);
-    boolean existsByPartner_Id(Long partnerId);
 
     boolean existsByAdmin_IdAndPartner_IdAndIsActivatedIn(Long adminId, Long partnerId, List<ActivationStatus> statuses);
     Optional<Paper> findTopByAdmin_IdAndPartner_IdAndIsActivatedInOrderByIdDesc(Long adminId, Long partnerId, List<ActivationStatus> statuses);
@@ -167,10 +165,21 @@ public interface PaperRepository extends JpaRepository<Paper, Long> {
                           @Param("inactiveStatus") ActivationStatus inactiveStatus,
                           @Param("activeStatus") ActivationStatus activeStatus);
 
+    String RESTORABLE_AFTER_WITHDRAWAL = """
+          AND p.statusBeforeWithdrawal IS NOT NULL
+          AND (p.admin IS NULL
+               OR p.admin.id NOT IN (SELECT am.id FROM Member am WHERE am.deletedAt IS NOT NULL))
+          AND (p.partner IS NULL
+               OR p.partner.id NOT IN (SELECT pm.id FROM Member pm WHERE pm.deletedAt IS NOT NULL))
+          AND (p.store IS NULL
+               OR p.store.id NOT IN (SELECT ws.id FROM Store ws JOIN ws.partner wp JOIN wp.member wm
+                                     WHERE wm.deletedAt IS NOT NULL))
+        """;
+
     @Modifying(flushAutomatically = true)
     @Query("""
         UPDATE Paper p
-        SET p.statusBeforePartnerWithdrawal = p.isActivated,
+        SET p.statusBeforeWithdrawal = COALESCE(p.statusBeforeWithdrawal, p.isActivated),
             p.isActivated = :inactiveStatus
         WHERE (p.partner.id = :partnerId
                OR p.store.id IN (SELECT s.id FROM Store s WHERE s.partner.id = :partnerId))
@@ -183,17 +192,49 @@ public interface PaperRepository extends JpaRepository<Paper, Long> {
     @Modifying(flushAutomatically = true)
     @Query("""
         UPDATE Paper p
-        SET p.isActivated = p.statusBeforePartnerWithdrawal,
-            p.statusBeforePartnerWithdrawal = null
+        SET p.statusBeforeWithdrawal = COALESCE(p.statusBeforeWithdrawal, p.isActivated),
+            p.isActivated = :inactiveStatus
+        WHERE p.admin.id = :adminId
+          AND p.isActivated IN :targetStatuses
+    """)
+    void deactivateByAdminWithdrawal(@Param("adminId") Long adminId,
+                                     @Param("targetStatuses") List<ActivationStatus> targetStatuses,
+                                     @Param("inactiveStatus") ActivationStatus inactiveStatus);
+
+    @Modifying(flushAutomatically = true)
+    @Query("""
+        UPDATE Paper p
+        SET p.isActivated = p.statusBeforeWithdrawal,
+            p.statusBeforeWithdrawal = null
         WHERE (p.partner.id = :partnerId
                OR p.store.id IN (SELECT s.id FROM Store s WHERE s.partner.id = :partnerId))
-          AND p.statusBeforePartnerWithdrawal IS NOT NULL
-          AND (p.partner IS NULL
-               OR p.partner.id NOT IN (SELECT m.id FROM Member m WHERE m.deletedAt IS NOT NULL))
-          AND (p.store IS NULL
-               OR p.store.id NOT IN (SELECT ws.id FROM Store ws JOIN ws.partner wp JOIN wp.member wm
-                                     WHERE wm.deletedAt IS NOT NULL))
-    """)
+        """ + RESTORABLE_AFTER_WITHDRAWAL)
     void restoreByPartnerRestoration(@Param("partnerId") Long partnerId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("""
+        UPDATE Paper p
+        SET p.isActivated = p.statusBeforeWithdrawal,
+            p.statusBeforeWithdrawal = null
+        WHERE p.admin.id = :adminId
+        """ + RESTORABLE_AFTER_WITHDRAWAL)
+    void restoreByAdminRestoration(@Param("adminId") Long adminId);
+
+    @Query("""
+        SELECT p.id FROM Paper p
+        WHERE p.partner.id = :partnerId
+           OR p.store.id IN (SELECT s.id FROM Store s WHERE s.partner.id = :partnerId)
+    """)
+    List<Long> findIdsByPartnerParty(@Param("partnerId") Long partnerId);
+
+    @Query("SELECT p.id FROM Paper p WHERE p.admin.id = :adminId")
+    List<Long> findIdsByAdminId(@Param("adminId") Long adminId);
+
+    @Query("SELECT p.contractImageKey FROM Paper p WHERE p.id IN :paperIds AND p.contractImageKey IS NOT NULL")
+    List<String> findContractImageKeysByIdIn(@Param("paperIds") Collection<Long> paperIds);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Paper p WHERE p.id IN :paperIds")
+    void deleteAllByIdIn(@Param("paperIds") Collection<Long> paperIds);
 
 }

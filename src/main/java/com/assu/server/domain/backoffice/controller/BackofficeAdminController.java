@@ -151,7 +151,7 @@ public class BackofficeAdminController {
 	@ApiErrorCodeExamples(SwaggerErrorCodes.BACKOFFICE_ADMIN_DELETE)
 	@Operation(
 			summary = "학생회 계정 임의 삭제 API",
-			description = "학생회(Admin) 계정과 이에 연관된 모든 데이터(Member, CommonAuth)를 영구 삭제합니다.\n\n" +
+			description = "학생회(Admin) 계정을 일반 탈퇴와 동일한 절차(토큰 무효화, 디바이스 토큰 삭제, 제휴 비활성화)로 탈퇴 처리한 뒤, 유예 기간 없이 즉시 영구 삭제합니다. 학생회 명의 제휴(내용·상품·학생 보관 제휴·계약서 이미지), 채팅방·메시지, 소속 학생 매핑, 제휴 건의가 함께 삭제됩니다.\n\n" +
 					"**Parameters:**\n" +
 					"  - `adminId` (Long, required): 삭제할 학생회 ID\n\n" +
 					"**Response:**\n" +

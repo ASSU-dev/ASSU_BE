@@ -16,6 +16,14 @@ public interface UserPaperRepository extends JpaRepository<UserPaper, Long> {
     @Query("DELETE FROM UserPaper u WHERE u.student.id = :studentId")
     void deleteAllByStudentId(@Param("studentId") Long studentId);
 
+    @Modifying(flushAutomatically = true)
+    @Query("""
+        DELETE FROM UserPaper u
+        WHERE u.paper.id IN :paperIds
+           OR u.paperContent.id IN (SELECT pc.id FROM PaperContent pc WHERE pc.paper.id IN :paperIds)
+    """)
+    void deleteAllByPaperIdIn(@Param("paperIds") Collection<Long> paperIds);
+
     @Query("""
         SELECT up FROM UserPaper up
         JOIN FETCH up.paper p

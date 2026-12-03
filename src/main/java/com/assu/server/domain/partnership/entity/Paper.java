@@ -47,27 +47,37 @@ public class Paper extends BaseEntity {
 	@Column(name = "contract_image_key", length = 512)
 	private String contractImageKey;
 
+	// 학생회 탈퇴로 비활성화된 경우도 함께 기록하지만 스키마 변경을 피하려 기존 컬럼명을 유지한다
 	@Enumerated(EnumType.STRING)
 	@Column(name = "status_before_partner_withdrawal")
-	private ActivationStatus statusBeforePartnerWithdrawal;
+	private ActivationStatus statusBeforeWithdrawal;
 
 	public void updateContractImageKey(String key) { this.contractImageKey = key; }
 
-	// 탈퇴 업체 제휴는 종료만 허용하고, 수동 종료가 복구보다 우선하도록 기록을 지운다
+	// 탈퇴 당사자의 제휴는 종료만 허용하고, 수동 종료가 복구보다 우선하도록 기록을 지운다
 	public void changeStatus(ActivationStatus nextStatus) {
-		// 탈퇴 전 상태 기록이 없는 경우(탈퇴 당시 이미 종료, 탈퇴 기간 중 종료)도 막도록 업체 탈퇴 여부를 직접 본다
-		if (nextStatus != ActivationStatus.INACTIVE && isOwnedByWithdrawnPartner()) {
-			throw new DatabaseException(ErrorStatus.WITHDRAWN_PARTNER_PAPER);
+		// 탈퇴 전 상태 기록이 없는 경우(탈퇴 당시 이미 종료, 탈퇴 기간 중 종료)도 막도록 당사자 탈퇴 여부를 직접 본다
+		if (nextStatus != ActivationStatus.INACTIVE) {
+			if (isOwnedByWithdrawnPartner()) {
+				throw new DatabaseException(ErrorStatus.WITHDRAWN_PARTNER_PAPER);
+			}
+			if (isOwnedByWithdrawnAdmin()) {
+				throw new DatabaseException(ErrorStatus.WITHDRAWN_ADMIN_PAPER);
+			}
 		}
 		this.isActivated = nextStatus;
-		this.statusBeforePartnerWithdrawal = null;
+		this.statusBeforeWithdrawal = null;
 	}
 
 	private boolean isOwnedByWithdrawnPartner() {
 		return isWithdrawn(partner) || (store != null && isWithdrawn(store.getPartner()));
 	}
 
+	private boolean isOwnedByWithdrawnAdmin() {
+		return admin != null && admin.getMember() != null && admin.getMember().isWithdrawn();
+	}
+
 	private static boolean isWithdrawn(Partner owner) {
-		return owner != null && owner.getMember() != null && owner.getMember().isWithdrawn();
+		return owner != null && owner.isWithdrawn();
 	}
 }

@@ -55,6 +55,11 @@ public class Store extends BaseEntity {
 	public void linkPartner(Partner partner) {
 		this.partner = partner;
 	}
+
+	public void unlinkWithdrawnPartner() {
+		this.partner = null;
+		this.isActivate = ActivationStatus.INACTIVE;
+	}
 	public void setGeo(Double lat, Double lng, Point point) {
 		this.latitude = lat;
 		this.longitude = lng;

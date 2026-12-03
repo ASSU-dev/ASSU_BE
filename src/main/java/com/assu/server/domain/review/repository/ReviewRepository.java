@@ -12,11 +12,13 @@ import org.springframework.data.repository.query.Param;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
-    boolean existsByPartnerId(Long partnerId);
-
     @Modifying(flushAutomatically = true)
     @Query("UPDATE Review r SET r.student = null WHERE r.student.id = :studentId")
     void anonymizeStudentByStudentId(@Param("studentId") Long studentId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Review r SET r.partner = null WHERE r.partner.id = :partnerId")
+    void unlinkPartnerByPartnerId(@Param("partnerId") Long partnerId);
     @Query("""
                 SELECT r
                 FROM Review r

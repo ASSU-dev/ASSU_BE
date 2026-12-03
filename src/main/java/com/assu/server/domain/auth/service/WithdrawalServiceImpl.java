@@ -23,6 +23,9 @@ import java.util.List;
 @Transactional
 public class WithdrawalServiceImpl implements WithdrawalService {
 
+    private static final List<ActivationStatus> DEACTIVATION_TARGETS =
+            List.of(ActivationStatus.ACTIVE, ActivationStatus.SUSPEND, ActivationStatus.BLANK);
+
     private final MemberRepository memberRepository;
     private final DeviceTokenRepository deviceTokenRepository;
     private final PaperRepository paperRepository;
@@ -58,11 +61,9 @@ public class WithdrawalServiceImpl implements WithdrawalService {
         memberRepository.save(member);
 
         if (member.getRole() == UserRole.PARTNER) {
-            paperRepository.deactivateByPartnerWithdrawal(
-                    member.getId(),
-                    List.of(ActivationStatus.ACTIVE, ActivationStatus.SUSPEND, ActivationStatus.BLANK),
-                    ActivationStatus.INACTIVE
-            );
+            paperRepository.deactivateByPartnerWithdrawal(member.getId(), DEACTIVATION_TARGETS, ActivationStatus.INACTIVE);
+        } else if (member.getRole() == UserRole.ADMIN) {
+            paperRepository.deactivateByAdminWithdrawal(member.getId(), DEACTIVATION_TARGETS, ActivationStatus.INACTIVE);
         }
 
         deviceTokenRepository.deleteAllByMemberId(member.getId());
@@ -83,6 +84,8 @@ public class WithdrawalServiceImpl implements WithdrawalService {
 
         if (member.getRole() == UserRole.PARTNER) {
             paperRepository.restoreByPartnerRestoration(member.getId());
+        } else if (member.getRole() == UserRole.ADMIN) {
+            paperRepository.restoreByAdminRestoration(member.getId());
         }
     }
 

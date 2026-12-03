@@ -1,5 +1,6 @@
 package com.assu.server.domain.map.dto;
 
+import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.entity.enums.LinkType;
 import com.assu.server.domain.store.entity.enums.StoreCategory;
@@ -57,13 +58,14 @@ public record StoreMapResponseDTO(
             List<PartnershipInfo> partnerships,
             ImageCdnManager imageCdnManager
     ) {
-        final boolean hasPartner = store.getPartner() != null;
-        final String key = (store.getPartner() != null && store.getPartner().getMember() != null)
-                ? store.getPartner().getMember().getProfileUrl() : null;
+        final Partner partner = (store.getPartner() != null && !store.getPartner().isWithdrawn())
+                ? store.getPartner() : null;
+        final boolean hasPartner = partner != null;
+        final String key = (partner != null && partner.getMember() != null)
+                ? partner.getMember().getProfileUrl() : null;
         final String profileUrl = imageCdnManager.generateUrl(key, ImageSize.THUMBNAIL);
-        final String phoneNumber = (store.getPartner() != null
-                && store.getPartner().getPhoneNum() != null)
-                ? store.getPartner().getPhoneNum() : "";
+        final String phoneNumber = (partner != null && partner.getPhoneNum() != null)
+                ? partner.getPhoneNum() : "";
 
         return new StoreMapResponseDTO(
                 store.getId(),

@@ -8,6 +8,7 @@ import com.assu.server.domain.chat.repository.BlockRepository;
 import com.assu.server.domain.chat.repository.ChatRepository;
 import com.assu.server.domain.chat.repository.MessageRepository;
 import com.assu.server.domain.common.enums.UserRole;
+import com.assu.server.domain.common.repository.AdminUserRepository;
 import com.assu.server.domain.deviceToken.repository.DeviceTokenRepository;
 import com.assu.server.domain.inquiry.repository.InquiryRepository;
 import com.assu.server.domain.member.entity.Member;
@@ -15,9 +16,12 @@ import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.notification.repository.NotificationOutboxRepository;
 import com.assu.server.domain.notification.repository.NotificationRepository;
 import com.assu.server.domain.notification.repository.NotificationSettingRepository;
+import com.assu.server.domain.partnership.repository.GoodsRepository;
+import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.report.repository.ReportRepository;
 import com.assu.server.domain.review.repository.ReviewRepository;
+import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.domain.student.repository.PartnershipUsageRepository;
 import com.assu.server.domain.student.repository.StampEventApplicantRepository;
@@ -45,6 +49,9 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
     private final MemberRepository memberRepository;
     private final StoreRepository storeRepository;
     private final PaperRepository paperRepository;
+    private final PaperContentRepository paperContentRepository;
+    private final GoodsRepository goodsRepository;
+    private final AdminUserRepository adminUserRepository;
     private final ChatRepository chatRepository;
     private final AppReviewRepository appReviewRepository;
     private final DeviceTokenRepository deviceTokenRepository;
@@ -78,25 +85,42 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
             return false;
         }
 
-        if (hasUndeletableCoreResource(member)) {
-            log.warn("탈퇴 회원 하드 삭제 스킵: 핵심 리소스(Store/Paper/ChattingRoom) 보유. memberId={}, role={}",
-                    memberId, member.getRole());
-            return false;
+        deleteMemberWithRelatedData(member);
+        return true;
+    }
+
+    // 백오피스 즉시 삭제용: 유예 기간 확인 없이 호출자 트랜잭션 안에서 탈퇴 처리와 함께 커밋/롤백된다
+    @Override
+    @Transactional
+    public void hardDeleteImmediately(Long memberId) {
+        Member member = memberRepository.findWithLockById(memberId)
+                .orElseThrow(() -> new IllegalStateException("삭제 대상 회원을 찾을 수 없습니다. memberId=" + memberId));
+        if (member.getRole() == UserRole.BACKOFFICE) {
+            throw new IllegalStateException("백오피스 계정은 삭제할 수 없습니다. memberId=" + memberId);
         }
+        if (!member.isWithdrawn()) {
+            throw new IllegalStateException("탈퇴 처리되지 않은 회원은 즉시 삭제할 수 없습니다. memberId=" + memberId);
+        }
+        deleteMemberWithRelatedData(member);
+    }
+
+    private void deleteMemberWithRelatedData(Member member) {
+        Long memberId = member.getId();
+        List<String> s3Keys = collectS3Keys(member);
 
         anonymizeMemberScopedRecords(memberId);
 
         if (member.getRole() == UserRole.STUDENT) {
             anonymizeAndDeleteStudentScopedRecords(memberId);
         } else if (member.getRole() == UserRole.ADMIN) {
-            deleteAdminScopedRecords(memberId);
+            s3Keys.addAll(deleteAdminScopedRecords(memberId));
+        } else if (member.getRole() == UserRole.PARTNER) {
+            s3Keys.addAll(deletePartnerScopedRecords(memberId));
         }
 
-        List<String> s3Keys = collectS3Keys(member);
         memberRepository.delete(member);
         deleteS3FilesAfterCommit(memberId, s3Keys);
         log.info("탈퇴 회원 하드 삭제 완료: memberId={}, role={}", memberId, member.getRole());
-        return true;
     }
 
     private List<String> collectS3Keys(Member member) {
@@ -132,20 +156,6 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
         });
     }
 
-    private boolean hasUndeletableCoreResource(Member member) {
-        if (member.getRole() == UserRole.PARTNER) {
-            return storeRepository.findByPartnerId(member.getId()).isPresent()
-                    || paperRepository.existsByPartner_Id(member.getId())
-                    || chatRepository.existsByPartner_Id(member.getId())
-                    || reviewRepository.existsByPartnerId(member.getId());
-        }
-        if (member.getRole() == UserRole.ADMIN) {
-            return paperRepository.existsByAdmin_Id(member.getId())
-                    || chatRepository.existsByAdmin_Id(member.getId());
-        }
-        return false;
-    }
-
     private void anonymizeMemberScopedRecords(Long memberId) {
         appReviewRepository.deleteAllByMemberId(memberId);
         inquiryRepository.deleteAllByMemberId(memberId);
@@ -174,8 +184,43 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
         stampEventApplicantRepository.deleteAllByStudentId(studentId);
     }
 
-    private void deleteAdminScopedRecords(Long adminId) {
+    private List<String> deleteAdminScopedRecords(Long adminId) {
         studentAdminRepository.deleteAllByAdminId(adminId);
         suggestionRepository.deleteAllByAdminId(adminId);
+        adminUserRepository.deleteAllByAdminId(adminId);
+
+        messageRepository.deleteAllByRoomAdminId(adminId);
+        chatRepository.deleteAllByAdminId(adminId);
+
+        return deletePapers(paperRepository.findIdsByAdminId(adminId));
+    }
+
+    private List<String> deletePartnerScopedRecords(Long partnerId) {
+        // 가게 연결을 끊기 전에 조회해야 업체 소유 가게에 묶인 제휴까지 포함된다
+        List<Long> paperIds = paperRepository.findIdsByPartnerParty(partnerId);
+        List<String> contractImageKeys = deletePapers(paperIds);
+
+        messageRepository.deleteAllByRoomPartnerId(partnerId);
+        chatRepository.deleteAllByPartnerId(partnerId);
+
+        reviewRepository.unlinkPartnerByPartnerId(partnerId);
+        associateCertificationRepository.anonymizePartnerByPartnerId(partnerId);
+        storeRepository.findByPartnerId(partnerId).ifPresent(Store::unlinkWithdrawnPartner);
+
+        return contractImageKeys;
+    }
+
+    private List<String> deletePapers(List<Long> paperIds) {
+        if (paperIds.isEmpty()) {
+            return List.of();
+        }
+        List<String> contractImageKeys = paperRepository.findContractImageKeysByIdIn(paperIds);
+
+        userPaperRepository.deleteAllByPaperIdIn(paperIds);
+        goodsRepository.deleteAllByPaperIdIn(paperIds);
+        paperContentRepository.deleteAllByPaperIdIn(paperIds);
+        paperRepository.deleteAllByIdIn(paperIds);
+
+        return contractImageKeys;
     }
 }
