@@ -101,7 +101,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
 
 	// maria db
-	implementation 'org.mariadb.jdbc:mariadb-java-client:3.4.5'
+	implementation 'org.mariadb.jdbc:mariadb-java-client:4.0.0'
 
 	// spring test
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -123,7 +123,7 @@ dependencies {
 	implementation("org.locationtech.jts:jts-core:1.20.0")
 
 	// fcm
-	implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+	implementation 'com.squareup.okhttp3:okhttp:5.5.1'
 	//implementation 'com.fasterxml.jackson.core:jackson-databind'
 	implementation 'com.google.auth:google-auth-library-oauth2-http:1.58.0'
 	implementation('com.google.firebase:firebase-admin:9.12.0') {
@@ -139,7 +139,7 @@ dependencies {
 	implementation 'io.micrometer:micrometer-registry-prometheus'
 
 	// structured logging (dev/prod JSON)
-	implementation 'net.logstash.logback:logstash-logback-encoder:8.1'
+	implementation 'net.logstash.logback:logstash-logback-encoder:9.0'
 
 	// tracing (OTLP → Alloy → Grafana Cloud Tempo)
 	implementation 'io.micrometer:micrometer-tracing-bridge-otel'
