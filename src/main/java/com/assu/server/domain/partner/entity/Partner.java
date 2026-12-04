@@ -69,4 +69,8 @@ public class Partner {
         this.longitude = longitude;
     }
 
+    public boolean isWithdrawn() {
+        return member != null && member.isWithdrawn();
+    }
+
 }

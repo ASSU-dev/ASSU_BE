@@ -1,10 +1,14 @@
 package com.assu.server.backoffice;
 
+import com.assu.server.domain.admin.entity.Admin;
+import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.service.WithdrawalService;
 import com.assu.server.domain.backoffice.dto.BackofficeMemberSummaryDTO;
+import com.assu.server.domain.backoffice.service.BackofficeAdminService;
 import com.assu.server.domain.backoffice.service.BackofficeMemberService;
 import com.assu.server.domain.backoffice.service.BackofficePaperService;
+import com.assu.server.domain.common.entity.enums.University;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
@@ -59,6 +63,12 @@ class BackofficeMemberServiceTest {
 
     @Autowired
     private BackofficePaperService backofficePaperService;
+
+    @Autowired
+    private BackofficeAdminService backofficeAdminService;
+
+    @Autowired
+    private AdminRepository adminRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -159,7 +169,7 @@ class BackofficeMemberServiceTest {
         assertThat(findPaper(activeId).getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
         assertThat(findPaper(suspendId).getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
         assertThat(findPaper(inactiveId).getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
-        assertThat(findPaper(inactiveId).getStatusBeforePartnerWithdrawal()).isNull();
+        assertThat(findPaper(inactiveId).getStatusBeforeWithdrawal()).isNull();
         assertThat(findPaper(manualId).getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
         assertThat(findPaper(otherStoreManualId).getIsActivated()).isEqualTo(ActivationStatus.ACTIVE);
 
@@ -170,7 +180,7 @@ class BackofficeMemberServiceTest {
         assertThat(findPaper(activeId).getIsActivated()).isEqualTo(ActivationStatus.ACTIVE);
         assertThat(findPaper(suspendId).getIsActivated()).isEqualTo(ActivationStatus.SUSPEND);
         assertThat(findPaper(inactiveId).getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
-        assertThat(findPaper(activeId).getStatusBeforePartnerWithdrawal()).isNull();
+        assertThat(findPaper(activeId).getStatusBeforeWithdrawal()).isNull();
         assertThat(findPaper(manualId).getIsActivated()).isEqualTo(ActivationStatus.ACTIVE);
         assertThat(findPaper(otherStoreManualId).getIsActivated()).isEqualTo(ActivationStatus.ACTIVE);
         assertThat(findPaper(partnerOnlyId).getIsActivated()).isEqualTo(ActivationStatus.ACTIVE);
@@ -235,6 +245,164 @@ class BackofficeMemberServiceTest {
         assertThat(findPaper(expiredId).getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
         assertThat(findPaper(approveTriedId).getIsActivated()).isEqualTo(ActivationStatus.SUSPEND);
         assertThat(findPaper(blankId).getIsActivated()).isEqualTo(ActivationStatus.BLANK);
+    }
+
+    @Test
+    @DisplayName("학생회가 탈퇴하면 학생회 제휴가 INACTIVE가 되고, 복구하면 원래 상태로 돌아온다")
+    void withdrawAndRestoreAdmin_TogglesAdminPapers() {
+        Member adminMember = createAdminMember();
+        Admin admin = adminMember.getAdminProfile();
+        Member partnerMember = createPartnerMember(ActivationStatus.ACTIVE);
+        Partner partner = partnerMember.getPartnerProfile();
+        Store store = storeRepository.findByPartner(partner).orElseThrow();
+
+        Long activeId = createPaper(admin, partner, store, ActivationStatus.ACTIVE).getId();
+        Long suspendId = createPaper(admin, partner, store, ActivationStatus.SUSPEND).getId();
+        Long blankId = createPaper(admin, null, store, ActivationStatus.BLANK).getId();
+        Long inactiveId = createPaper(admin, partner, store, ActivationStatus.INACTIVE).getId();
+        Long otherAdminId = createPaper(createAdminMember().getAdminProfile(), partner, store, ActivationStatus.ACTIVE).getId();
+
+        backofficeMemberService.forceWithdrawMember(adminMember.getId());
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(findPaper(activeId).getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
+        assertThat(findPaper(suspendId).getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
+        assertThat(findPaper(blankId).getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
+        assertThat(findPaper(inactiveId).getStatusBeforeWithdrawal()).isNull();
+        assertThat(findPaper(otherAdminId).getIsActivated()).isEqualTo(ActivationStatus.ACTIVE);
+        assertThatThrownBy(() -> backofficePaperService.approvePaper(activeId))
+                .isInstanceOf(DatabaseException.class)
+                .extracting(ex -> ((DatabaseException) ex).getCode())
+                .isEqualTo(ErrorStatus.WITHDRAWN_ADMIN_PAPER);
+        entityManager.clear();
+
+        backofficeMemberService.restoreMember(adminMember.getId());
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(findPaper(activeId).getIsActivated()).isEqualTo(ActivationStatus.ACTIVE);
+        assertThat(findPaper(suspendId).getIsActivated()).isEqualTo(ActivationStatus.SUSPEND);
+        assertThat(findPaper(blankId).getIsActivated()).isEqualTo(ActivationStatus.BLANK);
+        assertThat(findPaper(inactiveId).getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
+        assertThat(findPaper(activeId).getStatusBeforeWithdrawal()).isNull();
+    }
+
+    @Test
+    @DisplayName("학생회와 업체가 모두 탈퇴한 제휴는 한쪽만 복구되면 되살리지 않고, 양쪽 모두 복구돼야 원래 상태로 돌아온다")
+    void restoreOneParty_KeepsPaperInactiveWhileOtherPartyStillWithdrawn() {
+        Member adminMember = createAdminMember();
+        Member partnerMember = createPartnerMember(ActivationStatus.ACTIVE);
+        Partner partner = partnerMember.getPartnerProfile();
+        Store store = storeRepository.findByPartner(partner).orElseThrow();
+        Long paperId = createPaper(adminMember.getAdminProfile(), partner, store, ActivationStatus.ACTIVE).getId();
+
+        backofficeMemberService.forceWithdrawMember(adminMember.getId());
+        backofficeMemberService.forceWithdrawMember(partnerMember.getId());
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(findPaper(paperId).getStatusBeforeWithdrawal()).isEqualTo(ActivationStatus.ACTIVE);
+
+        backofficeMemberService.restoreMember(adminMember.getId());
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(findPaper(paperId).getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
+
+        backofficeMemberService.restoreMember(partnerMember.getId());
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(findPaper(paperId).getIsActivated()).isEqualTo(ActivationStatus.ACTIVE);
+        assertThat(findPaper(paperId).getStatusBeforeWithdrawal()).isNull();
+    }
+
+    @Test
+    @DisplayName("업체가 먼저 복구돼도 학생회가 아직 탈퇴 상태면 제휴를 되살리지 않는다")
+    void restorePartner_KeepsPaperInactiveWhileAdminStillWithdrawn() {
+        Member adminMember = createAdminMember();
+        Member partnerMember = createPartnerMember(ActivationStatus.ACTIVE);
+        Partner partner = partnerMember.getPartnerProfile();
+        Store store = storeRepository.findByPartner(partner).orElseThrow();
+        Long paperId = createPaper(adminMember.getAdminProfile(), partner, store, ActivationStatus.SUSPEND).getId();
+
+        backofficeMemberService.forceWithdrawMember(partnerMember.getId());
+        backofficeMemberService.forceWithdrawMember(adminMember.getId());
+        backofficeMemberService.restoreMember(partnerMember.getId());
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(findPaper(paperId).getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
+
+        backofficeMemberService.restoreMember(adminMember.getId());
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(findPaper(paperId).getIsActivated()).isEqualTo(ActivationStatus.SUSPEND);
+    }
+
+    @Test
+    @DisplayName("백오피스 학생회 삭제 대상이 학생회가 아니면 NO_SUCH_ADMIN 예외가 발생한다")
+    void deleteAdmin_NonAdminMember_ThrowsNoSuchAdmin() {
+        Member partnerMember = createPartnerMember(ActivationStatus.ACTIVE);
+
+        assertThatThrownBy(() -> backofficeAdminService.deleteAdmin(partnerMember.getId()))
+                .isInstanceOf(CustomAuthException.class)
+                .extracting(ex -> ((CustomAuthException) ex).getCode())
+                .isEqualTo(ErrorStatus.NO_SUCH_ADMIN);
+        assertThat(memberRepository.findById(partnerMember.getId()).orElseThrow().getDeletedAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("백오피스 학생회 삭제 대상이 백오피스 계정이면 NO_SUCH_ADMIN 예외가 발생하고 삭제되지 않는다")
+    void deleteAdmin_BackofficeMember_ThrowsNoSuchAdmin() {
+        Member backofficeMember = memberRepository.save(Member.builder()
+                .role(UserRole.BACKOFFICE)
+                .isActivated(ActivationStatus.ACTIVE)
+                .isLocationTermAgreed(true)
+                .isMarketingTermAgreed(false)
+                .build());
+
+        assertThatThrownBy(() -> backofficeAdminService.deleteAdmin(backofficeMember.getId()))
+                .isInstanceOf(CustomAuthException.class)
+                .extracting(ex -> ((CustomAuthException) ex).getCode())
+                .isEqualTo(ErrorStatus.NO_SUCH_ADMIN);
+        assertThat(memberRepository.findById(backofficeMember.getId())).isPresent();
+    }
+
+    private Paper createPaper(Admin admin, Partner partner, Store store, ActivationStatus status) {
+        return paperRepository.save(Paper.builder()
+                .admin(admin)
+                .partner(partner)
+                .store(store)
+                .isActivated(status)
+                .partnershipPeriodStart(LocalDate.now().minusDays(1))
+                .partnershipPeriodEnd(LocalDate.now().plusDays(30))
+                .build());
+    }
+
+    private Member createAdminMember() {
+        Member member = memberRepository.save(Member.builder()
+                .role(UserRole.ADMIN)
+                .isActivated(ActivationStatus.ACTIVE)
+                .isLocationTermAgreed(true)
+                .isMarketingTermAgreed(false)
+                .build());
+
+        Admin admin = adminRepository.save(Admin.builder()
+                .member(member)
+                .name("Test Admin")
+                .phoneNum(String.format("010%08d", ++phoneSeq))
+                .isPhoneVerified(true)
+                .officeAddress("Seoul")
+                .university(University.SSU)
+                .latitude(37.0)
+                .longitude(127.0)
+                .build());
+        member.setAdminProfile(admin);
+
+        return memberRepository.save(member);
     }
 
     private Paper createPaper(Partner partner, Store store, ActivationStatus status) {

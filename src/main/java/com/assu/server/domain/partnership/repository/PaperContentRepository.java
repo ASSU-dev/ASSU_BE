@@ -4,6 +4,7 @@ import com.assu.server.domain.partnership.entity.PaperContent;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +15,10 @@ import java.util.Optional;
 public interface PaperContentRepository extends JpaRepository<PaperContent, Long> {
 
 	List<PaperContent> findByPaperIdOrderByIdAsc(Long paperId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM PaperContent pc WHERE pc.paper.id IN :paperIds")
+    void deleteAllByPaperIdIn(@Param("paperIds") Collection<Long> paperIds);
 
     Optional<PaperContent> findById(Long id);
 

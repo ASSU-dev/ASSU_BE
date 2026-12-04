@@ -129,7 +129,8 @@ public enum SwaggerErrorCodes {
             ErrorStatus.EXISTED_PHONE
     )),
     BACKOFFICE_ADMIN_DELETE(Set.of(
-            ErrorStatus.NO_SUCH_MEMBER
+            ErrorStatus.NO_SUCH_MEMBER,
+            ErrorStatus.NO_SUCH_ADMIN
     )),
     BACKOFFICE_MEMBER_GET_DETAIL(Set.of(
             ErrorStatus.NO_SUCH_MEMBER
@@ -194,7 +195,9 @@ public enum SwaggerErrorCodes {
     )),
     BACKOFFICE_PAPER_APPROVE(Set.of(
             ErrorStatus.NO_SUCH_MEMBER,
-            ErrorStatus.ALREADY_APPROVED
+            ErrorStatus.ALREADY_APPROVED,
+            ErrorStatus.WITHDRAWN_PARTNER_PAPER,
+            ErrorStatus.WITHDRAWN_ADMIN_PAPER
     )),
     BACKOFFICE_PAPER_REJECT(Set.of(
             ErrorStatus.NO_SUCH_MEMBER
@@ -428,6 +431,7 @@ public enum SwaggerErrorCodes {
             ErrorStatus.NO_SUCH_ADMIN,
             ErrorStatus.NO_SUCH_PARTNER,
             ErrorStatus.WITHDRAWN_PARTNER_PAPER,
+            ErrorStatus.WITHDRAWN_ADMIN_PAPER,
             ErrorStatus.PAPER_STATUS_CHANGE_FORBIDDEN,
             ErrorStatus.PAPER_ALREADY_TERMINATED,
             ErrorStatus.PAPER_WITHOUT_PARTNER

@@ -5,6 +5,7 @@ import com.assu.server.domain.chat.entity.ChattingRoom;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -91,8 +92,13 @@ public interface ChatRepository extends JpaRepository<ChattingRoom, Long> {
     """)
     boolean existsByIdAndParticipantId(@Param("roomId") Long roomId, @Param("memberId") Long memberId);
 
-    boolean existsByAdmin_Id(Long adminId);
-    boolean existsByPartner_Id(Long partnerId);
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM ChattingRoom r WHERE r.admin.id = :adminId")
+    void deleteAllByAdminId(@Param("adminId") Long adminId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM ChattingRoom r WHERE r.partner.id = :partnerId")
+    void deleteAllByPartnerId(@Param("partnerId") Long partnerId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM ChattingRoom c WHERE c.id = :roomId")

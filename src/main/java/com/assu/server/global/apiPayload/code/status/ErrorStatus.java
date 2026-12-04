@@ -99,6 +99,7 @@ public enum ErrorStatus implements BaseErrorCode {
     PAPER_STATUS_CHANGE_FORBIDDEN(HttpStatus.FORBIDDEN, "PAPER_4005", "해당 역할은 제휴를 이 상태로 변경할 수 없습니다."),
     PAPER_ALREADY_TERMINATED(HttpStatus.CONFLICT, "PAPER_4006", "종료된 제휴는 상태를 변경할 수 없습니다."),
     PAPER_WITHOUT_PARTNER(HttpStatus.BAD_REQUEST, "PAPER_4007", "제휴업체가 연결되지 않은 제휴는 상태를 변경할 수 없습니다."),
+    WITHDRAWN_ADMIN_PAPER(HttpStatus.BAD_REQUEST, "PAPER_4008", "탈퇴한 학생회의 제휴는 종료만 가능합니다."),
 
     // session 에러
     NO_SUCH_SESSION(HttpStatus.NOT_FOUND, "SESSION4001", "존재하지 않는 session ID입니다."),
