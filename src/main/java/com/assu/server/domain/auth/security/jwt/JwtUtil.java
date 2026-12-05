@@ -4,9 +4,9 @@ import com.assu.server.domain.auth.dto.common.TokensDTO;
 import com.assu.server.domain.auth.entity.enums.AuthRealm;
 import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.common.enums.ActivationStatus;
+import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
-import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.util.PrincipalDetails;
 import io.jsonwebtoken.Claims;
@@ -14,6 +14,19 @@ import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import javax.crypto.SecretKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,20 +41,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
-
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.ZonedDateTime;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 /**
  * JWT 발급/검증 및 Authentication 복원 유틸리티.
@@ -83,13 +82,13 @@ public class JwtUtil {
     @Value("${jwt.secret}")
     public String secretKey;
 
-    @Value("${jwt.access-valid-seconds:3600}")      // 1시간 기본
+    @Value("${jwt.access-valid-seconds:3600}") // 1시간 기본
     private int accessValidSeconds;
 
     @Value("${jwt.backoffice-access-valid-seconds:1800}")
     private int backofficeAccessValidSeconds;
 
-    @Value("${jwt.refresh-valid-seconds:1209600}")  // 14일 기본
+    @Value("${jwt.refresh-valid-seconds:1209600}") // 14일 기본
     private int refreshValidSeconds;
 
     private final MemberRepository memberRepository;
@@ -125,11 +124,14 @@ public class JwtUtil {
         Map<String, Object> tokenClaims = new HashMap<>(claims);
         tokenClaims.put(ISSUED_AT_MILLIS_CLAIM, issuedAtMillis);
         return Jwts.builder()
-                .header().add("typ", "JWT").and()
+                .header()
+                .add("typ", "JWT")
+                .and()
                 .claims(tokenClaims)
                 .id(jti)
                 .issuedAt(new Date(issuedAtMillis))
-                .expiration(Date.from(ZonedDateTime.now().plusSeconds(validSeconds).toInstant()))
+                .expiration(
+                        Date.from(ZonedDateTime.now().plusSeconds(validSeconds).toInstant()))
                 .signWith(key())
                 .compact();
     }
@@ -183,7 +185,11 @@ public class JwtUtil {
      */
     public Claims validateToken(String token) {
         try {
-            return Jwts.parser().verifyWith(key()).build().parseSignedClaims(token).getPayload();
+            return Jwts.parser()
+                    .verifyWith(key())
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
         } catch (ExpiredJwtException exception) {
             throw new CustomAuthException(ErrorStatus.JWT_ACCESS_TOKEN_EXPIRED);
         } catch (Exception exception) {
@@ -200,7 +206,11 @@ public class JwtUtil {
      */
     public Claims validateTokenOnlySignature(String token) {
         try {
-            return Jwts.parser().verifyWith(key()).build().parseSignedClaims(token).getPayload();
+            return Jwts.parser()
+                    .verifyWith(key())
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
         } catch (ExpiredJwtException exception) {
             return exception.getClaims(); // 만료되어도 Claims는 사용
         } catch (Exception exception) {
@@ -216,7 +226,11 @@ public class JwtUtil {
      */
     public void validateRefreshToken(String refreshToken) {
         try {
-            Jwts.parser().verifyWith(key()).build().parseSignedClaims(refreshToken).getPayload();
+            Jwts.parser()
+                    .verifyWith(key())
+                    .build()
+                    .parseSignedClaims(refreshToken)
+                    .getPayload();
         } catch (ExpiredJwtException exception) {
             throw new CustomAuthException(ErrorStatus.JWT_REFRESH_TOKEN_EXPIRED);
         } catch (Exception exception) {
@@ -270,7 +284,8 @@ public class JwtUtil {
         String authRealmName = (String) claims.get("authRealm");
 
         // DB 조회
-        Member member = memberRepository.findWithProfilesById(memberId)
+        Member member = memberRepository
+                .findWithProfilesById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
         assertNotWithdrawn(member);
 
@@ -286,9 +301,7 @@ public class JwtUtil {
                 .build();
 
         // UsernamePasswordAuthenticationToken 에 PrincipalDetails 세팅
-        return new UsernamePasswordAuthenticationToken(
-                principal, null, principal.getAuthorities()
-        );
+        return new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
     }
 
     /**
@@ -301,23 +314,23 @@ public class JwtUtil {
         Claims claims = validateTokenOnlySignature(expiredAccessToken);
 
         Long userId = ((Number) claims.get("userId")).longValue();
-        Member member = memberRepository.findWithProfilesById(userId)
+        Member member = memberRepository
+                .findWithProfilesById(userId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_MEMBER));
 
         UserRole role = UserRole.valueOf((String) claims.get("role"));
         String authRealmString = (String) claims.get("authRealm");
 
-        List<SimpleGrantedAuthority> authorities =
-                List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
+        List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
 
-        String username="";
-        String password="";
+        String username = "";
+        String password = "";
 
         AuthRealm realm = AuthRealm.valueOf(authRealmString);
         if (realm == AuthRealm.COMMON) {
             username = member.getCommonAuth().getEmail();
             password = member.getCommonAuth().getHashedPassword();
-        } else if (realm == AuthRealm.SSU){
+        } else if (realm == AuthRealm.SSU) {
             username = member.getSsuAuth().getStudentNumber();
             password = ""; // 더미 처리
         }
@@ -385,7 +398,8 @@ public class JwtUtil {
     }
 
     private void deleteByPattern(String pattern) {
-        ScanOptions options = ScanOptions.scanOptions().match(pattern).count(SCAN_BATCH_SIZE).build();
+        ScanOptions options =
+                ScanOptions.scanOptions().match(pattern).count(SCAN_BATCH_SIZE).build();
         List<String> batch = new ArrayList<>();
         try (Cursor<String> cursor = redisTemplate.scan(options)) {
             if (cursor == null) {
@@ -423,13 +437,18 @@ public class JwtUtil {
         UserRole role = UserRole.valueOf(roleString);
 
         // 탈퇴와 동시에 로그인해 남은 RT로 탈퇴 회원이 토큰을 계속 갱신하지 못하게 한다
-        assertNotWithdrawn(memberRepository.findById(memberId)
+        assertNotWithdrawn(memberRepository
+                .findById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER)));
 
         String refreshKey = String.format("refresh:%d:%s", memberId, refreshJti);
         String graceKey = String.format("%s%d:%s", REFRESH_GRACE_KEY_PREFIX, memberId, refreshJti);
-        String claimResult = redisTemplate.execute(CLAIM_REFRESH_SCRIPT, List.of(refreshKey, graceKey),
-                refreshToken, GRACE_PENDING, String.valueOf(REFRESH_GRACE.toMillis()));
+        String claimResult = redisTemplate.execute(
+                CLAIM_REFRESH_SCRIPT,
+                List.of(refreshKey, graceKey),
+                refreshToken,
+                GRACE_PENDING,
+                String.valueOf(REFRESH_GRACE.toMillis()));
 
         if (MISMATCH.equals(claimResult)) {
             throw new CustomAuthException(ErrorStatus.REFRESH_TOKEN_NOT_EQUAL);
@@ -448,7 +467,9 @@ public class JwtUtil {
 
     private void rememberGraceTokens(String graceKey, TokensDTO tokens) {
         try {
-            redisTemplate.opsForValue().set(graceKey, tokens.accessToken() + " " + tokens.refreshToken(), REFRESH_GRACE);
+            redisTemplate
+                    .opsForValue()
+                    .set(graceKey, tokens.accessToken() + " " + tokens.refreshToken(), REFRESH_GRACE);
         } catch (DataAccessException exception) {
             log.warn("Refresh 토큰 회전 유예 기록 저장 실패", exception);
         }
@@ -485,12 +506,13 @@ public class JwtUtil {
      */
     public void revokeAllAccessTokensSince(Long memberId) {
         long ttlSeconds = Math.max(accessValidSeconds, backofficeAccessValidSeconds);
-        redisTemplate.opsForValue().set(
-                REVOKED_BEFORE_KEY_PREFIX + memberId,
-                String.valueOf(System.currentTimeMillis()),
-                ttlSeconds,
-                TimeUnit.SECONDS
-        );
+        redisTemplate
+                .opsForValue()
+                .set(
+                        REVOKED_BEFORE_KEY_PREFIX + memberId,
+                        String.valueOf(System.currentTimeMillis()),
+                        ttlSeconds,
+                        TimeUnit.SECONDS);
     }
 
     /**
@@ -520,5 +542,4 @@ public class JwtUtil {
             throw new CustomAuthException(ErrorStatus.JWT_ACCESS_TOKEN_REVOKED);
         }
     }
-
 }

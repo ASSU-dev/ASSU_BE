@@ -34,7 +34,8 @@ public class BackofficeAuditAspect {
         long startedAt = System.currentTimeMillis();
         HttpServletRequest request = currentRequest();
         Long backofficeMemberId = currentMemberId();
-        String handler = joinPoint.getSignature().getDeclaringTypeName() + "." + joinPoint.getSignature().getName();
+        String handler = joinPoint.getSignature().getDeclaringTypeName() + "."
+                + joinPoint.getSignature().getName();
         String targetResourceId = resolveTargetId(joinPoint, backofficeAudited.targetId());
 
         try {
@@ -62,8 +63,7 @@ public class BackofficeAuditAspect {
                     targetResourceId,
                     resolveClientIp(request),
                     System.currentTimeMillis() - startedAt,
-                    throwable.getMessage()
-            );
+                    throwable.getMessage());
             throw throwable;
         }
     }

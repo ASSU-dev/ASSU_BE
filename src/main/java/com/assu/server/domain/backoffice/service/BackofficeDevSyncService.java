@@ -3,12 +3,6 @@ package com.assu.server.domain.backoffice.service;
 import com.assu.server.domain.backoffice.dto.BackofficeDevSyncResponseDTO;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
-import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.ConnectionCallback;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Service;
-
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -16,6 +10,11 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.ConnectionCallback;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
 
 // DDL은 암묵적 커밋이 발생해 트랜잭션으로 묶을 수 없으므로 @Transactional을 적용하지 않는다.
 @Service
@@ -64,11 +63,14 @@ public class BackofficeDevSyncService {
                     }
                     for (String table : sourceTables) {
                         statement.execute(toTargetCreateTable(statement, sourceSchema, table));
-                        statement.execute("INSERT INTO " + qualify(targetSchema, table) + " SELECT * FROM " + qualify(sourceSchema, table));
+                        statement.execute("INSERT INTO " + qualify(targetSchema, table) + " SELECT * FROM "
+                                + qualify(sourceSchema, table));
                     }
                     for (String sequence : sourceSequences) {
-                        statement.execute("CREATE TABLE " + qualify(targetSchema, sequence) + " LIKE " + qualify(sourceSchema, sequence));
-                        statement.execute("INSERT INTO " + qualify(targetSchema, sequence) + " SELECT * FROM " + qualify(sourceSchema, sequence));
+                        statement.execute("CREATE TABLE " + qualify(targetSchema, sequence) + " LIKE "
+                                + qualify(sourceSchema, sequence));
+                        statement.execute("INSERT INTO " + qualify(targetSchema, sequence) + " SELECT * FROM "
+                                + qualify(sourceSchema, sequence));
                     }
                     for (String table : TABLES_TO_CLEAR) {
                         if (sourceTables.contains(table)) {
@@ -94,8 +96,7 @@ public class BackofficeDevSyncService {
                 "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = ?",
                 String.class,
                 schema,
-                tableType
-        );
+                tableType);
     }
 
     // CREATE TABLE LIKE는 FK를 복사하지 않으므로 원본 DDL을 사용한다. 스키마 없는 FK 참조는 생성되는 테이블의 스키마로 해석된다.

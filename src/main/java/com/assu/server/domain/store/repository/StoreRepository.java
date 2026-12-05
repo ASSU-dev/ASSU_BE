@@ -1,18 +1,18 @@
 package com.assu.server.domain.store.repository;
-import java.util.Optional;
 
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
-import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.partner.entity.Partner;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import com.assu.server.domain.store.entity.Store;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-public interface StoreRepository extends JpaRepository<Store,Long> {
+public interface StoreRepository extends JpaRepository<Store, Long> {
 
     @Query("""
         SELECT s FROM Store s
@@ -89,14 +89,17 @@ public interface StoreRepository extends JpaRepository<Store,Long> {
     List<GlobalWeeklyRankRow> findGlobalWeeklyRankForStore(
             @Param("storeId") Long storeId,
             @Param("weekStart") LocalDateTime weekStart,
-            @Param("weekEnd") LocalDateTime weekEnd
-    );
+            @Param("weekEnd") LocalDateTime weekEnd);
 
     interface GlobalWeeklyRankRow {
         LocalDate getWeekStart();
+
         Long getStoreId();
+
         String getStoreName();
+
         Long getUsageCount();
+
         Long getStoreRank();
     }
 
@@ -159,18 +162,14 @@ public interface StoreRepository extends JpaRepository<Store,Long> {
             @Param("week3Start") LocalDateTime week3Start,
             @Param("week4Start") LocalDateTime week4Start,
             @Param("week5Start") LocalDateTime week5Start,
-            @Param("rangeEnd") LocalDateTime rangeEnd
-    );
+            @Param("rangeEnd") LocalDateTime rangeEnd);
 
     @Query("""
         SELECT s FROM Store s
         WHERE s.address = :address
           AND ((:detail IS NULL AND s.detailAddress IS NULL) OR s.detailAddress = :detail)
     """)
-    Optional<Store> findBySameAddress(
-            @Param("address") String address,
-            @Param("detail") String detail
-    );
+    Optional<Store> findBySameAddress(@Param("address") String address, @Param("detail") String detail);
 
     @Query("""
         SELECT s
@@ -180,12 +179,12 @@ public interface StoreRepository extends JpaRepository<Store,Long> {
         WHERE s.point IS NOT NULL
           AND function('ST_Contains', function('ST_GeomFromText', :wkt, 4326), s.point) = true
         """)
-    List<Store> findAllWithinViewportWithPartner(
-            @Param("wkt") String wkt
-    );
+    List<Store> findAllWithinViewportWithPartner(@Param("wkt") String wkt);
 
     Optional<Store> findByName(String name);
+
     Optional<Store> findById(Long id);
+
     Optional<Store> findByPartnerId(Long partnerId);
 
     // [오늘] 전체 스토어 중 사용 건수 상위 10개 (ACTIVE만)
@@ -200,7 +199,5 @@ public interface StoreRepository extends JpaRepository<Store,Long> {
         LIMIT 10
         """, nativeQuery = true)
     List<String> findTodayBestStoreNames(
-            @Param("dayStart") LocalDateTime dayStart,
-            @Param("dayEnd") LocalDateTime dayEnd
-    );
+            @Param("dayStart") LocalDateTime dayStart, @Param("dayEnd") LocalDateTime dayEnd);
 }

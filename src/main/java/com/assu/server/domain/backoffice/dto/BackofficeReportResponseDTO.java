@@ -1,9 +1,8 @@
 package com.assu.server.domain.backoffice.dto;
 
-import java.time.LocalDateTime;
-
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.report.entity.Report;
+import java.time.LocalDateTime;
 
 public record BackofficeReportResponseDTO(
         Long reportId,
@@ -14,8 +13,7 @@ public record BackofficeReportResponseDTO(
         Long reportedId,
         String reportType,
         String status,
-        LocalDateTime createdAt
-) {
+        LocalDateTime createdAt) {
     public static BackofficeReportResponseDTO from(Report report) {
         String reporterName = extractName(report.getReporter());
 
@@ -28,8 +26,7 @@ public record BackofficeReportResponseDTO(
                 report.getReported() != null ? report.getReported().getId() : null,
                 report.getReportType() != null ? report.getReportType().name() : null,
                 report.getStatus() != null ? report.getStatus().name() : null,
-                report.getCreatedAt()
-        );
+                report.getCreatedAt());
     }
 
     private static String extractName(Member member) {
@@ -38,10 +35,20 @@ public record BackofficeReportResponseDTO(
         }
 
         return switch (member.getRole()) {
-            case STUDENT -> (member.getStudentProfile() != null) ? member.getStudentProfile().getName() : "미등록 학생";
-            case ADMIN -> (member.getAdminProfile() != null) ? member.getAdminProfile().getName() : "미등록 관리자";
-            case PARTNER -> (member.getPartnerProfile() != null) ? member.getPartnerProfile().getName() : "미등록 파트너";
-            case BACKOFFICE -> (member.getBackofficeProfile() != null) ? member.getBackofficeProfile().getName() : "백오피스 운영자";
+            case STUDENT ->
+                (member.getStudentProfile() != null)
+                        ? member.getStudentProfile().getName()
+                        : "미등록 학생";
+            case ADMIN ->
+                (member.getAdminProfile() != null) ? member.getAdminProfile().getName() : "미등록 관리자";
+            case PARTNER ->
+                (member.getPartnerProfile() != null)
+                        ? member.getPartnerProfile().getName()
+                        : "미등록 파트너";
+            case BACKOFFICE ->
+                (member.getBackofficeProfile() != null)
+                        ? member.getBackofficeProfile().getName()
+                        : "백오피스 운영자";
         };
     }
 }

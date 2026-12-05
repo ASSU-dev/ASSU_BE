@@ -48,8 +48,7 @@ public class CommonMockConfig {
             MemberRepository memberRepository,
             StringRedisTemplate stringRedisTemplate,
             RedisConnectionFactory redisConnectionFactory,
-            MeterRegistry meterRegistry
-    ) {
+            MeterRegistry meterRegistry) {
         ValueOperations<String, String> valueOperations = Mockito.mock(ValueOperations.class);
         Mockito.when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
         Mockito.when(stringRedisTemplate.hasKey(Mockito.anyString())).thenReturn(false);

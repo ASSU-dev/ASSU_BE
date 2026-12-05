@@ -1,5 +1,7 @@
 package com.assu.server.domain.store.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.partnership.entity.Paper;
 import com.assu.server.domain.partnership.repository.PaperRepository;
@@ -8,18 +10,15 @@ import com.assu.server.domain.student.entity.PartnershipUsage;
 import com.assu.server.domain.student.repository.PartnershipUsageRepository;
 import com.assu.server.support.CommonMockConfig;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -52,12 +51,15 @@ class StoreRepositoryWeeklyRankTest {
         LocalDateTime weekEnd = now.plusDays(1);
 
         // when
-        StoreRepository.GlobalWeeklyRankRow busy =
-                storeRepository.findGlobalWeeklyRankForStore(busyStore.getId(), weekStart, weekEnd).get(0);
-        StoreRepository.GlobalWeeklyRankRow quiet =
-                storeRepository.findGlobalWeeklyRankForStore(quietStore.getId(), weekStart, weekEnd).get(0);
-        StoreRepository.GlobalWeeklyRankRow unused =
-                storeRepository.findGlobalWeeklyRankForStore(unusedStore.getId(), weekStart, weekEnd).get(0);
+        StoreRepository.GlobalWeeklyRankRow busy = storeRepository
+                .findGlobalWeeklyRankForStore(busyStore.getId(), weekStart, weekEnd)
+                .get(0);
+        StoreRepository.GlobalWeeklyRankRow quiet = storeRepository
+                .findGlobalWeeklyRankForStore(quietStore.getId(), weekStart, weekEnd)
+                .get(0);
+        StoreRepository.GlobalWeeklyRankRow unused = storeRepository
+                .findGlobalWeeklyRankForStore(unusedStore.getId(), weekStart, weekEnd)
+                .get(0);
 
         // then
         assertThat(busy.getUsageCount()).isEqualTo(3L);
@@ -77,8 +79,9 @@ class StoreRepositoryWeeklyRankTest {
         LocalDateTime now = LocalDateTime.now();
 
         // when
-        StoreRepository.GlobalWeeklyRankRow row =
-                storeRepository.findGlobalWeeklyRankForStore(store.getId(), now.plusDays(1), now.plusDays(8)).get(0);
+        StoreRepository.GlobalWeeklyRankRow row = storeRepository
+                .findGlobalWeeklyRankForStore(store.getId(), now.plusDays(1), now.plusDays(8))
+                .get(0);
 
         // then
         assertThat(row.getUsageCount()).isZero();
@@ -102,9 +105,11 @@ class StoreRepositoryWeeklyRankTest {
         // then
         assertThat(thisWeekLeaderRows).hasSize(6);
         assertThat(lastWeekLeaderRows).hasSize(6);
-        assertThat(thisWeekLeaderRows).extracting(StoreRepository.GlobalWeeklyRankRow::getUsageCount)
+        assertThat(thisWeekLeaderRows)
+                .extracting(StoreRepository.GlobalWeeklyRankRow::getUsageCount)
                 .containsExactly(0L, 0L, 0L, 0L, 0L, 3L);
-        assertThat(lastWeekLeaderRows).extracting(StoreRepository.GlobalWeeklyRankRow::getUsageCount)
+        assertThat(lastWeekLeaderRows)
+                .extracting(StoreRepository.GlobalWeeklyRankRow::getUsageCount)
                 .containsExactly(0L, 0L, 0L, 0L, 2L, 1L);
         assertThat(lastWeekLeaderRows.get(5).getStoreRank())
                 .isGreaterThan(1L)
@@ -128,9 +133,7 @@ class StoreRepositoryWeeklyRankTest {
         List<String> namesOutsideRange = storeRepository.findTodayBestStoreNames(now.plusDays(1), now.plusDays(2));
 
         // then
-        assertThat(names)
-                .containsSubsequence("오늘베스트 많은 가게", "오늘베스트 적은 가게")
-                .doesNotContain("오늘베스트 없는 가게");
+        assertThat(names).containsSubsequence("오늘베스트 많은 가게", "오늘베스트 적은 가게").doesNotContain("오늘베스트 없는 가게");
         assertThat(namesOutsideRange).doesNotContain("오늘베스트 많은 가게", "오늘베스트 적은 가게");
     }
 
@@ -172,7 +175,8 @@ class StoreRepositoryWeeklyRankTest {
 
     private void moveCreatedAt(List<PartnershipUsage> usages, LocalDateTime createdAt) {
         for (PartnershipUsage usage : usages) {
-            entityManager.createNativeQuery("UPDATE partnership_usage SET created_at = :createdAt WHERE id = :id")
+            entityManager
+                    .createNativeQuery("UPDATE partnership_usage SET created_at = :createdAt WHERE id = :id")
                     .setParameter("createdAt", createdAt)
                     .setParameter("id", usage.getId())
                     .executeUpdate();

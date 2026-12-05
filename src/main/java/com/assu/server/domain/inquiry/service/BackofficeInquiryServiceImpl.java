@@ -29,7 +29,8 @@ public class BackofficeInquiryServiceImpl implements BackofficeInquiryService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponseDTO<InquiryResponseDTO> getInquiries(Inquiry.StatusFilter status, String keyword, int page, int size) {
+    public PageResponseDTO<InquiryResponseDTO> getInquiries(
+            Inquiry.StatusFilter status, String keyword, int page, int size) {
         if (page < 1) throw new GeneralException(ErrorStatus.PAGE_UNDER_ONE);
         if (size < 1 || size > 200) throw new GeneralException(ErrorStatus.PAGE_SIZE_INVALID);
 
@@ -56,14 +57,16 @@ public class BackofficeInquiryServiceImpl implements BackofficeInquiryService {
     @Override
     @Transactional(readOnly = true)
     public InquiryResponseDTO getById(Long inquiryId) {
-        Inquiry inquiry = inquiryRepository.findById(inquiryId)
+        Inquiry inquiry = inquiryRepository
+                .findById(inquiryId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_INQUIRY));
         return InquiryResponseDTO.from(inquiry);
     }
 
     @Override
     public void answer(Long inquiryId, String answerText) {
-        Inquiry inquiry = inquiryRepository.findById(inquiryId)
+        Inquiry inquiry = inquiryRepository
+                .findById(inquiryId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_INQUIRY));
 
         if (inquiry.getStatus() == Inquiry.Status.ANSWERED) {

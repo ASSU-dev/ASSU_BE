@@ -10,6 +10,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,9 +21,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import java.io.IOException;
-import java.util.Objects;
-
 @RequiredArgsConstructor
 @Component
 @Slf4j
@@ -29,39 +28,39 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     @Value("${jwt.header}")
     private String jwtHeader;
+
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
     private final MeterRegistry meterRegistry;
 
     private static final AntPathMatcher PATH = new AntPathMatcher();
     private static final String[] WHITELIST = {
-            "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
-            "/swagger-resources/**", "/webjars/**",
-            "/auth/phone-verification/check-and-send",
-            "/auth/phone-verification/verify",
-            "/auth/email-verification/check",
-            "/auth/students/signup",
-            "/auth/partners/signup",
-            "/auth/admins/signup",
-            "/auth/commons/login",
-            "/auth/backoffice/login",
-            "/auth/students/login",
-            "/auth/tokens/refresh",
-            "/auth/backoffice/tokens/refresh",
-            "/auth/students/ssu-verify",
-            "/actuator/**",
+        "/v3/api-docs/**",
+        "/swagger-ui/**",
+        "/swagger-ui.html",
+        "/swagger-resources/**",
+        "/webjars/**",
+        "/auth/phone-verification/check-and-send",
+        "/auth/phone-verification/verify",
+        "/auth/email-verification/check",
+        "/auth/students/signup",
+        "/auth/partners/signup",
+        "/auth/admins/signup",
+        "/auth/commons/login",
+        "/auth/backoffice/login",
+        "/auth/students/login",
+        "/auth/tokens/refresh",
+        "/auth/backoffice/tokens/refresh",
+        "/auth/students/ssu-verify",
+        "/actuator/**",
     };
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String uri = request.getRequestURI();
-        if ("OPTIONS".equalsIgnoreCase(request.getMethod()))
-            return true;
-        if (PATH.match("/auth/tokens/refresh", uri) || PATH.match("/auth/backoffice/tokens/refresh", uri))
-            return false;
-        for (String p : WHITELIST)
-            if (PATH.match(p, uri))
-                return true;
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) return true;
+        if (PATH.match("/auth/tokens/refresh", uri) || PATH.match("/auth/backoffice/tokens/refresh", uri)) return false;
+        for (String p : WHITELIST) if (PATH.match(p, uri)) return true;
         return false;
     }
 
@@ -75,10 +74,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain chain)
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
 
         String authorizationHeader = request.getHeader(jwtHeader);
@@ -110,7 +106,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             SecurityErrorResponseWriter.write(response, objectMapper, exception.getErrorReasonHttpStatus());
         } catch (Exception exception) {
             log.error("인증 과정 중, 예상치 못한 예외 발생: {}", exception.getMessage(), exception);
-            SecurityErrorResponseWriter.write(response, objectMapper, ErrorStatus.AUTHORIZATION_EXCEPTION.getReasonHttpStatus());
+            SecurityErrorResponseWriter.write(
+                    response, objectMapper, ErrorStatus.AUTHORIZATION_EXCEPTION.getReasonHttpStatus());
         }
     }
 
@@ -119,8 +116,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain chain,
             String authorizationHeader,
-            String requestUri
-    ) throws ServletException, IOException {
+            String requestUri)
+            throws ServletException, IOException {
         String refreshToken = request.getHeader("RefreshToken");
         try {
             requireBearerAuthorizationHeader(authorizationHeader);
@@ -153,12 +150,21 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             log.debug("[AUTH_CHAIN] stage=jwt-refresh result=validated uri={}", requestUri);
             chain.doFilter(request, response);
         } catch (CustomAuthException exception) {
-            meterRegistry.counter("auth.refresh.rotate", "result", "failure", "stage", "filter",
-                    "reason", exception.getErrorReasonHttpStatus().getCode()).increment();
+            meterRegistry
+                    .counter(
+                            "auth.refresh.rotate",
+                            "result",
+                            "failure",
+                            "stage",
+                            "filter",
+                            "reason",
+                            exception.getErrorReasonHttpStatus().getCode())
+                    .increment();
             SecurityErrorResponseWriter.write(response, objectMapper, exception.getErrorReasonHttpStatus());
         } catch (Exception exception) {
             log.error("인증 과정 중, 예상치 못한 예외 발생: {}", exception.getMessage(), exception);
-            SecurityErrorResponseWriter.write(response, objectMapper, ErrorStatus.AUTHORIZATION_EXCEPTION.getReasonHttpStatus());
+            SecurityErrorResponseWriter.write(
+                    response, objectMapper, ErrorStatus.AUTHORIZATION_EXCEPTION.getReasonHttpStatus());
         }
     }
 

@@ -1,26 +1,38 @@
 package com.assu.server.domain.member.entity;
 
-import com.assu.server.domain.backoffice.entity.BackofficeUser;
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.auth.entity.CommonAuth;
 import com.assu.server.domain.auth.entity.SSUAuth;
+import com.assu.server.domain.backoffice.entity.BackofficeUser;
 import com.assu.server.domain.common.entity.BaseEntity;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.student.entity.Student;
-import jakarta.persistence.*;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
-import lombok.*;
+import java.time.LocalDateTime;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.DynamicInsert;
 import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
-
 @Getter
-@Setter
 @DynamicUpdate
 @DynamicInsert
 @NoArgsConstructor
@@ -49,7 +61,7 @@ public class Member extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @NotNull
-    private ActivationStatus isActivated;  // ACTIVE, INACTIVE, SUSPEND
+    private ActivationStatus isActivated; // ACTIVE, INACTIVE, SUSPEND
 
     private String profileUrl;
 
@@ -111,7 +123,7 @@ public class Member extends BaseEntity {
         }
     }
 
-    public void setProfile(Object profile) {
+    public void linkProfile(Object profile) {
         if (profile instanceof Student s) {
             this.studentProfile = s;
         } else if (profile instanceof Partner p) {
@@ -121,5 +133,29 @@ public class Member extends BaseEntity {
         } else if (profile instanceof BackofficeUser b) {
             this.backofficeProfile = b;
         }
+    }
+
+    public void linkCommonAuth(CommonAuth commonAuth) {
+        this.commonAuth = commonAuth;
+    }
+
+    public void changeActivationStatus(ActivationStatus activationStatus) {
+        this.isActivated = activationStatus;
+    }
+
+    public void changeProfileUrl(String profileUrl) {
+        this.profileUrl = profileUrl;
+    }
+
+    public void clearProfileUrl() {
+        this.profileUrl = null;
+    }
+
+    public void blockChat() {
+        this.chatBlocked = true;
+    }
+
+    public void unblockChat() {
+        this.chatBlocked = false;
     }
 }

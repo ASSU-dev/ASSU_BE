@@ -1,21 +1,10 @@
 package com.assu.server.domain.backoffice.service;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.exception.CustomAuthException;
-import com.assu.server.domain.backoffice.dto.BackofficePaperCreateRequestDTO;
 import com.assu.server.domain.backoffice.dto.BackofficePaperContentCreateRequestDTO;
+import com.assu.server.domain.backoffice.dto.BackofficePaperCreateRequestDTO;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.partnership.dto.WritePartnershipResponseDTO;
 import com.assu.server.domain.partnership.entity.Paper;
@@ -26,14 +15,21 @@ import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
-
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class
-BackofficePaperService {
+public class BackofficePaperService {
 
     private final PaperRepository paperRepository;
     private final PaperContentRepository paperContentRepository;
@@ -51,10 +47,11 @@ BackofficePaperService {
     }
 
     public void approvePaper(Long paperId) {
-        Paper paper = paperRepository.findById(paperId)
+        Paper paper = paperRepository
+                .findById(paperId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
 
-        if(paper.getIsActivated() == ActivationStatus.ACTIVE){
+        if (paper.getIsActivated() == ActivationStatus.ACTIVE) {
             throw new DatabaseException(ErrorStatus.ALREADY_APPROVED);
         }
         paper.changeStatus(ActivationStatus.ACTIVE);
@@ -62,7 +59,8 @@ BackofficePaperService {
     }
 
     public void rejectPaper(Long paperId) {
-        Paper paper = paperRepository.findById(paperId)
+        Paper paper = paperRepository
+                .findById(paperId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
 
         paper.changeStatus(ActivationStatus.INACTIVE);
@@ -70,7 +68,8 @@ BackofficePaperService {
     }
 
     public void expirePaper(Long paperId) {
-        Paper paper = paperRepository.findById(paperId)
+        Paper paper = paperRepository
+                .findById(paperId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
 
         paper.changeStatus(ActivationStatus.INACTIVE);
@@ -78,9 +77,11 @@ BackofficePaperService {
     }
 
     public WritePartnershipResponseDTO createPaper(BackofficePaperCreateRequestDTO req) {
-        Admin admin = adminRepository.findById(req.adminId())
+        Admin admin = adminRepository
+                .findById(req.adminId())
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_MEMBER));
-        Store store = storeRepository.findById(req.storeId())
+        Store store = storeRepository
+                .findById(req.storeId())
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_MEMBER)); // 가게 없을 시 예외
 
         Paper paper = Paper.builder()
@@ -97,11 +98,13 @@ BackofficePaperService {
     }
 
     public WritePartnershipResponseDTO addPaperContents(Long paperId, BackofficePaperContentCreateRequestDTO req) {
-        Paper paper = paperRepository.findById(paperId)
+        Paper paper = paperRepository
+                .findById(paperId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
 
         if (req.options() != null && !req.options().isEmpty()) {
-            paperContentRepository.saveAll(req.options().stream().map(o -> o.toPaperContent(paper)).toList());
+            paperContentRepository.saveAll(
+                    req.options().stream().map(o -> o.toPaperContent(paper)).toList());
         }
 
         return WritePartnershipResponseDTO.of(paper, paperContentRepository.findByPaperIdOrderByIdAsc(paper.getId()));
@@ -111,7 +114,9 @@ BackofficePaperService {
         if (papers == null || papers.isEmpty()) return List.of();
 
         List<Long> paperIds = papers.stream().map(Paper::getId).toList();
-        List<PaperContent> allContents = paperContentRepository.findAllByPaperIdIn(paperIds, Pageable.unpaged()).getContent();
+        List<PaperContent> allContents = paperContentRepository
+                .findAllByPaperIdIn(paperIds, Pageable.unpaged())
+                .getContent();
 
         Map<Long, List<PaperContent>> byPaperId = allContents.stream()
                 .collect(Collectors.groupingBy(pc -> pc.getPaper().getId()));

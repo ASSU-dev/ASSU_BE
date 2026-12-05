@@ -14,8 +14,5 @@ public record AppReviewRequestDTO(
         @Max(value = 5, message = "별점은 5 이하여야 합니다.")
         Integer rate,
 
-        @Schema(description = "후기 내용", example = "너무 좋아용~")
-        @NotBlank(message = "후기 내용은 비어 있을 수 없습니다.")
-        String content
-) {
-}
+        @Schema(description = "후기 내용", example = "너무 좋아용~") @NotBlank(message = "후기 내용은 비어 있을 수 없습니다.")
+        String content) {}

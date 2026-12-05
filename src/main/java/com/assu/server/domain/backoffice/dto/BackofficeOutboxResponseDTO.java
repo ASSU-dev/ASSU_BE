@@ -5,18 +5,13 @@ import com.assu.server.domain.notification.entity.NotificationOutbox;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 public record BackofficeOutboxResponseDTO(
+        @Schema(description = "Outbox ID", example = "7") Long outboxId,
 
-        @Schema(description = "Outbox ID", example = "7")
-        Long outboxId,
+        @Schema(description = "알림 ID", example = "15") Long notificationId,
 
-        @Schema(description = "알림 ID", example = "15")
-        Long notificationId,
+        @Schema(description = "수신자 멤버 ID", example = "42") Long receiverId,
 
-        @Schema(description = "수신자 멤버 ID", example = "42")
-        Long receiverId,
-
-        @Schema(description = "알림 타입", example = "STAMP")
-        String type,
+        @Schema(description = "알림 타입", example = "STAMP") String type,
 
         @Schema(description = "알림 제목", example = "스탬프 10개 달성! 이벤트 응모 완료 🎁")
         String title,
@@ -27,9 +22,7 @@ public record BackofficeOutboxResponseDTO(
         @Schema(description = "Outbox 상태 (PENDING / SENDING / DISPATCHED / SENT / FAILED)", example = "FAILED")
         String status,
 
-        @Schema(description = "재시도 횟수", example = "3")
-        int retryCount
-) {
+        @Schema(description = "재시도 횟수", example = "3") int retryCount) {
     public static BackofficeOutboxResponseDTO from(NotificationOutbox outbox) {
         Notification n = outbox.getNotification();
         return new BackofficeOutboxResponseDTO(
@@ -40,7 +33,6 @@ public record BackofficeOutboxResponseDTO(
                 n.getTitle(),
                 n.getMessagePreview(),
                 outbox.getStatus().name(),
-                outbox.getRetryCount()
-        );
+                outbox.getRetryCount());
     }
 }

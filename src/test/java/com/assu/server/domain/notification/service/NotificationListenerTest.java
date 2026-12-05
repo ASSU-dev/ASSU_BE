@@ -1,25 +1,24 @@
 package com.assu.server.domain.notification.service;
 
-import com.assu.server.domain.notification.dto.NotificationMessageDTO;
-import com.assu.server.infra.firebase.FcmClient;
-import com.rabbitmq.client.Channel;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
-
-import java.util.List;
-import java.util.Map;
-
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import com.assu.server.domain.notification.dto.NotificationMessageDTO;
+import com.assu.server.infra.firebase.FcmClient;
+import com.rabbitmq.client.Channel;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class NotificationListenerTest {
 
@@ -74,7 +73,8 @@ class NotificationListenerTest {
                 .doThrow(new IllegalStateException("db down"))
                 .doThrow(new IllegalStateException("db down"))
                 .doNothing()
-                .when(outboxStatus).markSent(OUTBOX_ID);
+                .when(outboxStatus)
+                .markSent(OUTBOX_ID);
 
         listener.onMessage(message(), channel, TAG);
 
@@ -88,7 +88,10 @@ class NotificationListenerTest {
     void onMessage_whenMarkSentFailsOnce_thenRetriesAndSucceeds() throws Exception {
         when(fcmClient.sendToMemberId(anyLong(), any(), any(), any()))
                 .thenReturn(new FcmClient.FcmResult(1, 0, 0, List.of()));
-        doThrow(new IllegalStateException("db blip")).doNothing().when(outboxStatus).markSent(OUTBOX_ID);
+        doThrow(new IllegalStateException("db blip"))
+                .doNothing()
+                .when(outboxStatus)
+                .markSent(OUTBOX_ID);
 
         listener.onMessage(message(), channel, TAG);
 

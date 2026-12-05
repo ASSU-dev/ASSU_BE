@@ -8,31 +8,25 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 public record BackofficeAdminCreateRequestDTO(
-    @NotBlank(message = "이메일은 필수입니다.")
-    @Email(message = "올바른 이메일 형식이 아닙니다.")
-    String email,
+        @NotBlank(message = "이메일은 필수입니다.") @Email(message = "올바른 이메일 형식이 아닙니다.")
+        String email,
 
-    @NotBlank(message = "비밀번호는 필수입니다.")
-    String password,
+        @NotBlank(message = "비밀번호는 필수입니다.") String password,
 
-    @NotBlank(message = "이름은 필수입니다.")
-    String name,
+        @NotBlank(message = "이름은 필수입니다.") String name,
 
-    String phoneNumber,
+        String phoneNumber,
 
-    @NotNull(message = "대학교는 필수입니다.")
-    University university,
+        @NotNull(message = "대학교는 필수입니다.") University university,
 
-    Department department,
+        Department department,
 
-    Major major,
+        Major major,
 
-    String officeAddress,
+        String officeAddress,
 
-    String detailAddress,
+        String detailAddress,
 
-    Double latitude,
+        Double latitude,
 
-    Double longitude
-) {
-}
+        Double longitude) {}

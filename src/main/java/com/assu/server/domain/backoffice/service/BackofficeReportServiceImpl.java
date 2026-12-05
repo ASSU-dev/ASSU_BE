@@ -1,13 +1,5 @@
 package com.assu.server.domain.backoffice.service;
 
-import java.util.List;
-
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.backoffice.dto.BackofficeReportDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeReportResponseDTO;
@@ -25,8 +17,13 @@ import com.assu.server.domain.suggestion.repository.SuggestionRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import com.assu.server.infra.discord.DiscordNotifier;
-
+import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -51,14 +48,16 @@ public class BackofficeReportServiceImpl implements BackofficeReportService {
     @Override
     @Transactional(readOnly = true)
     public BackofficeReportResponseDTO getReportDetail(Long reportId) {
-        Report report = reportRepository.findById(reportId)
+        Report report = reportRepository
+                .findById(reportId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_REPORT));
         return BackofficeReportResponseDTO.from(report);
     }
 
     @Override
     public BackofficeReportResponseDTO updateReportStatus(Long reportId, BackofficeReportStatusUpdateRequestDTO req) {
-        Report report = reportRepository.findById(reportId)
+        Report report = reportRepository
+                .findById(reportId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_REPORT));
 
         ReportStatus nextStatus;
@@ -84,8 +83,8 @@ public class BackofficeReportServiceImpl implements BackofficeReportService {
 
     @Override
     public BackofficeReportDTO.SoftDeleteResponseDTO softDeleteReview(Long reviewId) {
-        Review review = reviewRepository.findById(reviewId)
-                .orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
+        Review review =
+                reviewRepository.findById(reviewId).orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
 
         if (review.getStatus() == ReportedStatus.DELETED) {
             throw new GeneralException(ErrorStatus._BAD_REQUEST);
@@ -99,7 +98,8 @@ public class BackofficeReportServiceImpl implements BackofficeReportService {
 
     @Override
     public BackofficeReportDTO.SoftDeleteResponseDTO softDeleteSuggestion(Long suggestionId) {
-        Suggestion suggestion = suggestionRepository.findById(suggestionId)
+        Suggestion suggestion = suggestionRepository
+                .findById(suggestionId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_SUGGESTION));
 
         if (suggestion.getStatus() == ReportedStatus.DELETED) {
@@ -114,8 +114,8 @@ public class BackofficeReportServiceImpl implements BackofficeReportService {
 
     @Override
     public BackofficeReportDTO.RejectReportResponseDTO rejectReport(Long reportId) {
-        Report report = reportRepository.findById(reportId)
-                .orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
+        Report report =
+                reportRepository.findById(reportId).orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
 
         if (report.getStatus() == ReportStatus.REJECTED) {
             throw new GeneralException(ErrorStatus._BAD_REQUEST);
@@ -131,7 +131,8 @@ public class BackofficeReportServiceImpl implements BackofficeReportService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<BackofficeReportDTO.ReportListItemDTO> getReports(boolean pending, boolean processed, boolean rejected) {
+    public List<BackofficeReportDTO.ReportListItemDTO> getReports(
+            boolean pending, boolean processed, boolean rejected) {
         List<ReportStatus> statuses = new java.util.ArrayList<>();
 
         if (!pending && !processed && !rejected) {
@@ -142,9 +143,7 @@ public class BackofficeReportServiceImpl implements BackofficeReportService {
             if (rejected) statuses.add(ReportStatus.REJECTED);
         }
 
-        return BackofficeReportDTO.ReportListItemDTO.fromList(
-                reportRepository.findAllByStatusIn(statuses)
-        );
+        return BackofficeReportDTO.ReportListItemDTO.fromList(reportRepository.findAllByStatusIn(statuses));
     }
 
     private void runAfterCommit(Runnable task) {
@@ -164,8 +163,8 @@ public class BackofficeReportServiceImpl implements BackofficeReportService {
         List<Report> reports = reportRepository.findAllByTargetTypeAndTargetId(targetType, targetId);
         reports.forEach(report -> {
             report.updateStatus(ReportStatus.PROCESSED);
-            eventPublisher.publishEvent(new ReportProcessedEvent(
-                    report.getId(), targetType, targetId, ReportStatus.PROCESSED));
+            eventPublisher.publishEvent(
+                    new ReportProcessedEvent(report.getId(), targetType, targetId, ReportStatus.PROCESSED));
         });
     }
 }

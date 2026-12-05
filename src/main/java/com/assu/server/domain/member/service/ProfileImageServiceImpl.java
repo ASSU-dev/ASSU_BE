@@ -8,6 +8,7 @@ import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.infra.s3.AmazonS3Manager;
 import com.assu.server.infra.s3.ImageCdnManager;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -15,12 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.Set;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ProfileImageServiceImpl implements ProfileImageService{
+public class ProfileImageServiceImpl implements ProfileImageService {
     private final MemberRepository memberRepository;
     private final AmazonS3Manager amazonS3Manager;
     private final ImageCdnManager imageCdnManager;
@@ -36,7 +35,8 @@ public class ProfileImageServiceImpl implements ProfileImageService{
     public String updateProfileImage(Long memberId, MultipartFile image) {
         validateFile(image);
 
-        Member member = memberRepository.findById(memberId)
+        Member member = memberRepository
+                .findById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
 
         String keyName = amazonS3Manager.generateKeyName(
@@ -56,10 +56,11 @@ public class ProfileImageServiceImpl implements ProfileImageService{
     }
 
     private String replaceProfileKey(Long memberId, String newKey) {
-        Member member = memberRepository.findById(memberId)
+        Member member = memberRepository
+                .findById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
         String previousKey = member.getProfileUrl();
-        member.setProfileUrl(newKey);
+        member.changeProfileUrl(newKey);
         return previousKey;
     }
 
@@ -79,7 +80,8 @@ public class ProfileImageServiceImpl implements ProfileImageService{
     @Override
     @Transactional(readOnly = true)
     public String getProfileImageUrl(Long memberId) {
-        Member member = memberRepository.findById(memberId)
+        Member member = memberRepository
+                .findById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
 
         String key = member.getProfileUrl();
@@ -95,7 +97,8 @@ public class ProfileImageServiceImpl implements ProfileImageService{
     @Transactional
     public void deleteProfileImage(Long memberId) {
         // 1) 멤버 조회
-        Member member = memberRepository.findById(memberId)
+        Member member = memberRepository
+                .findById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
 
         // 2) 현재 프로필 이미지 확인
@@ -108,14 +111,16 @@ public class ProfileImageServiceImpl implements ProfileImageService{
         try {
             amazonS3Manager.deleteFile(currentKey);
         } catch (Exception e) {
-            log.error("프로필 이미지 삭제 실패 memberId={}, key={}", memberId, currentKey, e);
-            throw new CustomAuthException(ErrorStatus.PROFILE_IMAGE_DELETE_FAILED);
+            throw new CustomAuthException(
+                    ErrorStatus.PROFILE_IMAGE_DELETE_FAILED,
+                    "프로필 이미지 삭제 실패 memberId=" + memberId + ", key=" + currentKey,
+                    e);
         }
 
         imageCdnManager.invalidate(currentKey);
 
         // 4) DB에서 프로필 URL 제거 (null로 설정)
-        member.setProfileUrl(null);
+        member.clearProfileUrl();
     }
 
     // 제휴업체 사진만 CDN 공개 경로에 저장한다
@@ -125,7 +130,6 @@ public class ProfileImageServiceImpl implements ProfileImageService{
         }
         return "members/" + member.getId() + "/profile";
     }
-
 
     private void validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
@@ -160,6 +164,4 @@ public class ProfileImageServiceImpl implements ProfileImageService{
         if (lastDot == -1) return "";
         return filename.substring(lastDot + 1).toLowerCase();
     }
-
 }
-

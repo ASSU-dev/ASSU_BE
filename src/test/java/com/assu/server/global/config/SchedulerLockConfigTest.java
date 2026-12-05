@@ -1,5 +1,8 @@
 package com.assu.server.global.config;
 
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
 import com.assu.server.domain.partnership.service.PaperQueryServiceImpl;
 import com.assu.server.domain.partnership.service.PaperScheduler;
 import com.assu.server.support.CommonMockConfig;
@@ -9,9 +12,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 
 @SpringBootTest
 @ActiveProfiles("test")

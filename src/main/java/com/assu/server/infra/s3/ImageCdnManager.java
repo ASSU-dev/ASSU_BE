@@ -1,5 +1,13 @@
 package com.assu.server.infra.s3;
 
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.util.Arrays;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -7,15 +15,6 @@ import software.amazon.awssdk.services.cloudfront.CloudFrontClient;
 import software.amazon.awssdk.services.cloudfront.model.CreateInvalidationRequest;
 import software.amazon.awssdk.services.cloudfront.model.InvalidationBatch;
 import software.amazon.awssdk.services.cloudfront.model.Paths;
-
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.util.Arrays;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.UUID;
 
 @Slf4j
 @Component
@@ -36,8 +35,7 @@ public class ImageCdnManager {
             CloudFrontClient cloudFrontClient,
             @Value("${cloud.aws.image-cdn.base-url:}") String baseUrl,
             @Value("${cloud.aws.image-cdn.signature-key:}") String signatureKey,
-            @Value("${cloud.aws.image-cdn.distribution-id:}") String distributionId
-    ) {
+            @Value("${cloud.aws.image-cdn.distribution-id:}") String distributionId) {
         this.amazonS3Manager = amazonS3Manager;
         this.cloudFrontClient = cloudFrontClient;
         this.baseUrl = baseUrl;
@@ -68,7 +66,10 @@ public class ImageCdnManager {
                     .distributionId(distributionId)
                     .invalidationBatch(InvalidationBatch.builder()
                             .callerReference(UUID.randomUUID().toString())
-                            .paths(Paths.builder().items(paths).quantity(paths.size()).build())
+                            .paths(Paths.builder()
+                                    .items(paths)
+                                    .quantity(paths.size())
+                                    .build())
                             .build())
                     .build());
         } catch (RuntimeException e) {
@@ -77,10 +78,7 @@ public class ImageCdnManager {
     }
 
     private boolean isServedByCdn(String key) {
-        return key != null
-                && key.startsWith(PUBLIC_PREFIX)
-                && !baseUrl.isBlank()
-                && !signatureKey.isBlank();
+        return key != null && key.startsWith(PUBLIC_PREFIX) && !baseUrl.isBlank() && !signatureKey.isBlank();
     }
 
     private String sign(String path) {

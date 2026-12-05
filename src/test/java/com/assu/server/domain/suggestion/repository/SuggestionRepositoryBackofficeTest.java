@@ -1,5 +1,7 @@
 package com.assu.server.domain.suggestion.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.common.entity.enums.University;
@@ -22,8 +24,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -64,7 +64,8 @@ class SuggestionRepositoryBackofficeTest {
 
         // then
         assertThat(result.getTotalElements()).isEqualTo(2);
-        assertThat(result.getContent()).extracting(Suggestion::getId)
+        assertThat(result.getContent())
+                .extracting(Suggestion::getId)
                 .containsExactly(unchecked.getId(), checked.getId());
     }
 

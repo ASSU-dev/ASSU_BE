@@ -19,6 +19,12 @@ import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.infra.discord.DiscordNotifier;
 import com.assu.server.infra.s3.AmazonS3Manager;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -28,13 +34,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -52,11 +51,7 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
     @Override
     @Transactional(readOnly = true)
     public PageResponseDTO<BackofficeMemberSummaryDTO> listMembers(
-            UserRole role,
-            ActivationStatus status,
-            Boolean deleted,
-            Pageable pageable
-    ) {
+            UserRole role, ActivationStatus status, Boolean deleted, Pageable pageable) {
         Page<Member> page = memberRepository.searchMemberSummaries(role, status, deleted, pageable);
         return PageResponseDTO.of(page.map(BackofficeMemberSummaryDTO::from));
     }
@@ -80,18 +75,16 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
         assertApprovalTarget(member);
         assertApprovable(member);
 
-        member.setIsActivated(ActivationStatus.ACTIVE);
+        member.changeActivationStatus(ActivationStatus.ACTIVE);
         LocalDateTime now = LocalDateTime.now();
 
         if (member.getRole() == UserRole.PARTNER) {
             Partner partner = member.getPartnerProfile();
-            partner.setIsLicenseVerified(true);
-            partner.setLicenseVerifiedAt(now);
+            partner.verifyLicense(now);
             activatePartnerStore(partner);
         } else {
             Admin admin = member.getAdminProfile();
-            admin.setIsSignVerified(true);
-            admin.setSignVerifiedAt(now);
+            admin.verifySign(now);
         }
 
         String roleLabel = member.getRole() == UserRole.PARTNER ? "제휴업체" : "학생회";
@@ -106,7 +99,7 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
         assertApprovalTarget(member);
         assertPendingApproval(member);
 
-        member.setIsActivated(ActivationStatus.INACTIVE);
+        member.changeActivationStatus(ActivationStatus.INACTIVE);
 
         String roleLabel = member.getRole() == UserRole.PARTNER ? "제휴업체" : "학생회";
         runAfterCommit(() -> discordNotifier.send("❌ " + roleLabel + " 회원가입이 거절되었습니다."));
@@ -116,7 +109,8 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
 
     @Override
     public void forceWithdrawMember(Long memberId) {
-        Member member = memberRepository.findById(memberId)
+        Member member = memberRepository
+                .findById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
         if (member.getRole() == UserRole.BACKOFFICE) {
             throw new CustomAuthException(ErrorStatus.CANNOT_WITHDRAW_BACKOFFICE_MEMBER);
@@ -126,7 +120,8 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
 
     @Override
     public BackofficeMemberSummaryDTO restoreMember(Long memberId) {
-        Member member = memberRepository.findById(memberId)
+        Member member = memberRepository
+                .findById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
         assertNotBackofficeOperator(member);
 
@@ -161,8 +156,7 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
             throw new CustomAuthException(ErrorStatus.LICENSE_NOT_FOUND);
         }
 
-        partner.setIsLicenseVerified(true);
-        partner.setLicenseVerifiedAt(LocalDateTime.now());
+        partner.verifyLicense(LocalDateTime.now());
         return BackofficeMemberSummaryDTO.from(member);
     }
 
@@ -194,17 +188,24 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
     }
 
     private Member findMemberWithRoleProfile(Long memberId) {
-        Member member = memberRepository.findById(memberId)
+        Member member = memberRepository
+                .findById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
         assertNotBackofficeOperator(member);
 
         return switch (member.getRole()) {
-            case STUDENT -> memberRepository.findStudentWithProfileById(memberId)
-                    .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
-            case ADMIN -> memberRepository.findAdminWithProfileById(memberId)
-                    .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
-            case PARTNER -> memberRepository.findPartnerWithProfileById(memberId)
-                    .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+            case STUDENT ->
+                memberRepository
+                        .findStudentWithProfileById(memberId)
+                        .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+            case ADMIN ->
+                memberRepository
+                        .findAdminWithProfileById(memberId)
+                        .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+            case PARTNER ->
+                memberRepository
+                        .findPartnerWithProfileById(memberId)
+                        .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
             case BACKOFFICE -> throw new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER);
         };
     }
@@ -269,7 +270,8 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
     }
 
     private Partner findPartner(Long memberId) {
-        Member member = memberRepository.findPartnerWithProfileById(memberId)
+        Member member = memberRepository
+                .findPartnerWithProfileById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_PARTNER));
         return findPartnerProfile(member);
     }
@@ -282,7 +284,8 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
     }
 
     private Admin findAdmin(Long memberId) {
-        Member member = memberRepository.findAdminWithProfileById(memberId)
+        Member member = memberRepository
+                .findAdminWithProfileById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_ADMIN));
         if (member.getAdminProfile() == null) {
             throw new CustomAuthException(ErrorStatus.NO_SUCH_ADMIN);
@@ -332,12 +335,11 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
     }
 
     private void activatePartnerStore(Partner partner) {
-        Store store = storeRepository.findByPartner(partner)
-                .orElseThrow(() -> {
-                    log.error("파트너 승인 실패: 연결된 스토어가 없습니다. partnerId={}", partner.getId());
-                    return new CustomAuthException(ErrorStatus.PARTNER_STORE_NOT_FOUND);
-                });
-        store.setIsActivate(ActivationStatus.ACTIVE);
+        Store store = storeRepository.findByPartner(partner).orElseThrow(() -> {
+            log.error("파트너 승인 실패: 연결된 스토어가 없습니다. partnerId={}", partner.getId());
+            return new CustomAuthException(ErrorStatus.PARTNER_STORE_NOT_FOUND);
+        });
+        store.changeStatus(ActivationStatus.ACTIVE);
         log.info("파트너 스토어 활성화: partnerId={}, storeId={}", partner.getId(), store.getId());
     }
 }

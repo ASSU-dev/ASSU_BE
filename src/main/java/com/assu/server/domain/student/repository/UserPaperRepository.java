@@ -2,13 +2,13 @@ package com.assu.server.domain.student.repository;
 
 import com.assu.server.domain.store.entity.enums.StoreCategory;
 import com.assu.server.domain.student.entity.UserPaper;
+import java.util.Collection;
+import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import java.util.Collection;
-import java.util.List;
 
 public interface UserPaperRepository extends JpaRepository<UserPaper, Long> {
 
@@ -33,8 +33,7 @@ public interface UserPaperRepository extends JpaRepository<UserPaper, Long> {
     List<UserPaper> findActivePartnershipsByStudentId(
             @Param("studentId") Long studentId,
             @Param("storeCategory") StoreCategory storeCategory,
-            @Param("adminId") Long adminId
-    );
+            @Param("adminId") Long adminId);
 
     @Query("""
         SELECT DISTINCT p.id FROM UserPaper up
@@ -52,8 +51,7 @@ public interface UserPaperRepository extends JpaRepository<UserPaper, Long> {
             @Param("studentId") Long studentId,
             @Param("storeCategory") StoreCategory storeCategory,
             @Param("adminId") Long adminId,
-            Pageable pageable
-    );
+            Pageable pageable);
 
     @Query("""
         SELECT up FROM UserPaper up
@@ -68,9 +66,7 @@ public interface UserPaperRepository extends JpaRepository<UserPaper, Long> {
         ORDER BY p.id DESC, up.id ASC
     """)
     List<UserPaper> findByStudentIdAndPaperIdIn(
-            @Param("studentId") Long studentId,
-            @Param("paperIds") Collection<Long> paperIds
-    );
+            @Param("studentId") Long studentId, @Param("paperIds") Collection<Long> paperIds);
 
     @Query("""
         SELECT up FROM UserPaper up
@@ -88,8 +84,7 @@ public interface UserPaperRepository extends JpaRepository<UserPaper, Long> {
             @Param("studentId") Long studentId,
             @Param("storeCategory") StoreCategory storeCategory,
             @Param("adminId") Long adminId,
-            @Param("storeIds") Collection<Long> storeIds
-    );
+            @Param("storeIds") Collection<Long> storeIds);
 
     @Query("""
         SELECT up FROM UserPaper up
@@ -98,5 +93,4 @@ public interface UserPaperRepository extends JpaRepository<UserPaper, Long> {
         WHERE up.student.id = :studentId
     """)
     List<UserPaper> findByStudentId(@Param("studentId") Long studentId);
-
 }

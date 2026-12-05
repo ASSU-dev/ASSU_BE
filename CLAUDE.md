@@ -193,9 +193,11 @@ public record StoreResponseDTO(
 
 ### Service & Transaction
 
-- `@Transactional`은 **서비스 구현 클래스 레벨**에 선언.
-- 읽기 전용 서비스는 클래스에 `@Transactional(readOnly = true)`.
-- 쓰기 작업이 포함된 개별 메서드에만 `@Transactional` 별도 선언.
+- 기본은 **서비스 구현 클래스 레벨**에 `@Transactional(readOnly = true)`, 쓰기 메서드에만 `@Transactional` 별도 선언.
+- 트랜잭션 경계를 직접 제어하는 서비스(`TransactionTemplate`, `REQUIRES_NEW`, `SUPPORTS`, 외부 호출을 트랜잭션 밖으로 분리)는 클래스 레벨을 두지 않고 메서드 단위로 선언한다. 클래스 레벨 readOnly가 있으면 바깥 트랜잭션에 합류해 의도가 깨진다.
+- DB를 쓰지 않는 서비스(Redis·외부 API만 사용)는 선언하지 않는다.
+- `org.springframework.transaction.annotation.Transactional`만 사용 (`jakarta.transaction.Transactional` 금지).
+- `@Transactional`은 service 계층에만, public 메서드에만 선언 (private 메서드는 프록시가 적용되지 않아 무시됨).
 
 ```java
 @Service
@@ -263,7 +265,7 @@ PR 리뷰 시 아래 우선순위로 검토한다.
 - 모든 DTO 필드에 `@Schema(description, example)` 작성
 - 미사용 import/로그 없음
 - enum이 `entity/enums/` 패키지에 위치
-- `@BackofficeAudited`가 CUD 핸들러에만 적용 (GET 제외)
+- `@BackofficeAudited`는 CUD 핸들러에 기본값(`WRITE`)으로, 민감 데이터 조회 GET에는 `type = BackofficeAuditType.READ`로 적용
 
 ### 위험 신호 (반드시 지적)
 
@@ -375,11 +377,14 @@ PR 리뷰 시 아래 우선순위로 검토한다.
 
 ### @BackofficeAudited
 
-백오피스 **CUD(Create/Update/Delete)** 핸들러에만 적용. GET 조회에는 불필요.
+백오피스 **CUD(Create/Update/Delete)** 핸들러에 적용. 신고·제휴 목록처럼 민감 데이터를 조회하는 GET은 `type = BackofficeAuditType.READ`로 조회 기록을 남긴다 (action은 `~_READ`). ArchUnit이 GET ↔ `READ` 일치를 검사한다.
 
 ```java
 @BackofficeAudited(action = "MEMBER_APPROVE", targetId = "#memberId")
 public void approveMember(Long memberId) { ... }
+
+@BackofficeAudited(action = "REPORT_DETAIL_READ", targetId = "#reportId", type = BackofficeAuditType.READ)
+public ReportDetailDTO getReportDetail(Long reportId) { ... }
 ```
 
 `targetId`는 SpEL 표현식으로 메서드 파라미터 참조 가능.

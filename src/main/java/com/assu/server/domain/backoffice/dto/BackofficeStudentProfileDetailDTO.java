@@ -19,8 +19,7 @@ public record BackofficeStudentProfileDetailDTO(
         @Schema(description = "재학 상태") EnrollmentStatus enrollmentStatus,
         @Schema(description = "학년/학기") String yearSemester,
         @Schema(description = "신고 상태") ReportedStatus reportedStatus,
-        @Schema(description = "스탬프") Integer stamp
-) {
+        @Schema(description = "스탬프") Integer stamp) {
     public static BackofficeStudentProfileDetailDTO from(Member member) {
         Student student = member.getStudentProfile();
         if (student == null) {
@@ -38,7 +37,6 @@ public record BackofficeStudentProfileDetailDTO(
                 student.getEnrollmentStatus(),
                 student.getYearSemester(),
                 student.getStatus(),
-                student.getStamp()
-        );
+                student.getStamp());
     }
 }

@@ -4,21 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.verify;
-
-import java.time.LocalDate;
-import java.util.List;
-
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
@@ -33,6 +18,18 @@ import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.infra.s3.AmazonS3Manager;
+import java.time.LocalDate;
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 class BackofficePartnershipServiceImplTest {
@@ -78,14 +75,16 @@ class BackofficePartnershipServiceImplTest {
                 .build();
 
         Page<Paper> paperPage = new PageImpl<>(List.of(paper), pageable, 1);
-        when(paperRepository.findWithStoreByAdminIdAndStatus(eq(adminId), eq(ActivationStatus.ACTIVE), any(Pageable.class)))
+        when(paperRepository.findWithStoreByAdminIdAndStatus(
+                        eq(adminId), eq(ActivationStatus.ACTIVE), any(Pageable.class)))
                 .thenReturn(paperPage);
 
         Page<PaperContent> paperContentPage = new PageImpl<>(List.of());
         when(paperContentRepository.findAllByPaperIdIn(any(), any())).thenReturn(paperContentPage);
 
         // when
-        Page<WritePartnershipResponseDTO> response = backofficePartnershipService.getPartnershipsByAdmin(adminId, pageable);
+        Page<WritePartnershipResponseDTO> response =
+                backofficePartnershipService.getPartnershipsByAdmin(adminId, pageable);
 
         // then
         assertThat(response.getContent()).hasSize(1);
@@ -115,14 +114,16 @@ class BackofficePartnershipServiceImplTest {
                 .build();
 
         Page<Paper> paperPage = new PageImpl<>(List.of(paper), pageable, 1);
-        when(paperRepository.findWithAdminByStoreIdAndStatus(eq(storeId), eq(ActivationStatus.ACTIVE), any(Pageable.class)))
+        when(paperRepository.findWithAdminByStoreIdAndStatus(
+                        eq(storeId), eq(ActivationStatus.ACTIVE), any(Pageable.class)))
                 .thenReturn(paperPage);
 
         Page<PaperContent> paperContentPage = new PageImpl<>(List.of());
         when(paperContentRepository.findAllByPaperIdIn(any(), any())).thenReturn(paperContentPage);
 
         // when
-        Page<WritePartnershipResponseDTO> response = backofficePartnershipService.getPartnershipsByStore(storeId, pageable);
+        Page<WritePartnershipResponseDTO> response =
+                backofficePartnershipService.getPartnershipsByStore(storeId, pageable);
 
         // then
         assertThat(response.getContent()).hasSize(1);

@@ -5,17 +5,16 @@ import com.assu.server.domain.notification.entity.NotificationOutbox;
 import com.assu.server.domain.notification.entity.OutboxCreatedEvent;
 import com.assu.server.domain.notification.repository.NotificationOutboxRepository;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
 
 @Slf4j
 @Service
@@ -87,7 +86,8 @@ public class OutboxStatusService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void scheduleRetry(Long id) {
-        int retryCount = repo.findById(id).map(NotificationOutbox::getRetryCount).orElse(0);
+        int retryCount =
+                repo.findById(id).map(NotificationOutbox::getRetryCount).orElse(0);
         int updated = repo.scheduleRetryById(id, LocalDateTime.now().plus(retryDelay(retryCount)));
         log.info("[OutboxStatus] RETRY scheduled outboxId={} retryCount={} updated={}", id, retryCount, updated);
     }
@@ -108,15 +108,17 @@ public class OutboxStatusService {
         int retryCount = outbox.getRetryCount();
         if (retryCount >= MAX_RETRY) {
             if (repo.giveUpById(id, now, now.minus(DISPATCH_STALE_HORIZON)) > 0) {
-                meterRegistry.counter("notification.outbox.retry", "result", "exhausted").increment();
+                meterRegistry
+                        .counter("notification.outbox.retry", "result", "exhausted")
+                        .increment();
                 log.warn("[OutboxStatus] retry exhausted outboxId={} retryCount={}", id, retryCount);
             }
             return Optional.empty();
         }
 
         OutboxCreatedEvent event = toEvent(outbox);
-        int claimed = repo.claimForRetry(id, retryCount, now, now.plus(retryDelay(retryCount + 1)),
-                now.minus(DISPATCH_STALE_HORIZON));
+        int claimed = repo.claimForRetry(
+                id, retryCount, now, now.plus(retryDelay(retryCount + 1)), now.minus(DISPATCH_STALE_HORIZON));
         if (claimed == 0) return Optional.empty();
 
         meterRegistry.counter("notification.outbox.retry", "result", "claimed").increment();
@@ -134,8 +136,7 @@ public class OutboxStatusService {
                 n.getType().name(),
                 n.getRefId(),
                 n.getDeeplink(),
-                n.getId()
-        );
+                n.getId());
     }
 
     private Duration retryDelay(int retryCount) {

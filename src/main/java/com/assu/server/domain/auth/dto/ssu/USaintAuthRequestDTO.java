@@ -11,12 +11,11 @@ public record USaintAuthRequestDTO(
         @NotNull(message = "sToken은 필수입니다.")
         @JsonProperty(value = "sToken")
         String sToken,
-        
+
         @Schema(description = "유세인트 sIdno", example = "20211438")
         @NotNull(message = "sIdno는 필수입니다.")
         @JsonProperty(value = "sIdno")
-        String sIdno
-) {
+        String sIdno) {
     public static USaintAuthRequestDTO from(StudentTokenAuthPayloadDTO payload) {
         return new USaintAuthRequestDTO(payload.sToken(), payload.sIdno());
     }

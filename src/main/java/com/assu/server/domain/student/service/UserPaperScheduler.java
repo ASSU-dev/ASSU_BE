@@ -21,5 +21,4 @@ public class UserPaperScheduler {
     public void syncAllStudentsDaily() {
         studentService.syncUserPapersForAllStudents();
     }
-
 }

@@ -2,6 +2,7 @@ package com.assu.server.domain.suggestion.repository;
 
 import com.assu.server.domain.common.entity.enums.ReportedStatus;
 import com.assu.server.domain.suggestion.entity.Suggestion;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -9,8 +10,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import java.util.List;
 
 public interface SuggestionRepository extends JpaRepository<Suggestion, Long> {
 
@@ -34,8 +33,7 @@ public interface SuggestionRepository extends JpaRepository<Suggestion, Long> {
     List<Suggestion> findAllSuggestionsWithStatus(
             @Param("adminId") Long adminId,
             @Param("status") ReportedStatus status,
-            @Param("studentStatus") ReportedStatus studentStatus
-    );
+            @Param("studentStatus") ReportedStatus studentStatus);
 
     @EntityGraph(attributePaths = {"student", "admin"})
     @Query("""
@@ -51,6 +49,5 @@ public interface SuggestionRepository extends JpaRepository<Suggestion, Long> {
             @Param("includeChecked") boolean includeChecked,
             @Param("includeUnchecked") boolean includeUnchecked,
             @Param("keyword") String keyword,
-            Pageable pageable
-    );
+            Pageable pageable);
 }

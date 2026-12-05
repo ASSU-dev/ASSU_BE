@@ -12,13 +12,10 @@ public record ChatRoomListResultDTO(
         Long opponentId,
         String opponentName,
         String opponentProfileImage,
-        String phoneNumber
+        String phoneNumber) {
 
-) {
     // 채팅방 리스트 아이템 하나
-    public static ChatRoomListResultDTO of(
-            ChatRoomListResultDTO dto
-    ) {
+    public static ChatRoomListResultDTO of(ChatRoomListResultDTO dto) {
         return new ChatRoomListResultDTO(
                 dto.roomId,
                 dto.lastMessage,
@@ -27,16 +24,11 @@ public record ChatRoomListResultDTO(
                 dto.opponentId,
                 dto.opponentName,
                 dto.opponentProfileImage,
-                dto.phoneNumber
-        );
+                dto.phoneNumber);
     }
 
     // 채팅방 리스트 변환
-    public static List<ChatRoomListResultDTO> ofList(
-            List<ChatRoomListResultDTO> dto
-    ) {
-        return dto.stream()
-                .map(ChatRoomListResultDTO::of)
-                .collect(Collectors.toList());
+    public static List<ChatRoomListResultDTO> ofList(List<ChatRoomListResultDTO> dto) {
+        return dto.stream().map(ChatRoomListResultDTO::of).collect(Collectors.toList());
     }
 }

@@ -1,5 +1,7 @@
 package com.assu.server.domain.auth.schduler;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.assu.server.domain.appreview.entity.AppReview;
 import com.assu.server.domain.appreview.repository.AppReviewRepository;
 import com.assu.server.domain.common.enums.ActivationStatus;
@@ -21,6 +23,8 @@ import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.domain.student.entity.Student;
 import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.support.CommonMockConfig;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,11 +34,6 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -91,11 +90,8 @@ class MemberCleanupSchedulerTest {
                     .content("맛있어요")
                     .build());
 
-            appReviewRepository.save(AppReview.builder()
-                    .member(studentA)
-                    .rate(5)
-                    .content("좋아요")
-                    .build());
+            appReviewRepository.save(
+                    AppReview.builder().member(studentA).rate(5).content("좋아요").build());
 
             deviceTokenRepository.save(DeviceToken.builder()
                     .member(studentA)
@@ -111,7 +107,7 @@ class MemberCleanupSchedulerTest {
                     .reportType(ReportType.STUDENT_USER_OTHER)
                     .build());
 
-            return new Member[]{studentA, studentC, partnerWithStore, recentlyWithdrawn};
+            return new Member[] {studentA, studentC, partnerWithStore, recentlyWithdrawn};
         });
 
         Member studentA = fixtures[0];
@@ -121,15 +117,24 @@ class MemberCleanupSchedulerTest {
 
         Long reviewId = reviewRepository.findAll().stream()
                 .filter(r -> r.getStudent() != null && r.getStudent().getId().equals(studentA.getId()))
-                .findFirst().orElseThrow().getId();
+                .findFirst()
+                .orElseThrow()
+                .getId();
         Long appReviewId = appReviewRepository.findAll().stream()
                 .filter(a -> a.getMember().getId().equals(studentA.getId()))
-                .findFirst().orElseThrow().getId();
-        Long deviceTokenId = deviceTokenRepository.findAllByMemberIdAndActiveTrue(studentA.getId())
-                .stream().findFirst().orElseThrow().getId();
+                .findFirst()
+                .orElseThrow()
+                .getId();
+        Long deviceTokenId = deviceTokenRepository.findAllByMemberIdAndActiveTrue(studentA.getId()).stream()
+                .findFirst()
+                .orElseThrow()
+                .getId();
         Long reportId = reportRepository.findAll().stream()
-                .filter(r -> r.getTargetId().equals(studentC.getId()) && r.getTargetType() == ReportTargetType.STUDENT_USER)
-                .findFirst().orElseThrow().getId();
+                .filter(r ->
+                        r.getTargetId().equals(studentC.getId()) && r.getTargetType() == ReportTargetType.STUDENT_USER)
+                .findFirst()
+                .orElseThrow()
+                .getId();
 
         memberCleanupScheduler.cleanupDeletedMembers();
 
@@ -145,11 +150,13 @@ class MemberCleanupSchedulerTest {
         assertThat(anonymizedReport.getReporter()).isNull();
         assertThat(anonymizedReport.getReported()).isNull();
 
-        Member survivingPartner = memberRepository.findById(partnerWithStore.getId()).orElseThrow();
+        Member survivingPartner =
+                memberRepository.findById(partnerWithStore.getId()).orElseThrow();
         assertThat(survivingPartner.getDeletedAt()).isNotNull();
         assertThat(storeRepository.findByPartnerId(partnerWithStore.getId())).isPresent();
 
-        Member survivingRecentMember = memberRepository.findById(recentlyWithdrawn.getId()).orElseThrow();
+        Member survivingRecentMember =
+                memberRepository.findById(recentlyWithdrawn.getId()).orElseThrow();
         assertThat(survivingRecentMember.getDeletedAt()).isEqualTo(recentlyWithdrawn.getDeletedAt());
     }
 
@@ -162,10 +169,9 @@ class MemberCleanupSchedulerTest {
                 .deletedAt(deletedAt)
                 .build());
 
-        Student student = studentRepository.save(Student.builder()
-                .member(member)
-                .build());
-        member.setStudentProfile(student);
+        Student student =
+                studentRepository.save(Student.builder().member(member).build());
+        member.linkProfile(student);
 
         return memberRepository.save(member);
     }
@@ -189,7 +195,7 @@ class MemberCleanupSchedulerTest {
                 .latitude(37.0)
                 .longitude(127.0)
                 .build());
-        member.setPartnerProfile(partner);
+        member.linkProfile(partner);
 
         storeRepository.save(Store.builder()
                 .partner(partner)

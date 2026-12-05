@@ -1,11 +1,10 @@
 package com.assu.server.infra.discord;
 
+import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
@@ -31,12 +30,12 @@ public class DiscordNotifier {
     private final ThreadPoolTaskExecutor executor;
 
     public DiscordNotifier(
-            RestClient.Builder builder,
-            @Value("${discord.webhook.service-alert:}") String serviceAlertWebhookUrl) {
+            RestClient.Builder builder, @Value("${discord.webhook.service-alert:}") String serviceAlertWebhookUrl) {
         ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.defaults()
                 .withConnectTimeout(CONNECT_TIMEOUT)
                 .withReadTimeout(READ_TIMEOUT);
-        this.restClient = builder.requestFactory(ClientHttpRequestFactoryBuilder.detect().build(settings))
+        this.restClient = builder.requestFactory(
+                        ClientHttpRequestFactoryBuilder.detect().build(settings))
                 .build();
         this.webhookTarget = WebhookTarget.parse(serviceAlertWebhookUrl);
         this.executor = createExecutor();
@@ -56,7 +55,8 @@ public class DiscordNotifier {
 
     private void post(String message) {
         try {
-            restClient.post()
+            restClient
+                    .post()
                     .uri(webhookTarget.origin() + WEBHOOK_PATH_TEMPLATE, webhookTarget.id(), webhookTarget.token())
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("content", message))

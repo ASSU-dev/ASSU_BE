@@ -1,5 +1,12 @@
 package com.assu.server.backoffice;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.service.WithdrawalService;
 import com.assu.server.domain.backoffice.dto.BackofficeProfileImageResponseDTO;
@@ -12,6 +19,7 @@ import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.infra.s3.AmazonS3Manager;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,15 +27,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
-
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class BackofficeMemberProfileImageServiceTest {
@@ -53,7 +52,7 @@ class BackofficeMemberProfileImageServiceTest {
     private ProfileImageService profileImageService;
 
     private MockMultipartFile image() {
-        return new MockMultipartFile("image", "store.png", "image/png", new byte[]{1, 2, 3});
+        return new MockMultipartFile("image", "store.png", "image/png", new byte[] {1, 2, 3});
     }
 
     private void givenPartner() {
@@ -72,7 +71,8 @@ class BackofficeMemberProfileImageServiceTest {
         givenPartner();
         MockMultipartFile image = image();
         when(profileImageService.updateProfileImage(PARTNER_ID, image)).thenReturn("members/10/profile/store.png");
-        when(amazonS3Manager.generatePresignedUrl("members/10/profile/store.png")).thenReturn("https://s3/presigned");
+        when(amazonS3Manager.generatePresignedUrl("members/10/profile/store.png"))
+                .thenReturn("https://s3/presigned");
 
         // when
         BackofficeProfileImageResponseDTO result = backofficeMemberService.updatePartnerProfileImage(PARTNER_ID, image);

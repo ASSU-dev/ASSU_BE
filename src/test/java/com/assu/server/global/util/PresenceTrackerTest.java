@@ -1,6 +1,20 @@
 package com.assu.server.global.util;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.endsWith;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.security.Principal;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,21 +31,6 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import org.springframework.web.socket.messaging.SessionSubscribeEvent;
 import org.springframework.web.socket.messaging.SessionUnsubscribeEvent;
-
-import java.security.Principal;
-import java.util.List;
-import java.util.Set;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.endsWith;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 class PresenceTrackerTest {
 
@@ -111,8 +110,8 @@ class PresenceTrackerTest {
         presenceTracker.onSubscribe(subscribe("s1", "sub-0", "/sub/chat/" + ROOM_ID));
         presenceTracker.onSubscribe(subscribe("s1", "sub-0", "/sub/chat/99"));
 
-        verify(zSetOperations, timeout(1000)).remove(eq("chat:presence:" + ROOM_ID + ":" + MEMBER_ID),
-                (Object) endsWith(":s1:sub-0"));
+        verify(zSetOperations, timeout(1000))
+                .remove(eq("chat:presence:" + ROOM_ID + ":" + MEMBER_ID), (Object) endsWith(":s1:sub-0"));
         assertThat(presenceTracker.isInRoom(MEMBER_ID, 99L)).isTrue();
     }
 

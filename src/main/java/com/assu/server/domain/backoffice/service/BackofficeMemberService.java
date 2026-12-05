@@ -13,11 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 public interface BackofficeMemberService {
 
     PageResponseDTO<BackofficeMemberSummaryDTO> listMembers(
-            UserRole role,
-            ActivationStatus status,
-            Boolean deleted,
-            Pageable pageable
-    );
+            UserRole role, ActivationStatus status, Boolean deleted, Pageable pageable);
 
     PageResponseDTO<BackofficeMemberSummaryDTO> listDeletedMembers(Pageable pageable);
 
