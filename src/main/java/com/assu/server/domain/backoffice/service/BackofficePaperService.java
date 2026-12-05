@@ -2,7 +2,6 @@ package com.assu.server.domain.backoffice.service;
 
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
-import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.backoffice.dto.BackofficePaperContentCreateRequestDTO;
 import com.assu.server.domain.backoffice.dto.BackofficePaperCreateRequestDTO;
 import com.assu.server.domain.common.enums.ActivationStatus;
@@ -15,6 +14,7 @@ import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
+import com.assu.server.global.exception.GeneralException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,9 +47,8 @@ public class BackofficePaperService {
     }
 
     public void approvePaper(Long paperId) {
-        Paper paper = paperRepository
-                .findById(paperId)
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+        Paper paper =
+                paperRepository.findById(paperId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         if (paper.getIsActivated() == ActivationStatus.ACTIVE) {
             throw new DatabaseException(ErrorStatus.ALREADY_APPROVED);
@@ -59,18 +58,16 @@ public class BackofficePaperService {
     }
 
     public void rejectPaper(Long paperId) {
-        Paper paper = paperRepository
-                .findById(paperId)
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+        Paper paper =
+                paperRepository.findById(paperId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         paper.changeStatus(ActivationStatus.INACTIVE);
         paperRepository.save(paper);
     }
 
     public void expirePaper(Long paperId) {
-        Paper paper = paperRepository
-                .findById(paperId)
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+        Paper paper =
+                paperRepository.findById(paperId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         paper.changeStatus(ActivationStatus.INACTIVE);
         paperRepository.save(paper);
@@ -98,9 +95,8 @@ public class BackofficePaperService {
     }
 
     public WritePartnershipResponseDTO addPaperContents(Long paperId, BackofficePaperContentCreateRequestDTO req) {
-        Paper paper = paperRepository
-                .findById(paperId)
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+        Paper paper =
+                paperRepository.findById(paperId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         if (req.options() != null && !req.options().isEmpty()) {
             paperContentRepository.saveAll(

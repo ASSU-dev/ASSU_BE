@@ -1,6 +1,5 @@
 package com.assu.server.domain.backoffice.service;
 
-import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.backoffice.dto.BackofficeReportDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeReportResponseDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeReportStatusUpdateRequestDTO;
@@ -48,23 +47,21 @@ public class BackofficeReportServiceImpl implements BackofficeReportService {
     @Override
     @Transactional(readOnly = true)
     public BackofficeReportResponseDTO getReportDetail(Long reportId) {
-        Report report = reportRepository
-                .findById(reportId)
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_REPORT));
+        Report report =
+                reportRepository.findById(reportId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_REPORT));
         return BackofficeReportResponseDTO.from(report);
     }
 
     @Override
     public BackofficeReportResponseDTO updateReportStatus(Long reportId, BackofficeReportStatusUpdateRequestDTO req) {
-        Report report = reportRepository
-                .findById(reportId)
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_REPORT));
+        Report report =
+                reportRepository.findById(reportId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_REPORT));
 
         ReportStatus nextStatus;
         try {
             nextStatus = ReportStatus.valueOf(req.status().toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new CustomAuthException(ErrorStatus._BAD_REQUEST);
+            throw new GeneralException(ErrorStatus._BAD_REQUEST);
         }
 
         report.updateStatus(nextStatus);

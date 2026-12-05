@@ -1,7 +1,6 @@
 package com.assu.server.domain.backoffice.service;
 
 import com.assu.server.domain.auth.entity.enums.AuthRealm;
-import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.repository.CommonAuthRepository;
 import com.assu.server.domain.auth.security.adapter.RealmAuthAdapter;
 import com.assu.server.domain.backoffice.dto.BackofficeOperatorCreateRequestDTO;
@@ -13,6 +12,7 @@ import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
+import com.assu.server.global.exception.GeneralException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,7 +31,7 @@ public class BackofficeOperatorServiceImpl implements BackofficeOperatorService 
     @Override
     public BackofficeOperatorResponseDTO createOperator(BackofficeOperatorCreateRequestDTO request) {
         if (commonAuthRepository.existsByEmail(request.email())) {
-            throw new CustomAuthException(ErrorStatus.EXISTED_EMAIL);
+            throw new GeneralException(ErrorStatus.EXISTED_EMAIL);
         }
 
         Member member = memberRepository.save(Member.builder()
@@ -63,6 +63,6 @@ public class BackofficeOperatorServiceImpl implements BackofficeOperatorService 
         return realmAuthAdapters.stream()
                 .filter(a -> a.supports(realm))
                 .findFirst()
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.AUTHORIZATION_EXCEPTION));
+                .orElseThrow(() -> new GeneralException(ErrorStatus.AUTHORIZATION_EXCEPTION));
     }
 }

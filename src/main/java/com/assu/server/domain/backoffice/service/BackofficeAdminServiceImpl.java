@@ -3,7 +3,6 @@ package com.assu.server.domain.backoffice.service;
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.entity.CommonAuth;
-import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.repository.CommonAuthRepository;
 import com.assu.server.domain.backoffice.dto.BackofficeAdminCreateRequestDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeAdminCreateResponseDTO;
@@ -16,6 +15,7 @@ import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
+import com.assu.server.global.exception.GeneralException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -53,14 +53,14 @@ public class BackofficeAdminServiceImpl implements BackofficeAdminService {
     public BackofficeAdminCreateResponseDTO createAdmin(BackofficeAdminCreateRequestDTO req) {
         // 1) 이메일 중복 체크
         if (commonAuthRepository.existsByEmail(req.email())) {
-            throw new CustomAuthException(ErrorStatus.EXISTED_EMAIL);
+            throw new GeneralException(ErrorStatus.EXISTED_EMAIL);
         }
 
         // 2) 휴대폰 번호 중복 체크 (전화번호가 기입된 경우만)
         if (req.phoneNumber() != null && !req.phoneNumber().isBlank()) {
             if (partnerRepository.existsByPhoneNum(req.phoneNumber())
                     || adminRepository.existsByPhoneNum(req.phoneNumber())) {
-                throw new CustomAuthException(ErrorStatus.EXISTED_PHONE);
+                throw new GeneralException(ErrorStatus.EXISTED_PHONE);
             }
         }
 
@@ -118,16 +118,15 @@ public class BackofficeAdminServiceImpl implements BackofficeAdminService {
 
     @Override
     public BackofficeAdminUpdateResponseDTO updateAdmin(Long adminId, BackofficeAdminUpdateRequestDTO req) {
-        Admin admin = adminRepository
-                .findById(adminId)
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+        Admin admin =
+                adminRepository.findById(adminId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
         Member member = admin.getMember();
         CommonAuth commonAuth = member.getCommonAuth();
 
         // 1) 이메일 변경 처리
         if (req.email() != null && !req.email().isBlank() && !req.email().equals(commonAuth.getEmail())) {
             if (commonAuthRepository.existsByEmail(req.email())) {
-                throw new CustomAuthException(ErrorStatus.EXISTED_EMAIL);
+                throw new GeneralException(ErrorStatus.EXISTED_EMAIL);
             }
             commonAuth.changeEmail(req.email());
         }
@@ -143,7 +142,7 @@ public class BackofficeAdminServiceImpl implements BackofficeAdminService {
             if (!req.phoneNumber().isBlank()) {
                 if (partnerRepository.existsByPhoneNum(req.phoneNumber())
                         || adminRepository.existsByPhoneNum(req.phoneNumber())) {
-                    throw new CustomAuthException(ErrorStatus.EXISTED_PHONE);
+                    throw new GeneralException(ErrorStatus.EXISTED_PHONE);
                 }
                 admin.changePhoneNum(req.phoneNumber());
             } else {
@@ -181,9 +180,8 @@ public class BackofficeAdminServiceImpl implements BackofficeAdminService {
 
     @Override
     public void deleteAdmin(Long adminId) {
-        Member member = memberRepository
-                .findById(adminId)
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+        Member member =
+                memberRepository.findById(adminId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
         memberRepository.delete(member);
     }
 
