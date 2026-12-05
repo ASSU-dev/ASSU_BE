@@ -2,8 +2,9 @@ package com.assu.server.domain.student.service;
 
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
+import com.assu.server.domain.auth.entity.SSUAuth;
+import com.assu.server.domain.auth.repository.SSUAuthRepository;
 import com.assu.server.domain.common.enums.ActivationStatus;
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.notification.service.NotificationCommandService;
 import com.assu.server.domain.partner.entity.Partner;
@@ -66,6 +67,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 public class StudentServiceImpl implements StudentService {
     private final StudentRepository studentRepository;
+    private final SSUAuthRepository ssuAuthRepository;
     private final UserPaperRepository userPaperRepository;
     private final PaperContentRepository paperContentRepository;
     private final PartnershipUsageRepository partnershipUsageRepository;
@@ -358,10 +360,13 @@ public class StudentServiceImpl implements StudentService {
     @Override
     @Transactional(readOnly = true)
     public StudentProfileResponseDTO getStudentProfile(Long memberId) {
-        Member member = memberRepository
-                .findStudentWithProfileById(memberId)
+        Student student = studentRepository
+                .findById(memberId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_STUDENT));
-        return StudentProfileResponseDTO.from(member);
+        SSUAuth ssuAuth = ssuAuthRepository
+                .findById(memberId)
+                .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_STUDENT));
+        return StudentProfileResponseDTO.from(student, ssuAuth);
     }
 
     @Override

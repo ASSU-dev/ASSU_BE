@@ -77,7 +77,6 @@ class CommonAuthAdapterTest {
         Member member = mock(Member.class);
         when(commonAuthRepository.findByEmail(EMAIL)).thenReturn(Optional.of(commonAuth));
         when(commonAuth.getMember()).thenReturn(member);
-        when(member.getCommonAuth()).thenReturn(commonAuth);
         when(member.isWithdrawn()).thenReturn(isWithdrawn);
         return member;
     }

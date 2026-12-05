@@ -20,8 +20,7 @@ public record SignUpResponseDTO(
         @Schema(description = "액세스 토큰/리프레시 토큰") TokensDTO tokens,
 
         @Schema(description = "사용자 기본 정보 (캐싱용)") UserBasicInfoDTO basicInfo) {
-    public static SignUpResponseDTO from(Member member, TokensDTO tokens) {
-        return new SignUpResponseDTO(
-                member.getId(), member.getRole(), member.getIsActivated(), tokens, UserBasicInfoDTO.from(member));
+    public static SignUpResponseDTO from(Member member, TokensDTO tokens, UserBasicInfoDTO basicInfo) {
+        return new SignUpResponseDTO(member.getId(), member.getRole(), member.getIsActivated(), tokens, basicInfo);
     }
 }

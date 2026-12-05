@@ -56,6 +56,9 @@ class LoginServiceImplTest {
     private StudentRepository studentRepository;
 
     @Mock
+    private UserBasicInfoReader userBasicInfoReader;
+
+    @Mock
     private RealmAuthAdapter commonAdapter;
 
     @Mock
@@ -70,6 +73,7 @@ class LoginServiceImplTest {
                 authenticationManager,
                 jwtUtil,
                 studentRepository,
+                userBasicInfoReader,
                 new SimpleMeterRegistry(),
                 loginAttemptLimiter,
                 List.of(commonAdapter),

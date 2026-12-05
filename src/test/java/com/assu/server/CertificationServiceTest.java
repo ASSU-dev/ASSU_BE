@@ -103,7 +103,7 @@ class CertificationServiceImplTest {
 
         Member mockMember = mock(Member.class);
         when(mockMember.getId()).thenReturn(userId);
-        when(mockMember.getStudentProfile()).thenReturn(studentProfile);
+        when(studentRepository.findById(mockMember.getId())).thenReturn(Optional.of(studentProfile));
 
         // DTO: adminId=77L, sessionId=100L
         GroupSessionRequestDTO dto = new GroupSessionRequestDTO(77L, sessionId);
@@ -157,7 +157,7 @@ class CertificationServiceImplTest {
         Member participantMember = mock(Member.class);
         Student mockStudent = mock(Student.class);
         when(participantMember.getId()).thenReturn(participantId);
-        when(participantMember.getStudentProfile()).thenReturn(mockStudent);
+        when(studentRepository.findById(participantMember.getId())).thenReturn(Optional.of(mockStudent));
 
         // 세션 정보 설정 (정원 4명인 방이라고 가정)
         when(sessionManager.exists(sessionId)).thenReturn(true);
@@ -203,7 +203,7 @@ class CertificationServiceImplTest {
                 .build();
         Member mockMember = mock(Member.class);
         when(mockMember.getId()).thenReturn(1L);
-        when(mockMember.getStudentProfile()).thenReturn(studentProfile);
+        when(studentRepository.findById(mockMember.getId())).thenReturn(Optional.of(studentProfile));
 
         // DTO 설정
         GroupSessionRequestDTO dto = new GroupSessionRequestDTO(77L, sessionId);
@@ -263,6 +263,7 @@ class CertificationServiceImplTest {
         Member member = mock(Member.class);
         Store store = Store.builder().id(storeId).build();
         when(storeRepository.findById(storeId)).thenReturn(Optional.of(store));
+        when(studentRepository.findById(member.getId())).thenReturn(Optional.of(mock(Student.class)));
         CertificationPersonalRequestDTO dto = new CertificationPersonalRequestDTO(storeId, 77L, 3);
 
         // when
@@ -310,7 +311,7 @@ class CertificationServiceImplTest {
         // given
         Long sessionId = 100L;
         Member member = mock(Member.class);
-        when(member.getStudentProfile()).thenReturn(mock(Student.class));
+        when(studentRepository.findById(member.getId())).thenReturn(Optional.of(mock(Student.class)));
         when(sessionManager.exists(sessionId)).thenReturn(true);
         when(sessionManager.getSessionInfo(sessionId, "storeId")).thenReturn("500");
         when(sessionManager.getSessionInfo(sessionId, "peopleNumber")).thenReturn("2");
@@ -333,7 +334,7 @@ class CertificationServiceImplTest {
         Long userId = 1L;
         Member member = mock(Member.class);
         when(member.getId()).thenReturn(userId);
-        when(member.getStudentProfile()).thenReturn(mock(Student.class));
+        when(studentRepository.findById(member.getId())).thenReturn(Optional.of(mock(Student.class)));
         when(sessionManager.exists(sessionId)).thenReturn(true);
         when(sessionManager.getSessionInfo(sessionId, "storeId")).thenReturn("500");
         when(sessionManager.getSessionInfo(sessionId, "peopleNumber")).thenReturn("2");
@@ -359,7 +360,7 @@ class CertificationServiceImplTest {
         Long storeId = 500L;
         Member member = mock(Member.class);
         when(member.getId()).thenReturn(1L);
-        when(member.getStudentProfile()).thenReturn(mock(Student.class));
+        when(studentRepository.findById(member.getId())).thenReturn(Optional.of(mock(Student.class)));
         when(sessionManager.exists(sessionId)).thenReturn(true);
         when(sessionManager.getSessionInfo(sessionId, "storeId")).thenReturn(String.valueOf(storeId));
         when(sessionManager.getSessionInfo(sessionId, "peopleNumber")).thenReturn("2");
@@ -444,7 +445,7 @@ class CertificationServiceImplTest {
     private Member givenMatchedMember(Long sessionId, Long userId, int targetPeople) {
         Member member = mock(Member.class);
         when(member.getId()).thenReturn(userId);
-        when(member.getStudentProfile()).thenReturn(mock(Student.class));
+        when(studentRepository.findById(member.getId())).thenReturn(Optional.of(mock(Student.class)));
         when(sessionManager.exists(sessionId)).thenReturn(true);
         when(sessionManager.getSessionInfo(sessionId, "storeId")).thenReturn("500");
         when(sessionManager.getSessionInfo(sessionId, "peopleNumber")).thenReturn(String.valueOf(targetPeople));

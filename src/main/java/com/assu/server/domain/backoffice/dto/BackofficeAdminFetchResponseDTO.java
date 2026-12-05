@@ -19,10 +19,7 @@ public record BackofficeAdminFetchResponseDTO(List<BackofficeAdminInfoDTO> admin
             String detailAddress,
             String signImageUrl,
             Boolean isPhoneVerified) {
-        public static BackofficeAdminInfoDTO from(Admin admin) {
-            String email = (admin.getMember() != null && admin.getMember().getCommonAuth() != null)
-                    ? admin.getMember().getCommonAuth().getEmail()
-                    : null;
+        public static BackofficeAdminInfoDTO from(Admin admin, String email) {
             return new BackofficeAdminInfoDTO(
                     admin.getId(),
                     email,

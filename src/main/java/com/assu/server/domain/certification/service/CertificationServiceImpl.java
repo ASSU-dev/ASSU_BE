@@ -143,7 +143,7 @@ public class CertificationServiceImpl implements CertificationService {
         Long storeId = Long.valueOf(sessionManager.getSessionInfo(sessionId, "storeId"));
         int targetPeople = Integer.parseInt(sessionManager.getSessionInfo(sessionId, "peopleNumber"));
 
-        Student student = member.getStudentProfile();
+        Student student = findStudent(member);
         List<Admin> admins =
                 adminService.findMatchingAdmins(student.getUniversity(), student.getDepartment(), student.getMajor());
         boolean matched = admins.stream().anyMatch(admin -> admin.getId().equals(dto.adminId()));
@@ -328,10 +328,16 @@ public class CertificationServiceImpl implements CertificationService {
             return new GeneralException(ErrorStatus.NO_SUCH_STORE);
         });
 
-        AssociateCertification personalCertificationData = dto.toPersonalCertification(store, member);
+        AssociateCertification personalCertificationData = dto.toPersonalCertification(store, findStudent(member));
         associateCertificationRepository.save(personalCertificationData);
         meterRegistry
                 .counter("certification.personal.result", "result", "success", "reason", "none")
                 .increment();
+    }
+
+    private Student findStudent(Member member) {
+        return studentRepository
+                .findById(member.getId())
+                .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_STUDENT));
     }
 }

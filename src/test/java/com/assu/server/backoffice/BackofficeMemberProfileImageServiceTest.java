@@ -10,11 +10,10 @@ import static org.mockito.Mockito.when;
 import com.assu.server.domain.auth.service.WithdrawalService;
 import com.assu.server.domain.backoffice.dto.BackofficeProfileImageResponseDTO;
 import com.assu.server.domain.backoffice.service.BackofficeMemberServiceImpl;
-import com.assu.server.domain.common.enums.UserRole;
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.member.service.ProfileImageService;
 import com.assu.server.domain.partner.entity.Partner;
+import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
@@ -43,6 +42,9 @@ class BackofficeMemberProfileImageServiceTest {
     private StoreRepository storeRepository;
 
     @Mock
+    private PartnerRepository partnerRepository;
+
+    @Mock
     private WithdrawalService withdrawalService;
 
     @Mock
@@ -56,12 +58,9 @@ class BackofficeMemberProfileImageServiceTest {
     }
 
     private void givenPartner() {
-        Member member = mock(Member.class);
         Partner partner = mock(Partner.class);
-        when(member.getRole()).thenReturn(UserRole.PARTNER);
-        when(member.getPartnerProfile()).thenReturn(partner);
         when(partner.getId()).thenReturn(PARTNER_ID);
-        when(memberRepository.findPartnerWithProfileById(PARTNER_ID)).thenReturn(Optional.of(member));
+        when(partnerRepository.findById(PARTNER_ID)).thenReturn(Optional.of(partner));
     }
 
     @Test
@@ -86,7 +85,7 @@ class BackofficeMemberProfileImageServiceTest {
     @DisplayName("파트너가 아닌 회원에게 업로드하면 NO_SUCH_PARTNER 예외가 발생한다")
     void updatePartnerProfileImage_whenNotPartner_thenThrows() {
         // given
-        when(memberRepository.findPartnerWithProfileById(PARTNER_ID)).thenReturn(Optional.empty());
+        when(partnerRepository.findById(PARTNER_ID)).thenReturn(Optional.empty());
 
         // when & then
         assertThatThrownBy(() -> backofficeMemberService.updatePartnerProfileImage(PARTNER_ID, image()))
@@ -113,7 +112,7 @@ class BackofficeMemberProfileImageServiceTest {
     @DisplayName("파트너가 아닌 회원의 프로필 이미지를 삭제하면 NO_SUCH_PARTNER 예외가 발생한다")
     void deletePartnerProfileImage_whenNotPartner_thenThrows() {
         // given
-        when(memberRepository.findPartnerWithProfileById(PARTNER_ID)).thenReturn(Optional.empty());
+        when(partnerRepository.findById(PARTNER_ID)).thenReturn(Optional.empty());
 
         // when & then
         assertThatThrownBy(() -> backofficeMemberService.deletePartnerProfileImage(PARTNER_ID))

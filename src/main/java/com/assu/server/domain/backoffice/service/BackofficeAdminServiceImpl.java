@@ -18,6 +18,7 @@ import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.locationtech.jts.geom.Coordinate;
@@ -43,8 +44,14 @@ public class BackofficeAdminServiceImpl implements BackofficeAdminService {
     @Transactional(readOnly = true)
     public BackofficeAdminFetchResponseDTO fetchAdmin() {
         List<Admin> admins = adminRepository.findAll();
+        Map<Long, String> emailByMemberId =
+                commonAuthRepository
+                        .findAllById(admins.stream().map(Admin::getId).toList())
+                        .stream()
+                        .collect(Collectors.toMap(CommonAuth::getId, CommonAuth::getEmail));
         List<BackofficeAdminFetchResponseDTO.BackofficeAdminInfoDTO> adminInfoList = admins.stream()
-                .map(BackofficeAdminFetchResponseDTO.BackofficeAdminInfoDTO::from)
+                .map(admin -> BackofficeAdminFetchResponseDTO.BackofficeAdminInfoDTO.from(
+                        admin, emailByMemberId.get(admin.getId())))
                 .collect(Collectors.toList());
         return new BackofficeAdminFetchResponseDTO(adminInfoList);
     }
@@ -81,7 +88,6 @@ public class BackofficeAdminServiceImpl implements BackofficeAdminService {
                 .lastLoginAt(LocalDateTime.now())
                 .build();
         commonAuthRepository.save(commonAuth);
-        member.linkCommonAuth(commonAuth);
 
         // 5) officeAddress 기본값 처리
         String address = req.officeAddress();
@@ -110,7 +116,6 @@ public class BackofficeAdminServiceImpl implements BackofficeAdminService {
                 .latitude(lat)
                 .longitude(lng)
                 .build());
-        member.linkProfile(admin);
 
         return new BackofficeAdminCreateResponseDTO(
                 member.getId(), commonAuth.getEmail(), admin.getName(), member.getCreatedAt());
@@ -121,7 +126,9 @@ public class BackofficeAdminServiceImpl implements BackofficeAdminService {
         Admin admin =
                 adminRepository.findById(adminId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
         Member member = admin.getMember();
-        CommonAuth commonAuth = member.getCommonAuth();
+        CommonAuth commonAuth = commonAuthRepository
+                .findById(member.getId())
+                .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         // 1) 이메일 변경 처리
         if (req.email() != null && !req.email().isBlank() && !req.email().equals(commonAuth.getEmail())) {

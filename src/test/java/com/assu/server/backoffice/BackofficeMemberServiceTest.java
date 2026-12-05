@@ -76,10 +76,14 @@ class BackofficeMemberServiceTest {
 
         Member updated = memberRepository.findById(member.getId()).orElseThrow();
         assertThat(updated.getIsActivated()).isEqualTo(ActivationStatus.ACTIVE);
-        assertThat(updated.getPartnerProfile().getIsLicenseVerified()).isTrue();
-        assertThat(updated.getPartnerProfile().getLicenseVerifiedAt()).isNotNull();
+        assertThat(partnerRepository.findById(updated.getId()).orElseThrow().getIsLicenseVerified())
+                .isTrue();
+        assertThat(partnerRepository.findById(updated.getId()).orElseThrow().getLicenseVerifiedAt())
+                .isNotNull();
 
-        Store store = storeRepository.findByPartner(updated.getPartnerProfile()).orElseThrow();
+        Store store = storeRepository
+                .findByPartner(partnerRepository.findById(updated.getId()).orElseThrow())
+                .orElseThrow();
         assertThat(store.getIsActivate()).isEqualTo(ActivationStatus.ACTIVE);
     }
 
@@ -122,7 +126,8 @@ class BackofficeMemberServiceTest {
         assertThat(result.status()).isEqualTo(ActivationStatus.ACTIVE);
         Member updated = memberRepository.findById(member.getId()).orElseThrow();
         assertThat(updated.getIsActivated()).isEqualTo(ActivationStatus.ACTIVE);
-        assertThat(updated.getPartnerProfile().getIsLicenseVerified()).isTrue();
+        assertThat(partnerRepository.findById(updated.getId()).orElseThrow().getIsLicenseVerified())
+                .isTrue();
     }
 
     @Test
@@ -140,7 +145,7 @@ class BackofficeMemberServiceTest {
     @DisplayName("제휴업체를 강제 탈퇴시키면 본인 제휴와 소유 가게의 수동 제휴가 INACTIVE가 되고, 복구하면 원래 상태로 돌아온다")
     void forceWithdrawAndRestorePartner_TogglesPartnerPapers() {
         Member member = createPartnerMember(ActivationStatus.ACTIVE);
-        Partner partner = member.getPartnerProfile();
+        Partner partner = partnerRepository.findById(member.getId()).orElseThrow();
         Store store = storeRepository.findByPartner(partner).orElseThrow();
 
         Long activeId = createPaper(partner, store, ActivationStatus.ACTIVE).getId();
@@ -181,10 +186,12 @@ class BackofficeMemberServiceTest {
     void restoreStoreOwner_KeepsPaperOfStillWithdrawnPartnerInactive() {
         Member storeOwnerMember = createPartnerMember(ActivationStatus.ACTIVE);
         Store store = storeRepository
-                .findByPartner(storeOwnerMember.getPartnerProfile())
+                .findByPartner(
+                        partnerRepository.findById(storeOwnerMember.getId()).orElseThrow())
                 .orElseThrow();
         Member otherMember = createPartnerMember(ActivationStatus.ACTIVE);
-        Long otherPartnerPaperId = createPaper(otherMember.getPartnerProfile(), store, ActivationStatus.ACTIVE)
+        Long otherPartnerPaperId = createPaper(
+                        partnerRepository.findById(otherMember.getId()).orElseThrow(), store, ActivationStatus.ACTIVE)
                 .getId();
 
         backofficeMemberService.forceWithdrawMember(otherMember.getId());
@@ -206,7 +213,7 @@ class BackofficeMemberServiceTest {
     @DisplayName("탈퇴 기간 중 종료한 제휴는 복구 후에도 INACTIVE로 남고, 탈퇴 업체 제휴 승인은 기록 유무와 무관하게 거부된다")
     void expireDuringWithdrawal_StaysInactiveAfterRestore() {
         Member member = createPartnerMember(ActivationStatus.ACTIVE);
-        Partner partner = member.getPartnerProfile();
+        Partner partner = partnerRepository.findById(member.getId()).orElseThrow();
         Store store = storeRepository.findByPartner(partner).orElseThrow();
 
         Long expiredId = createPaper(partner, store, ActivationStatus.ACTIVE).getId();
@@ -276,7 +283,6 @@ class BackofficeMemberServiceTest {
                 .latitude(37.0)
                 .longitude(127.0)
                 .build());
-        member.linkProfile(partner);
 
         createStore(partner);
 

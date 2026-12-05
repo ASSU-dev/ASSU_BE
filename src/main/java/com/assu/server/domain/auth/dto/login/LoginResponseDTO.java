@@ -21,8 +21,7 @@ public record LoginResponseDTO(
         TokensDTO tokens,
 
         @Schema(description = "사용자 기본 정보 (캐싱용)") UserBasicInfoDTO basicInfo) {
-    public static LoginResponseDTO from(Member member, TokensDTO tokens) {
-        return new LoginResponseDTO(
-                member.getId(), member.getRole(), member.getIsActivated(), tokens, UserBasicInfoDTO.from(member));
+    public static LoginResponseDTO from(Member member, TokensDTO tokens, UserBasicInfoDTO basicInfo) {
+        return new LoginResponseDTO(member.getId(), member.getRole(), member.getIsActivated(), tokens, basicInfo);
     }
 }

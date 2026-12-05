@@ -16,6 +16,7 @@ import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.domain.student.entity.Student;
+import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import java.time.LocalDate;
@@ -33,6 +34,7 @@ public class PaperQueryServiceImpl implements PaperQueryService {
     private final PaperRepository paperRepository;
     private final PaperContentRepository contentRepository;
     private final StoreRepository storeRepository;
+    private final StudentRepository studentRepository;
 
     @Override
     public PaperResponseDTO getStorePaperContent(Long storeId, Member member) {
@@ -40,7 +42,9 @@ public class PaperQueryServiceImpl implements PaperQueryService {
         // 역할이 학생이 아닌 경우 : 이미 type별로 ui를 분기 시켜놔서 그럴일 없을 것 같긴 하지만 혹시 몰라서 처리함
         if (member.getRole() != UserRole.STUDENT) throw new GeneralException(ErrorStatus.NO_STUDENT_TYPE);
 
-        Student student = member.getStudentProfile();
+        Student student = studentRepository
+                .findById(member.getId())
+                .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_STUDENT));
 
         // 유저의 학교, 단과대, 학부 정보를 조회하여 일치하는 admin을 찾습니다.
         List<Admin> adminList =

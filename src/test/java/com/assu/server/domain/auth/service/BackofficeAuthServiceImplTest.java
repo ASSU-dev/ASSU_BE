@@ -47,10 +47,13 @@ class BackofficeAuthServiceImplTest {
     @Mock
     private RealmAuthAdapter commonAdapter;
 
+    @Mock
+    private UserBasicInfoReader userBasicInfoReader;
+
     @BeforeEach
     void setUp() {
         backofficeAuthService = new BackofficeAuthServiceImpl(
-                authenticationManager, jwtUtil, loginAttemptLimiter, List.of(commonAdapter));
+                authenticationManager, jwtUtil, loginAttemptLimiter, List.of(commonAdapter), userBasicInfoReader);
     }
 
     @Test

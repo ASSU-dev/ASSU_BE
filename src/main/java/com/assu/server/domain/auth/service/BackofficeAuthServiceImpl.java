@@ -30,6 +30,7 @@ public class BackofficeAuthServiceImpl implements BackofficeAuthService {
     private final JwtUtil jwtUtil;
     private final LoginAttemptLimiter loginAttemptLimiter;
     private final List<RealmAuthAdapter> realmAuthAdapters;
+    private final UserBasicInfoReader userBasicInfoReader;
 
     @Override
     public BackofficeLoginResponseDTO login(CommonLoginRequestDTO request) {
@@ -50,7 +51,7 @@ public class BackofficeAuthServiceImpl implements BackofficeAuthService {
         TokensDTO tokens = jwtUtil.issueBackofficeTokens(
                 member.getId(), authentication.getName(), member.getRole(), adapter.authRealmValue());
 
-        return BackofficeLoginResponseDTO.from(member, tokens);
+        return BackofficeLoginResponseDTO.from(member, tokens, userBasicInfoReader.read(member));
     }
 
     @Override

@@ -14,8 +14,8 @@ public record BackofficeOperatorResponseDTO(
         @Schema(description = "운영자 이름") String name,
 
         @Schema(description = "활성 상태") ActivationStatus status) {
-    public static BackofficeOperatorResponseDTO from(Member member, BackofficeUser backofficeUser) {
+    public static BackofficeOperatorResponseDTO from(Member member, BackofficeUser backofficeUser, String email) {
         return new BackofficeOperatorResponseDTO(
-                member.getId(), member.getCommonAuth().getEmail(), backofficeUser.getName(), member.getIsActivated());
+                member.getId(), email, backofficeUser.getName(), member.getIsActivated());
     }
 }

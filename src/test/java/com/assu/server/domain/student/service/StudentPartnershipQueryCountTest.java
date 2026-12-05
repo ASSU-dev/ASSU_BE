@@ -93,15 +93,14 @@ class StudentPartnershipQueryCountTest {
     }
 
     @Test
-    void findWithProfilesById_loadsMemberAndProfilesInSingleQuery() {
+    void findById_loadsMemberWithoutProfileQueries() {
         // when
-        Member member = memberRepository.findWithProfilesById(studentId).orElseThrow();
+        Member member = memberRepository.findById(studentId).orElseThrow();
 
         // then
-        assertThat(executedQueries("findWithProfilesById")).isEqualTo(1);
-        em.clear();
-        assertThat(member.getStudentProfile().getName()).isEqualTo("학생");
-        assertThat(executedQueries("afterProfileAccess")).isEqualTo(1);
+        assertThat(executedQueries("findById")).isEqualTo(1);
+        assertThat(member.getRole()).isEqualTo(UserRole.STUDENT);
+        assertThat(executedQueries("afterMemberAccess")).isEqualTo(1);
     }
 
     @Test

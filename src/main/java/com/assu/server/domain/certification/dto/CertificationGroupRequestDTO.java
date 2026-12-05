@@ -1,9 +1,5 @@
 package com.assu.server.domain.certification.dto;
 
-import com.assu.server.domain.certification.entity.AssociateCertification;
-import com.assu.server.domain.certification.entity.enums.SessionStatus;
-import com.assu.server.domain.member.entity.Member;
-import com.assu.server.domain.store.entity.Store;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 
@@ -21,16 +17,4 @@ public record CertificationGroupRequestDTO(
         Integer tableNumber,
 
         @Schema(description = "인증하려는 제휴 내용(contentId). 미전달 시 세션 조회에서 혜택 정보가 비어 내려갑니다.", example = "3")
-        Long contentId) {
-    public AssociateCertification toAssociateCertification(Store store, Member member) {
-        return AssociateCertification.builder()
-                .store(store)
-                .partner(store.getPartner())
-                .status(SessionStatus.OPENED)
-                .isCertified(false)
-                .peopleNumber(this.people())
-                .tableNumber(this.tableNumber())
-                .student(member.getStudentProfile())
-                .build();
-    }
-}
+        Long contentId) {}

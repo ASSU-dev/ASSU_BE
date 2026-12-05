@@ -217,12 +217,17 @@ class AuthRateLimitRedisIntegrationTest {
                         authenticationManager,
                         mock(JwtUtil.class),
                         mock(StudentRepository.class),
+                        mock(UserBasicInfoReader.class),
                         new SimpleMeterRegistry(),
                         loginAttemptLimiter,
                         List.of(),
                         mock(TransactionTemplate.class));
                 BackofficeAuthServiceImpl backofficeLogin = new BackofficeAuthServiceImpl(
-                        authenticationManager, mock(JwtUtil.class), loginAttemptLimiter, List.of());
+                        authenticationManager,
+                        mock(JwtUtil.class),
+                        loginAttemptLimiter,
+                        List.of(),
+                        mock(UserBasicInfoReader.class));
                 CommonLoginRequestDTO request = new CommonLoginRequestDTO(EMAIL, "wrong-password1!");
 
                 // when

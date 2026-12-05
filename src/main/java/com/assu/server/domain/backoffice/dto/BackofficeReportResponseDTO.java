@@ -14,13 +14,11 @@ public record BackofficeReportResponseDTO(
         String reportType,
         String status,
         LocalDateTime createdAt) {
-    public static BackofficeReportResponseDTO from(Report report) {
-        String reporterName = extractName(report.getReporter());
-
+    public static BackofficeReportResponseDTO from(Report report, String reporterProfileName) {
         return new BackofficeReportResponseDTO(
                 report.getId(),
                 report.getReporter() != null ? report.getReporter().getId() : null,
-                reporterName,
+                extractName(report.getReporter(), reporterProfileName),
                 report.getTargetType() != null ? report.getTargetType().name() : null,
                 report.getTargetId(),
                 report.getReported() != null ? report.getReported().getId() : null,
@@ -29,26 +27,18 @@ public record BackofficeReportResponseDTO(
                 report.getCreatedAt());
     }
 
-    private static String extractName(Member member) {
+    private static String extractName(Member member, String profileName) {
         if (member == null || member.getRole() == null) {
             return "탈퇴 사용자";
         }
-
+        if (profileName != null) {
+            return profileName;
+        }
         return switch (member.getRole()) {
-            case STUDENT ->
-                (member.getStudentProfile() != null)
-                        ? member.getStudentProfile().getName()
-                        : "미등록 학생";
-            case ADMIN ->
-                (member.getAdminProfile() != null) ? member.getAdminProfile().getName() : "미등록 관리자";
-            case PARTNER ->
-                (member.getPartnerProfile() != null)
-                        ? member.getPartnerProfile().getName()
-                        : "미등록 파트너";
-            case BACKOFFICE ->
-                (member.getBackofficeProfile() != null)
-                        ? member.getBackofficeProfile().getName()
-                        : "백오피스 운영자";
+            case STUDENT -> "미등록 학생";
+            case ADMIN -> "미등록 관리자";
+            case PARTNER -> "미등록 파트너";
+            case BACKOFFICE -> "백오피스 운영자";
         };
     }
 }

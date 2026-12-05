@@ -3,7 +3,10 @@ package com.assu.server.domain.backoffice.service;
 import com.assu.server.domain.backoffice.dto.BackofficeReportDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeReportResponseDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeReportStatusUpdateRequestDTO;
+import com.assu.server.domain.backoffice.repository.MemberProfileRepository;
+import com.assu.server.domain.backoffice.repository.MemberProfileRow;
 import com.assu.server.domain.common.entity.enums.ReportedStatus;
+import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.report.entity.Report;
 import com.assu.server.domain.report.entity.enums.ReportStatus;
 import com.assu.server.domain.report.entity.enums.ReportTargetType;
@@ -17,6 +20,10 @@ import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import com.assu.server.infra.discord.DiscordNotifier;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -34,6 +41,7 @@ public class BackofficeReportServiceImpl implements BackofficeReportService {
     private final ReviewRepository reviewRepository;
     private final SuggestionRepository suggestionRepository;
     private final ReportRepository reportRepository;
+    private final MemberProfileRepository memberProfileRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final DiscordNotifier discordNotifier;
 
@@ -41,7 +49,8 @@ public class BackofficeReportServiceImpl implements BackofficeReportService {
     @Transactional(readOnly = true)
     public Page<BackofficeReportResponseDTO> getReports(Pageable pageable) {
         Page<Report> reports = reportRepository.findAll(pageable);
-        return reports.map(BackofficeReportResponseDTO::from);
+        Map<Long, MemberProfileRow> reporterProfiles = findReporterProfiles(reports.getContent());
+        return reports.map(report -> toResponse(report, reporterProfiles));
     }
 
     @Override
@@ -49,7 +58,7 @@ public class BackofficeReportServiceImpl implements BackofficeReportService {
     public BackofficeReportResponseDTO getReportDetail(Long reportId) {
         Report report =
                 reportRepository.findById(reportId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_REPORT));
-        return BackofficeReportResponseDTO.from(report);
+        return toResponse(report, findReporterProfiles(List.of(report)));
     }
 
     @Override
@@ -75,7 +84,28 @@ public class BackofficeReportServiceImpl implements BackofficeReportService {
         };
         runAfterCommit(() -> discordNotifier.send("📋 신고 상태가 변경되었습니다: " + statusLabel));
 
-        return BackofficeReportResponseDTO.from(report);
+        return toResponse(report, findReporterProfiles(List.of(report)));
+    }
+
+    private Map<Long, MemberProfileRow> findReporterProfiles(List<Report> reports) {
+        List<Long> reporterIds = reports.stream()
+                .map(Report::getReporter)
+                .filter(Objects::nonNull)
+                .map(Member::getId)
+                .distinct()
+                .toList();
+        if (reporterIds.isEmpty()) {
+            return Map.of();
+        }
+        return memberProfileRepository.findAllByMemberIdIn(reporterIds).stream()
+                .collect(Collectors.toMap(row -> row.member().getId(), Function.identity()));
+    }
+
+    private BackofficeReportResponseDTO toResponse(Report report, Map<Long, MemberProfileRow> reporterProfiles) {
+        MemberProfileRow profile = report.getReporter() != null
+                ? reporterProfiles.get(report.getReporter().getId())
+                : null;
+        return BackofficeReportResponseDTO.from(report, profile != null ? profile.resolveName() : null);
     }
 
     @Override

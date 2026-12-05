@@ -61,12 +61,11 @@ public class CommonAuthAdapter implements RealmAuthAdapter {
 
     @Override
     public Member loadMember(String email) {
-        Member member = commonAuthRepository
+        CommonAuth commonAuth = commonAuthRepository
                 .findByEmail(email)
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER))
-                .getMember();
+                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+        Member member = commonAuth.getMember();
 
-        CommonAuth commonAuth = member.getCommonAuth();
         commonAuth.recordLogin(LocalDateTime.now());
         commonAuthRepository.save(commonAuth);
 
@@ -90,7 +89,6 @@ public class CommonAuthAdapter implements RealmAuthAdapter {
                 .lastLoginAt(LocalDateTime.now())
                 .build();
         commonAuthRepository.save(commonAuth);
-        member.linkCommonAuth(commonAuth);
     }
 
     @Override
