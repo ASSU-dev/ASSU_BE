@@ -2,6 +2,7 @@ package com.assu.server.domain.student.service;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -191,9 +192,10 @@ class StudentServiceImplTest {
         when(studentRepository.findByIdForUpdate(STUDENT_ID)).thenReturn(Optional.of(student));
 
         // 2. When
-        studentService.addStampIfNotStampedToday(STUDENT_ID);
+        boolean isStamped = studentService.addStampIfNotStampedToday(STUDENT_ID);
 
         // 3. Then
+        assertTrue(isStamped);
         assertEquals(4, student.getStamp());
         assertTrue(student.isStampedToday());
     }
@@ -211,9 +213,10 @@ class StudentServiceImplTest {
         when(studentRepository.findByIdForUpdate(STUDENT_ID)).thenReturn(Optional.of(student));
 
         // 2. When
-        assertDoesNotThrow(() -> studentService.addStampIfNotStampedToday(STUDENT_ID));
+        boolean isStamped = assertDoesNotThrow(() -> studentService.addStampIfNotStampedToday(STUDENT_ID));
 
         // 3. Then
+        assertFalse(isStamped);
         assertEquals(4, student.getStamp());
         verify(stampEventApplicantRepository, never()).save(any());
     }
@@ -230,9 +233,10 @@ class StudentServiceImplTest {
         when(studentRepository.findByIdForUpdate(STUDENT_ID)).thenReturn(Optional.of(student));
 
         // 2. When
-        studentService.addStampIfNotStampedToday(STUDENT_ID);
+        boolean isStamped = studentService.addStampIfNotStampedToday(STUDENT_ID);
 
         // 3. Then
+        assertTrue(isStamped);
         assertEquals(0, student.getStamp());
         verify(stampEventApplicantRepository, times(1)).save(any());
         verify(notificationCommandService, times(1)).sendStamp(STUDENT_ID);

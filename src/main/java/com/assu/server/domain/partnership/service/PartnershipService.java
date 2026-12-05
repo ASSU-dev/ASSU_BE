@@ -12,6 +12,7 @@ import com.assu.server.domain.partnership.dto.PartnershipDraftResponseDTO;
 import com.assu.server.domain.partnership.dto.PartnershipFinalRequestDTO;
 import com.assu.server.domain.partnership.dto.PartnershipStatusUpdateRequestDTO;
 import com.assu.server.domain.partnership.dto.PartnershipStatusUpdateResponseDTO;
+import com.assu.server.domain.partnership.dto.PartnershipUsageResponseDTO;
 import com.assu.server.domain.partnership.dto.SuspendedPaperResponseDTO;
 import com.assu.server.domain.partnership.dto.WritePartnershipRequestDTO;
 import com.assu.server.domain.partnership.dto.WritePartnershipResponseDTO;
@@ -24,7 +25,7 @@ public interface PartnershipService {
 
     WritePartnershipResponseDTO updatePartnership(WritePartnershipRequestDTO request, Long memberId, UserRole role);
 
-    void recordPartnershipUsage(PartnershipFinalRequestDTO dto, Member member);
+    PartnershipUsageResponseDTO recordPartnershipUsage(PartnershipFinalRequestDTO dto, Member member);
 
     Page<WritePartnershipResponseDTO> listPartnershipsForAdmin(Pageable pageable, Long adminId);
 

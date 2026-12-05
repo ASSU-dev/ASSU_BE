@@ -204,7 +204,6 @@ public enum SwaggerErrorCodes {
             ErrorStatus.NO_SUCH_CONTENT,
             ErrorStatus.NO_SUCH_STORE,
             ErrorStatus.NO_SUCH_STUDENT,
-            ErrorStatus.STAMP_ALREADY_APPLIED_TODAY,
             ErrorStatus.USAGE_CERTIFICATION_REQUIRED)),
     PARTNERSHIP_CREATE_DRAFT(Set.of(ErrorStatus.NO_SUCH_ADMIN, ErrorStatus.NO_SUCH_PARTNER, ErrorStatus.NO_SUCH_STORE)),
     PARTNERSHIP_CREATE_MANUAL(

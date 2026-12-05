@@ -285,16 +285,17 @@ public class StudentServiceImpl implements StudentService {
 
     @Override
     @Transactional
-    public void addStampIfNotStampedToday(Long memberId) {
+    public boolean addStampIfNotStampedToday(Long memberId) {
         Student student = studentRepository
                 .findByIdForUpdate(memberId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_STUDENT));
 
         if (student.isStampedToday()) {
-            return;
+            return false;
         }
 
         applyStamp(student);
+        return true;
     }
 
     private StudentResponseDTO.CheckStampResponseDTO applyStamp(Student student) {

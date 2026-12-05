@@ -26,7 +26,7 @@ public interface StudentService {
 
     StudentResponseDTO.CheckStampResponseDTO addStamp(Long id);
 
-    void addStampIfNotStampedToday(Long id);
+    boolean addStampIfNotStampedToday(Long id);
 
     StudentProfileResponseDTO getStudentProfile(Long memberId);
 
