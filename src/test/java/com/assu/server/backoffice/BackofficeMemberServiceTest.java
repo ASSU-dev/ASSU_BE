@@ -3,7 +3,6 @@ package com.assu.server.backoffice;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.service.WithdrawalService;
 import com.assu.server.domain.backoffice.dto.BackofficeMemberSummaryDTO;
 import com.assu.server.domain.backoffice.service.BackofficeMemberService;
@@ -20,6 +19,7 @@ import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
+import com.assu.server.global.exception.GeneralException;
 import com.assu.server.support.CommonMockConfig;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
@@ -94,8 +94,8 @@ class BackofficeMemberServiceTest {
                 .build());
 
         assertThatThrownBy(() -> backofficeMemberService.forceWithdrawMember(member.getId()))
-                .isInstanceOf(CustomAuthException.class)
-                .extracting(ex -> ((CustomAuthException) ex).getCode())
+                .isInstanceOf(GeneralException.class)
+                .extracting(ex -> ((GeneralException) ex).getCode())
                 .isEqualTo(ErrorStatus.CANNOT_WITHDRAW_BACKOFFICE_MEMBER);
     }
 
@@ -131,8 +131,8 @@ class BackofficeMemberServiceTest {
         Member member = createPartnerMember(ActivationStatus.ACTIVE);
 
         assertThatThrownBy(() -> backofficeMemberService.approveMember(member.getId()))
-                .isInstanceOf(CustomAuthException.class)
-                .extracting(ex -> ((CustomAuthException) ex).getCode())
+                .isInstanceOf(GeneralException.class)
+                .extracting(ex -> ((GeneralException) ex).getCode())
                 .isEqualTo(ErrorStatus.MEMBER_NOT_PENDING_APPROVAL);
     }
 
