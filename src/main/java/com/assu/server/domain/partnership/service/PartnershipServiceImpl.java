@@ -68,7 +68,7 @@ public class PartnershipServiceImpl implements PartnershipService {
 
     @Override
     @Transactional
-    public void recordPartnershipUsage(PartnershipFinalRequestDTO dto, Member member) {
+    public PartnershipUsageResponseDTO recordPartnershipUsage(PartnershipFinalRequestDTO dto, Member member) {
         PaperContent content = contentRepository.findById(dto.contentId()).orElseThrow(
             () -> new GeneralException(ErrorStatus.NO_SUCH_CONTENT)
         );
@@ -84,22 +84,26 @@ public class PartnershipServiceImpl implements PartnershipService {
         List<Long> participantIds = certificationService.claimCertifiedParticipants(
             member.getId(), dto.storeId(), dto.sessionId(), dto.userIds());
         if (participantIds.isEmpty()) {
-            return;
+            return PartnershipUsageResponseDTO.of(false);
         }
 
         List<Student> studentsToUpdate = studentRepository.findAllById(participantIds);
 
-        List<PartnershipUsage> usages = studentsToUpdate.stream()
-            .map(student -> {
-                studentService.addStampIfNotStampedToday(student.getId());
-                return dto.toPartnershipUsage(student, paper.getId());
-            })
-            .collect(Collectors.toList());
+        boolean isRequesterStamped = false;
+        List<PartnershipUsage> usages = new ArrayList<>();
+        for (Student student : studentsToUpdate) {
+            boolean isStamped = studentService.addStampIfNotStampedToday(student.getId());
+            if (student.getId().equals(member.getId())) {
+                isRequesterStamped = isStamped;
+            }
+            usages.add(dto.toPartnershipUsage(student, paper.getId()));
+        }
 
         partnershipUsageRepository.saveAll(usages);
         Partner partner = store.getPartner();
         Long partnerId = partner.getId();
         notificationService.sendOrder(partnerId, 0L, dto.tableNumber(), dto.partnershipContent());
+        return PartnershipUsageResponseDTO.of(isRequesterStamped);
     }
 
     @Override

@@ -41,6 +41,7 @@ import com.assu.server.domain.partnership.dto.PartnershipDraftResponseDTO;
 import com.assu.server.domain.partnership.dto.PartnershipFinalRequestDTO;
 import com.assu.server.domain.partnership.dto.PartnershipStatusUpdateRequestDTO;
 import com.assu.server.domain.partnership.dto.PartnershipStatusUpdateResponseDTO;
+import com.assu.server.domain.partnership.dto.PartnershipUsageResponseDTO;
 import com.assu.server.domain.partnership.dto.WritePartnershipRequestDTO;
 import com.assu.server.domain.partnership.entity.Paper;
 import com.assu.server.domain.partnership.entity.PaperContent;
@@ -214,6 +215,47 @@ class PartnershipServiceImplTest {
 	}
 
 	@Test
+	void recordPartnershipUsage_whenRequesterStamped_thenStampAppliedIsTrue() {
+		// given
+		givenContentOfStore(500L);
+		givenStore();
+		when(certificationService.claimCertifiedParticipants(1L, 500L, null, List.of(1L, 2L)))
+			.thenReturn(List.of(1L, 2L));
+		when(studentRepository.findAllById(List.of(1L, 2L)))
+			.thenReturn(List.of(Student.builder().id(1L).build(), Student.builder().id(2L).build()));
+		when(studentService.addStampIfNotStampedToday(1L)).thenReturn(true);
+		when(studentService.addStampIfNotStampedToday(2L)).thenReturn(false);
+
+		// when
+		PartnershipUsageResponseDTO response =
+			partnershipService.recordPartnershipUsage(usageRequest(List.of(1L, 2L), null), requester());
+
+		// then
+		assertTrue(response.stampApplied());
+	}
+
+	@Test
+	void recordPartnershipUsage_whenOnlyCompanionStamped_thenStampAppliedIsFalse() {
+		// given
+		givenContentOfStore(500L);
+		givenStore();
+		when(certificationService.claimCertifiedParticipants(1L, 500L, null, List.of(1L, 2L)))
+			.thenReturn(List.of(1L, 2L));
+		when(studentRepository.findAllById(List.of(1L, 2L)))
+			.thenReturn(List.of(Student.builder().id(1L).build(), Student.builder().id(2L).build()));
+		when(studentService.addStampIfNotStampedToday(1L)).thenReturn(false);
+		when(studentService.addStampIfNotStampedToday(2L)).thenReturn(true);
+
+		// when
+		PartnershipUsageResponseDTO response =
+			partnershipService.recordPartnershipUsage(usageRequest(List.of(1L, 2L), null), requester());
+
+		// then
+		assertFalse(response.stampApplied());
+		verify(partnershipUsageRepository, times(1)).saveAll(any());
+	}
+
+	@Test
 	void recordPartnershipUsage_whenSessionIdGiven_thenPassesSessionIdToCertificationClaim() {
 		// given
 		givenContentOfStore(500L);
@@ -237,9 +279,11 @@ class PartnershipServiceImplTest {
 		when(certificationService.claimCertifiedParticipants(1L, 500L, null, List.of(1L, 2L))).thenReturn(List.of());
 
 		// when
-		partnershipService.recordPartnershipUsage(usageRequest(List.of(1L, 2L), null), requester());
+		PartnershipUsageResponseDTO response =
+			partnershipService.recordPartnershipUsage(usageRequest(List.of(1L, 2L), null), requester());
 
 		// then
+		assertFalse(response.stampApplied());
 		verify(studentService, never()).addStampIfNotStampedToday(any());
 		verify(partnershipUsageRepository, never()).saveAll(any());
 		verify(notificationService, never()).sendOrder(any(), any(), any(), any());

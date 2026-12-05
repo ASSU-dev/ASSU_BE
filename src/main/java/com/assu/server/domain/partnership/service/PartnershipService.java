@@ -13,7 +13,7 @@ public interface PartnershipService {
 
     WritePartnershipResponseDTO updatePartnership(WritePartnershipRequestDTO request, Long memberId, UserRole role);
 
-    void recordPartnershipUsage(PartnershipFinalRequestDTO dto, Member member);
+    PartnershipUsageResponseDTO recordPartnershipUsage(PartnershipFinalRequestDTO dto, Member member);
 
     Page<WritePartnershipResponseDTO> listPartnershipsForAdmin(Pageable pageable, Long adminId);
     Page<WritePartnershipResponseDTO> listPartnershipsForPartner(Pageable pageable, Long partnerId);
