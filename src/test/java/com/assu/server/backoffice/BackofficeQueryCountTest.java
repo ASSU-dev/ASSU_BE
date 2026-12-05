@@ -142,6 +142,8 @@ class BackofficeQueryCountTest {
         Store tiedFirst = persistStore(80_000, false);
         Store tiedSecond = persistStore(80_000, false);
         Store fifth = persistStore(70_000, false);
+        Store sixth = persistStore(60_000, false);
+        Store suspended = persistStore(200_000, false, ActivationStatus.SUSPEND);
         Paper paper = persistPaper(best);
         persistContent(paper, "1만원 이상", "음료");
         persistContent(paper, "2만원 이상", "안주");
@@ -156,14 +158,16 @@ class BackofficeQueryCountTest {
         assertThat(result.featuredRecommendation().discountContent()).isEqualTo("2만원 이상 안주");
         assertThat(result.curationLists().get(0).stores())
                 .extracting(BackofficeHomeAutoRecommendResponseDTO.AutoStoreDTO::storeId)
-                .containsExactly(withdrawn.getId(), tiedFirst.getId());
+                .containsExactly(tiedFirst.getId(), tiedSecond.getId());
         assertThat(result.curationLists().get(0).stores().get(0).discountContent())
-                .isEqualTo("탈퇴 업체 혜택");
+                .isEqualTo("제휴 혜택 제공");
         assertThat(result.curationLists().get(1).stores())
                 .extracting(BackofficeHomeAutoRecommendResponseDTO.AutoStoreDTO::storeId)
-                .containsExactly(tiedSecond.getId(), fifth.getId());
-        assertThat(result.curationLists().get(1).stores().get(0).discountContent())
-                .isEqualTo("제휴 혜택 제공");
+                .containsExactly(fifth.getId(), sixth.getId());
+        assertThat(result.curationLists())
+                .flatExtracting(BackofficeHomeAutoRecommendResponseDTO.AutoGroupDTO::stores)
+                .extracting(BackofficeHomeAutoRecommendResponseDTO.AutoStoreDTO::storeId)
+                .doesNotContain(withdrawn.getId(), suspended.getId());
     }
 
     private PageRequest firstPage() {
@@ -198,12 +202,16 @@ class BackofficeQueryCountTest {
     }
 
     private Store persistStore(Integer rate, boolean partnerWithdrawn) {
+        return persistStore(rate, partnerWithdrawn, ActivationStatus.ACTIVE);
+    }
+
+    private Store persistStore(Integer rate, boolean partnerWithdrawn, ActivationStatus storeStatus) {
         sequence++;
         Store store = Store.builder()
                 .partner(persistPartner(false, partnerWithdrawn))
                 .name("가게" + sequence)
                 .rate(rate)
-                .isActivate(ActivationStatus.ACTIVE)
+                .isActivate(storeStatus)
                 .build();
         em.persist(store);
         return store;

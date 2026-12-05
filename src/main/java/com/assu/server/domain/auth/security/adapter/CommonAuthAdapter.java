@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -37,7 +38,8 @@ public class CommonAuthAdapter implements RealmAuthAdapter {
         // 이메일·학번은 개인정보라 로그에 남기지 않는다. 요청 단위 추적은 reqId로 한다
         CommonAuth ca = commonAuthRepository.findByEmail(email).orElseThrow(() -> {
             log.debug("[AUTH_CHAIN] stage=adapter-load realm=COMMON result=not-found");
-            return new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER);
+            // 가입 여부가 드러나지 않도록 Spring Security가 비밀번호 오류와 같은 응답으로 바꾸는 예외를 던진다
+            return new UsernameNotFoundException("User not found");
         });
         log.debug(
                 "[AUTH_CHAIN] stage=adapter-load realm=COMMON result=found status={}",

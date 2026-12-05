@@ -2,7 +2,7 @@ name: CD prod - ArgoCD GitOps (K3S)
 
 # prod 환경 K3S 배포 (ArgoCD GitOps).
 # 트리거 브랜치: main
-# 동작: 이미지 빌드/푸시 -> ASSU_BE_manifest 의 prod/deployment.yml 이미지 태그 갱신 커밋.
+# 동작: 이미지 빌드/푸시 -> ASSU_BE_manifest 의 prod/deployment.yml 이미지 태그 갱신 커밋 -> v.N 태그와 GitHub Release 생성.
 #       ArgoCD 가 변경을 감지해 prod 클러스터에 자동 동기화.
 
 on:
@@ -44,6 +44,7 @@ jobs:
             --platform linux/amd64 \
             --push \
             --file Dockerfile \
+            --build-arg CONFIG_PROFILE=prod \
             --tag ${{ secrets.DOCKERHUB_USERNAME }}/assu-app:${{ github.sha }} \
             --tag ${{ secrets.DOCKERHUB_USERNAME }}/assu-app:latest \
             --cache-from type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/assu-app:buildcache-prod \
@@ -99,3 +100,37 @@ jobs:
                -X POST \
                -d "{\"content\": \"$MESSAGE\"}" \
                ${{ secrets.DISCORD_WEBHOOK_URL }} || true
+
+  release:
+    needs: build-and-deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Create GitHub Release
+        run: |
+          TAGS=$(gh api "repos/${REPO}/tags" --paginate --jq '.[] | select(.name | test("^v\\.[0-9]+$")) | "\(.name) \(.commit.sha)"')
+
+          if echo "$TAGS" | grep -q " ${SHA}$"; then
+            echo "이미 태그가 있는 커밋입니다: $(echo "$TAGS" | grep " ${SHA}$" | cut -d' ' -f1)"
+            exit 0
+          fi
+
+          LAST=$(echo "$TAGS" | cut -d' ' -f1 | sed 's/^v\.//' | sort -n | tail -1)
+          if [ -z "$LAST" ]; then
+            echo "::error::기준이 될 v.N 태그가 없습니다."
+            exit 1
+          fi
+          NEXT="v.$((LAST + 1))"
+
+          gh release create "$NEXT" \
+            --repo "$REPO" \
+            --target "$SHA" \
+            --title "$NEXT" \
+            --generate-notes \
+            --notes-start-tag "v.${LAST}"
+          echo "Release ${NEXT} 생성 (이전 태그 v.${LAST})"

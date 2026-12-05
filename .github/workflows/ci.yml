@@ -4,7 +4,7 @@ on:
   push:
     branches: [ develop, develop-ios-reject ]
   pull_request:
-    branches: [ develop, develop-ios-reject ]
+    branches: [ develop, develop-ios-reject, main ]
 
 jobs:
   ci:

@@ -375,8 +375,8 @@ public class StudentServiceImpl implements StudentService {
         String studentName = (student.getName() != null && !student.getName().isBlank()) ? student.getName() : "학생";
 
         if (curation == null) {
-            List<Store> activeStores = storeRepository.findTopRatedExcludingWithdrawnPartner(
-                    PageRequest.of(0, HOME_RECOMMEND_STORE_COUNT));
+            List<Store> activeStores =
+                    storeRepository.findTopRatedRecommendable(PageRequest.of(0, HOME_RECOMMEND_STORE_COUNT));
             Map<Long, String> discountByStoreId = resolveStoreDiscountDescriptions(
                     activeStores.stream().map(Store::getId).toList());
 
