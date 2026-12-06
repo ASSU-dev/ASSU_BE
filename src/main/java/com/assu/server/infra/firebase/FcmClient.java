@@ -3,12 +3,17 @@ package com.assu.server.infra.firebase;
 import com.assu.server.domain.deviceToken.entity.DeviceToken;
 import com.assu.server.domain.deviceToken.repository.DeviceTokenRepository;
 import com.assu.server.domain.deviceToken.service.DeviceTokenService;
+import com.assu.server.domain.notification.entity.enums.NotificationType;
 import com.google.api.core.ApiFuture;
 import com.google.firebase.messaging.AndroidConfig;
+import com.google.firebase.messaging.AndroidNotification;
+import com.google.firebase.messaging.ApnsConfig;
+import com.google.firebase.messaging.Aps;
 import com.google.firebase.messaging.BatchResponse;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingException;
 import com.google.firebase.messaging.MessagingErrorCode;
+import com.google.firebase.messaging.Notification;
 import com.google.firebase.messaging.SendResponse;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -62,11 +67,14 @@ public class FcmClient {
         String deeplink = data != null ? data.getOrDefault("deeplink", "") : "";
         String notificationId = data != null ? data.getOrDefault("notificationId", "") : "";
 
+        PushTier tier = PushTier.of(type);
+
         com.google.firebase.messaging.MulticastMessage msg = com.google.firebase.messaging.MulticastMessage.builder()
                 .addAllTokens(tokens)
-                .setAndroidConfig(AndroidConfig.builder()
-                        .setPriority(AndroidConfig.Priority.HIGH)
-                        .build())
+                .setNotification(
+                        Notification.builder().setTitle(_title).setBody(_body).build())
+                .setAndroidConfig(tier.androidConfig())
+                .setApnsConfig(tier.apnsConfig())
                 .putData("title", _title)
                 .putData("body", _body)
                 .putData("type", type)
@@ -161,6 +169,66 @@ public class FcmClient {
         Throwable r = t;
         while (r.getCause() != null) r = r.getCause();
         return r.getClass().getName() + ": " + r.getMessage();
+    }
+
+    // iOS는 notification 필드가 없으면 표시하지 않고, Android 채널은 앱이 같은 ID로 생성해야 중요도가 적용된다.
+    enum PushTier {
+        URGENT(AndroidConfig.Priority.HIGH, "chat", "10", "active", true),
+        NORMAL(AndroidConfig.Priority.NORMAL, "default", "5", "active", true),
+        MARKETING(AndroidConfig.Priority.NORMAL, "marketing", "5", "passive", false);
+
+        private final AndroidConfig.Priority androidPriority;
+        private final String channelId;
+        private final String apnsPriority;
+        private final String interruptionLevel;
+        private final boolean withSound;
+
+        PushTier(
+                AndroidConfig.Priority androidPriority,
+                String channelId,
+                String apnsPriority,
+                String interruptionLevel,
+                boolean withSound) {
+            this.androidPriority = androidPriority;
+            this.channelId = channelId;
+            this.apnsPriority = apnsPriority;
+            this.interruptionLevel = interruptionLevel;
+            this.withSound = withSound;
+        }
+
+        static PushTier of(String type) {
+            NotificationType notificationType;
+            try {
+                notificationType = NotificationType.valueOf(type);
+            } catch (IllegalArgumentException | NullPointerException e) {
+                return NORMAL;
+            }
+            return switch (notificationType) {
+                case CHAT, ORDER -> URGENT;
+                case BACKOFFICE -> MARKETING;
+                default -> NORMAL;
+            };
+        }
+
+        AndroidConfig androidConfig() {
+            return AndroidConfig.builder()
+                    .setPriority(androidPriority)
+                    .setNotification(AndroidNotification.builder()
+                            .setChannelId(channelId)
+                            .build())
+                    .build();
+        }
+
+        ApnsConfig apnsConfig() {
+            Aps.Builder aps = Aps.builder().putCustomData("interruption-level", interruptionLevel);
+            if (withSound) {
+                aps.setSound("default");
+            }
+            return ApnsConfig.builder()
+                    .putHeader("apns-priority", apnsPriority)
+                    .setAps(aps.build())
+                    .build();
+        }
     }
 
     public record FcmResult(int successCount, int failureCount, int retryableFailureCount, List<String> invalidTokens) {
