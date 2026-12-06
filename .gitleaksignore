@@ -1,0 +1,6 @@
+gitleaks	Scan git history	2026-12-06T06:40:18.1094963Z Fingerprint: d4d1af14f9bda3230e3f07b8c0cc5742d48428c7:src/test/java/com/assu/server/support/CommonMockConfig.java:generic-api-key:57
+gitleaks	Scan git history	2026-12-06T06:40:18.1360967Z Fingerprint: 87333ba6bfe27044b6c39f4a2345c4c940932c48:src/test/java/com/assu/server/backoffice/BackofficeSecurityIntegrationTest.java:generic-api-key:272
+gitleaks	Scan git history	2026-12-06T06:40:18.1502830Z Fingerprint: 08d31e95bd5205be468b2237f24eea8813d306f4:src/test/resources/application-test.yml:generic-api-key:20
+gitleaks	Scan git history	2026-12-06T06:40:18.2394457Z Fingerprint: d0b47b71db32d564f92e56fab77f506a2354a92f:src/test/resources/application-test.yml:generic-api-key:27
+gitleaks	Scan git history	2026-12-06T06:40:18.2580735Z Fingerprint: 6b4e04059b0c6514d234e759455e4edd4e73f1b6:src/test/resources/application-test.yml:generic-api-key:18
+gitleaks	Scan git history	2026-12-06T06:40:18.2676972Z Fingerprint: 7662c29797cf34e2c40be118066d2c3113256a6c:src/test/resources/application-test.yml:generic-api-key:18
