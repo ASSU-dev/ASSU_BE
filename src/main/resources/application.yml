@@ -37,6 +37,8 @@ spring:
         default_batch_fetch_size: 100
         highlight_sql: false
         log_slow_query: 1000
+        session_factory:
+          statement_inspector: com.assu.server.global.config.ApiStatementInspector
         query:
           in_clause_parameter_padding: true
           fail_on_pagination_over_collection_fetch: true
