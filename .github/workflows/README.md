@@ -11,6 +11,7 @@ ASSU 서버 repo 의 GitHub Actions 워크플로우는 **환경(dev / prod)** �
 ├── cd-dev-argocd.yml               # dev  → ArgoCD GitOps (활성, K3S 노드 분리 완료 후 전환)
 ├── sprint-closing.yml              # 매주 월 10:00 KST [Deploy] v.N PR 생성·갱신 + Discord 알림 (PROJECT_TOKEN, SPRINT_DISCORD_WEBHOOK_URL)
 ├── sprint-rollover.yml             # 매주 화 00:00 KST 스프린트 생성 + 미완료 카드 이동 (PROJECT_TOKEN)
+├── secret-scan.yml                 # develop·main push, PR 시 gitleaks 로 전체 git 이력의 비밀값 검사
 └── unused/                         # 비활성화 보관
     ├── cd-prod-docker.yml          # prod 의 legacy 경로 (ArgoCD 안정화 전까지 rollback 용)
     └── cd-dev-docker.yml           # dev 의 legacy 경로 (기존 TEST EC2, ArgoCD 안정화 전까지 rollback 용)
