@@ -136,6 +136,12 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
         sendIfEnabled(receiverId, NotificationType.STAMP, null, Map.of());
     }
 
+    // 수신 동의·설정 여부는 발송 대상 조회 단계에서 이미 걸러진다
+    @Override
+    public void sendRecommendation(Long receiverId, Long storeId, String title, String body) {
+        createAndQueue(receiverId, NotificationType.RECOMMENDATION, storeId, Map.of("title", title, "body", body));
+    }
+
     // Helper methods
     private Notification createNotification(Member member, NotificationType type, Long refId, Map<String, Object> ctx) {
         String deeplink = refId != null
@@ -146,19 +152,20 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
                 .receiver(member)
                 .type(type)
                 .refId(refId)
-                .title(getTitle(type))
+                .title(getTitle(type, ctx))
                 .messagePreview(getPreview(type, ctx))
                 .deeplink(deeplink)
                 .build();
     }
 
-    private String getTitle(NotificationType type) {
+    private String getTitle(NotificationType type, Map<String, Object> ctx) {
         return switch (type) {
             case CHAT -> "새 메시지";
             case ORDER -> "주문 알림";
             case PARTNER_SUGGESTION -> "제휴 건의";
             case PARTNER_PROPOSAL -> "제휴 제안";
             case STAMP -> "스탬프 10개 달성! 이벤트 응모 완료 🎁";
+            case RECOMMENDATION -> String.valueOf(ctx.get("title"));
             default -> "알림";
         };
     }
@@ -170,6 +177,7 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
             case PARTNER_SUGGESTION -> "새로운 제휴 건의가 도착했습니다";
             case PARTNER_PROPOSAL -> ctx.get("partner_name") + "에서 제휴 제안";
             case STAMP -> "스탬프 10개가 적립되어 기프티콘 증정 이벤트에 자동으로 응모되었어요.";
+            case RECOMMENDATION -> String.valueOf(ctx.get("body"));
             default -> "새로운 알림";
         };
     }
@@ -235,7 +243,7 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
                         NotificationType.PARTNER_SUGGESTION,
                         NotificationType.PARTNER_PROPOSAL);
             case PARTNER -> EnumSet.of(NotificationType.PARTNER_ALL, NotificationType.CHAT, NotificationType.ORDER);
-            case STUDENT -> EnumSet.of(NotificationType.STAMP);
+            case STUDENT -> EnumSet.of(NotificationType.STAMP, NotificationType.RECOMMENDATION);
             case BACKOFFICE -> EnumSet.noneOf(NotificationType.class);
         };
 

@@ -89,7 +89,7 @@ public class NotificationController {
                             + "- 그룹 토글 기능을 지원합니다.\n\n"
                             + "**Path Variable:**\n"
                             + "- `type` (NotificationType, required): 알림 유형\n"
-                            + "  - 개별 유형: CHAT, PARTNER_SUGGESTION, PARTNER_PROPOSAL, ORDER, STAMP\n"
+                            + "  - 개별 유형: CHAT, PARTNER_SUGGESTION, PARTNER_PROPOSAL, ORDER, STAMP, RECOMMENDATION\n"
                             + "  - 그룹 유형: PARTNER_ALL (CHAT + ORDER), ADMIN_ALL (CHAT + PARTNER_SUGGESTION + PARTNER_PROPOSAL)\n\n"
                             + "**Response:**\n"
                             + "- 성공 시 200(OK)와 변경된 알림 설정 상태 반환\n"

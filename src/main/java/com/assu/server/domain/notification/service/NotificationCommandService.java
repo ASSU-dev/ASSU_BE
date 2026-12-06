@@ -23,4 +23,6 @@ public interface NotificationCommandService {
     void sendPartnerProposal(Long receiverId, Long proposalId, String partnerName);
 
     void sendStamp(Long receiverId);
+
+    void sendRecommendation(Long receiverId, Long storeId, String title, String body);
 }

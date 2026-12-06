@@ -83,7 +83,7 @@ public class NotificationQueryServiceImpl implements NotificationQueryService {
                 EnumSet.of(
                         NotificationType.CHAT, NotificationType.PARTNER_SUGGESTION, NotificationType.PARTNER_PROPOSAL);
             case PARTNER -> EnumSet.of(NotificationType.CHAT, NotificationType.ORDER);
-            case STUDENT -> EnumSet.of(NotificationType.STAMP);
+            case STUDENT -> EnumSet.of(NotificationType.STAMP, NotificationType.RECOMMENDATION);
             case BACKOFFICE -> EnumSet.noneOf(NotificationType.class);
         };
     }

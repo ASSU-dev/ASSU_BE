@@ -17,13 +17,16 @@ import com.assu.server.domain.common.entity.enums.Major;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
+import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.student.entity.Student;
 import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
@@ -33,12 +36,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 // BCrypt·외부 호출 동안 DB 커넥션을 잡지 않도록 클래스 레벨 트랜잭션을 두지 않고 필요한 구간만 트랜잭션으로 감싼다
+@Slf4j
 @RequiredArgsConstructor
 public class LoginServiceImpl implements LoginService {
 
     private final AuthenticationManager authenticationManager;
     private final JwtUtil jwtUtil;
     private final StudentRepository studentRepository;
+    private final MemberRepository memberRepository;
     private final UserBasicInfoReader userBasicInfoReader;
     private final MeterRegistry meterRegistry;
     private final LoginAttemptLimiter loginAttemptLimiter;
@@ -131,6 +136,7 @@ public class LoginServiceImpl implements LoginService {
                 authResponse.yearSemester());
 
         studentRepository.save(student);
+        member.recordActivity(LocalDateTime.now());
 
         // 3) 토큰 발급
         TokensDTO tokens = jwtUtil.issueTokens(
@@ -175,7 +181,19 @@ public class LoginServiceImpl implements LoginService {
                         .get("userId"))
                 .longValue();
 
+        recordActivity(memberId);
+
         return RefreshResponseDTO.from(memberId, rotated);
+    }
+
+    // 접속 시각 기록 실패가 이미 회전된 토큰 응답을 막지 않도록 예외를 삼킨다
+    private void recordActivity(Long memberId) {
+        try {
+            transactionTemplate.executeWithoutResult(
+                    status -> memberRepository.updateLastActiveAt(memberId, LocalDateTime.now()));
+        } catch (RuntimeException e) {
+            log.warn("[Auth] 접속 시각 기록 실패 memberId={}", memberId, e);
+        }
     }
 
     private EnrollmentStatus parseEnrollmentStatus(String status) {

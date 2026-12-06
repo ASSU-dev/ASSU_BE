@@ -1,7 +1,10 @@
 package com.assu.server.domain.student.repository;
 
+import com.assu.server.domain.notification.entity.enums.NotificationType;
 import com.assu.server.domain.store.entity.enums.StoreCategory;
+import com.assu.server.domain.student.dto.RecommendationCandidateDTO;
 import com.assu.server.domain.student.entity.UserPaper;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
@@ -93,4 +96,39 @@ public interface UserPaperRepository extends JpaRepository<UserPaper, Long> {
         WHERE up.student.id = :studentId
     """)
     List<UserPaper> findByStudentId(@Param("studentId") Long studentId);
+
+    @Query("""
+        SELECT DISTINCT new com.assu.server.domain.student.dto.RecommendationCandidateDTO(m.id, s.id, s.name)
+        FROM UserPaper up
+        JOIN up.student st
+        JOIN st.member m
+        JOIN up.paper p
+        JOIN p.store s
+        WHERE p.isActivated = com.assu.server.domain.common.enums.ActivationStatus.ACTIVE
+          AND (:storeCategory IS NULL OR s.storeCategory = :storeCategory)
+          AND m.isMarketingTermAgreed = true
+          AND m.isActivated = com.assu.server.domain.common.enums.ActivationStatus.ACTIVE
+          AND m.deletedAt IS NULL
+          AND m.lastActiveAt >= :activeSince
+          AND NOT EXISTS (
+              SELECT 1 FROM NotificationSetting ns
+              WHERE ns.member = m AND ns.type = :notificationType AND ns.enabled = false
+          )
+          AND (
+              SELECT COUNT(n) FROM Notification n
+              WHERE n.receiver = m AND n.type = :notificationType AND n.createdAt >= :sentSince
+          ) < :dailyLimit
+          AND (
+              SELECT COUNT(n) FROM Notification n
+              WHERE n.receiver = m AND n.type = :notificationType AND n.createdAt >= :weekSince
+          ) < :weeklyLimit
+    """)
+    List<RecommendationCandidateDTO> findRecommendationCandidates(
+            @Param("storeCategory") StoreCategory storeCategory,
+            @Param("notificationType") NotificationType notificationType,
+            @Param("activeSince") LocalDateTime activeSince,
+            @Param("sentSince") LocalDateTime sentSince,
+            @Param("dailyLimit") long dailyLimit,
+            @Param("weekSince") LocalDateTime weekSince,
+            @Param("weeklyLimit") long weeklyLimit);
 }
