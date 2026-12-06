@@ -84,7 +84,7 @@ dependencies {
 	implementation 'com.google.code.gson:gson:2.15.0'
 
 	// S3
-	implementation platform('software.amazon.awssdk:bom:2.59.12')
+	implementation platform('software.amazon.awssdk:bom:2.59.16')
 	implementation 'software.amazon.awssdk:s3'
 	implementation 'software.amazon.awssdk:cloudfront'
 
@@ -112,7 +112,7 @@ dependencies {
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
 	// architecture test
-	testImplementation 'com.tngtech.archunit:archunit-junit5:1.4.2'
+	testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
 	testImplementation 'org.springframework.modulith:spring-modulith-core'
 	testImplementation 'org.springframework.modulith:spring-modulith-docs'
 
