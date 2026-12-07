@@ -2,7 +2,7 @@ name: Sprint Closing
 
 on:
   schedule:
-    - cron: '0 1 * * 1'
+    - cron: '7 1 * * 1'
   workflow_dispatch:
     inputs:
       dry_run:
