@@ -104,9 +104,14 @@ dependencies {
 	// maria db
 	implementation 'org.mariadb.jdbc:mariadb-java-client:4.0.0'
 
+	// flyway (DB schema migration)
+	implementation 'org.flywaydb:flyway-core'
+	implementation 'org.flywaydb:flyway-mysql'
+
 	// spring test
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testImplementation 'org.testcontainers:junit-jupiter'
+	testImplementation 'org.testcontainers:mariadb'
 
 	// junit
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
