@@ -22,6 +22,11 @@ on:
         type: choice
         options: [number, assignee]
         default: number
+      style:
+        description: '메시지 형식'
+        type: choice
+        options: [text, embed]
+        default: text
 
 concurrency:
   group: sprint-closing
@@ -54,6 +59,7 @@ jobs:
               notifyOnly: ${{ inputs.notify_only == true }},
               muteMentions: ${{ inputs.mute_mentions == true }},
               layout: '${{ inputs.layout || 'number' }}',
+              style: '${{ inputs.style || 'text' }}',
               webhookUrl: process.env.SPRINT_DISCORD_WEBHOOK_URL,
               membersJson: process.env.SPRINT_MEMBERS,
             });
