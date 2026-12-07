@@ -23,39 +23,38 @@ import org.testcontainers.utility.DockerImageName;
 @Testcontainers
 class FlywayEmptyDatabaseMigrationTest {
 
-	@Container
-	static final MariaDBContainer<?> MARIADB = new MariaDBContainer<>(DockerImageName.parse("mariadb:11.4"))
-		.withDatabaseName("assu_test")
-		.withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci");
+    @Container
+    static final MariaDBContainer<?> MARIADB = new MariaDBContainer<>(DockerImageName.parse("mariadb:11.4"))
+            .withDatabaseName("assu_test")
+            .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci");
 
-	@DynamicPropertySource
-	static void registerProperties(DynamicPropertyRegistry registry) {
-		registry.add("spring.datasource.url", MARIADB::getJdbcUrl);
-		registry.add("spring.datasource.username", MARIADB::getUsername);
-		registry.add("spring.datasource.password", MARIADB::getPassword);
-		registry.add("spring.datasource.driver-class-name", () -> "org.mariadb.jdbc.Driver");
-		registry.add("spring.flyway.enabled", () -> "true");
-		registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
-	}
+    @DynamicPropertySource
+    static void registerProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", MARIADB::getJdbcUrl);
+        registry.add("spring.datasource.username", MARIADB::getUsername);
+        registry.add("spring.datasource.password", MARIADB::getPassword);
+        registry.add("spring.datasource.driver-class-name", () -> "org.mariadb.jdbc.Driver");
+        registry.add("spring.flyway.enabled", () -> "true");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
+    }
 
-	@Autowired
-	private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
-	@Test
-	void migrate_whenEmptyDatabase_thenBaselineExecutedAndSchemaValid() {
-		// when
-		List<Map<String, Object>> history = jdbcTemplate.queryForList(
-			"SELECT version, type, success FROM flyway_schema_history ORDER BY installed_rank");
-		Integer objectCount = jdbcTemplate.queryForObject(
-			"SELECT COUNT(*) FROM information_schema.tables "
-				+ "WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'",
-			Integer.class);
+    @Test
+    void migrate_whenEmptyDatabase_thenBaselineExecutedAndSchemaValid() {
+        // when
+        List<Map<String, Object>> history = jdbcTemplate.queryForList(
+                "SELECT version, type, success FROM flyway_schema_history ORDER BY installed_rank");
+        Integer objectCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.tables "
+                        + "WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'",
+                Integer.class);
 
-		// then
-		assertThat(history).hasSize(1);
-		assertThat(history.get(0)).containsEntry("version", "20261207231600")
-			.containsEntry("type", "SQL");
-		assertThat(history.get(0).get("success")).isIn(true, 1, 1L);
-		assertThat(objectCount).isEqualTo(41);
-	}
+        // then
+        assertThat(history).hasSize(1);
+        assertThat(history.get(0)).containsEntry("version", "20261207231600").containsEntry("type", "SQL");
+        assertThat(history.get(0).get("success")).isIn(true, 1, 1L);
+        assertThat(objectCount).isEqualTo(41);
+    }
 }
