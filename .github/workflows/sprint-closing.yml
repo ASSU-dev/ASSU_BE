@@ -2,8 +2,8 @@ name: Sprint Closing
 
 on:
   schedule:
-    - cron: '7 1 * * 1'
-    - cron: '50 14 * * 1'
+    - cron: '7 1 * * 2'
+    - cron: '50 14 * * 2'
   push:
     branches: [develop]
   workflow_dispatch:
@@ -53,7 +53,7 @@ jobs:
             await closing({
               github,
               core,
-              mode: '${{ github.event_name == 'push' && 'refresh' || github.event.schedule == '50 14 * * 1' && 'final' || github.event_name == 'schedule' && 'closing' || inputs.mode }}',
+              mode: '${{ github.event_name == 'push' && 'refresh' || github.event.schedule == '50 14 * * 2' && 'final' || github.event_name == 'schedule' && 'closing' || inputs.mode }}',
               dryRun: ${{ inputs.dry_run == true }},
               notifyOnly: ${{ inputs.notify_only == true }},
               muteMentions: ${{ inputs.mute_mentions == true }},

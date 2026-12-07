@@ -4,6 +4,8 @@ const SPRINT_FIELD = '스프린트';
 const STATUS_FIELD = 'Status';
 const DONE_STATUS = 'Done';
 const FIRST_SPRINT_START = '2026-12-01';
+const CADENCE_START = '2026-12-09';
+const CADENCE_FIRST_NUMBER = 2;
 const SPRINT_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -72,8 +74,11 @@ const toDate = (iso) => new Date(`${iso}T00:00:00Z`);
 const toIso = (date) => date.toISOString().slice(0, 10);
 const addDays = (iso, days) => toIso(new Date(toDate(iso).getTime() + days * DAY_MS));
 const sprintNumberOf = (iso) =>
-  Math.floor((toDate(iso) - toDate(FIRST_SPRINT_START)) / (SPRINT_DAYS * DAY_MS)) + 1;
-const sprintStartOf = (number) => addDays(FIRST_SPRINT_START, (number - 1) * SPRINT_DAYS);
+  iso < CADENCE_START
+    ? 1
+    : Math.floor((toDate(iso) - toDate(CADENCE_START)) / (SPRINT_DAYS * DAY_MS)) + CADENCE_FIRST_NUMBER;
+const sprintStartOf = (number) =>
+  number < CADENCE_FIRST_NUMBER ? FIRST_SPRINT_START : addDays(CADENCE_START, (number - CADENCE_FIRST_NUMBER) * SPRINT_DAYS);
 const itemLabel = (item) =>
   item.content?.number ? `#${item.content.number}` : item.content?.title ?? item.id;
 
