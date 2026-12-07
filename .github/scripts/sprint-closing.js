@@ -9,7 +9,8 @@ const HEAD_BRANCH = 'develop';
 const DEPLOY_LABEL = '🚀 deploy';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-const DONE_LIMIT = 15;
+const DONE_LIMIT = 20;
+const BACKLOG_LIMIT = 10;
 const EMBED_LIMIT = 4000;
 const COLOR_DONE = 0x22c55e;
 const COLOR_PENDING = 0xf59e0b;
@@ -28,7 +29,7 @@ const PROJECT_QUERY = `
           pageInfo { hasNextPage endCursor }
           nodes {
             content {
-              ... on Issue { number title url assignees(first: 5) { nodes { login } } }
+              ... on Issue { number title url repository { name } assignees(first: 5) { nodes { login } } }
               ... on PullRequest { number title url assignees(first: 5) { nodes { login } } }
               ... on DraftIssue { title }
             }
@@ -85,19 +86,46 @@ async function loadSprint(github, todayIso) {
     after = project.items.pageInfo.hasNextPage ? project.items.pageInfo.endCursor : null;
   } while (after);
 
+  const sprintIssueNumbers = new Set(
+    items
+      .filter((item) => item.sprint?.startDate && item.content?.repository?.name === REPO)
+      .map((item) => item.content.number),
+  );
   const sprint = (project.field?.configuration.iterations ?? []).find(
     (it) => it.startDate <= todayIso && todayIso < addDays(it.startDate, it.duration),
   );
   if (!sprint) {
-    return { projectUrl: project.url, sprint: null, done: [], notDone: [] };
+    return { projectUrl: project.url, sprintIssueNumbers, sprint: null, done: [], notDone: [] };
   }
   const cards = items.filter((item) => item.sprint?.startDate === sprint.startDate);
   return {
     projectUrl: project.url,
+    sprintIssueNumbers,
     sprint: { ...sprint, endDate: addDays(sprint.startDate, sprint.duration - 1) },
     done: cards.filter((item) => item.status?.name === DONE_STATUS),
     notDone: cards.filter((item) => item.status?.name !== DONE_STATUS),
   };
+}
+
+async function loadBacklog(github, sprintIssueNumbers) {
+  const issues = await github.paginate(github.rest.issues.listForRepo, {
+    owner: OWNER,
+    repo: REPO,
+    state: 'open',
+    sort: 'created',
+    direction: 'asc',
+    per_page: 100,
+  });
+  return issues
+    .filter((issue) => !issue.pull_request && !sprintIssueNumbers.has(issue.number))
+    .map((issue) => ({
+      content: {
+        number: issue.number,
+        title: issue.title,
+        url: issue.html_url,
+        assignees: { nodes: issue.assignees.map(({ login }) => ({ login })) },
+      },
+    }));
 }
 
 async function nextVersion(github) {
@@ -137,36 +165,53 @@ function buildBody({ sprint, done, notDone, projectUrl, aheadBy }) {
 
 const shortDate = (iso) => iso.slice(5).replace('-', '/');
 const byNumber = (a, b) => (a.content?.number ?? 0) - (b.content?.number ?? 0);
-const discordCard = (members, item) => {
-  const names = assigneeNames(members, item);
+const discordCard = (members, item, fallback = '') => {
+  const names = assigneeNames(members, item) || fallback;
   return `- ${cardRef(item)}${cleanTitle(item.content?.title)}${names ? ` / ${names}` : ''}`;
 };
 
-function buildDescription({ done, notDone, members, projectUrl }) {
+function listSection(title, items, limit, toLine) {
+  if (items.length === 0) {
+    return [];
+  }
+  const hidden = items.length - limit;
+  return ['', title, ...items.slice(0, limit).map(toLine), ...(hidden > 0 ? [`외 ${hidden}건`] : [])];
+}
+
+function buildDescription({ done, notDone, backlog, members, projectUrl }) {
   const head = notDone.length
     ? ['**⏳ 미완료** — flag로 끄거나 배포 미루기 협의', ...[...notDone].sort(byNumber).map((item) => discordCard(members, item))]
     : ['**⏳ 미완료** 없음'];
-  const footer = `[스프린트 보드](${projectUrl})`;
+  const footer = ['', `[스프린트 보드](${projectUrl})`];
   const sortedDone = [...done].sort(byNumber);
-  for (let limit = Math.min(DONE_LIMIT, sortedDone.length); limit > 0; limit -= 1) {
-    const hidden = sortedDone.length - limit;
-    const description = [
+  const render = (doneLimit, backlogLimit) =>
+    [
       ...head,
-      '',
-      '**✅ 완료**',
-      ...sortedDone.slice(0, limit).map((item) => discordCard(members, item)),
-      ...(hidden > 0 ? [`외 ${hidden}건`] : []),
-      '',
-      footer,
+      ...listSection('**✅ 완료**', sortedDone, doneLimit, (item) => discordCard(members, item)),
+      ...listSection(
+        `**📥 미결 (스프린트 밖) ${backlog.length}건** — 다음 스프린트 후보`,
+        backlog,
+        backlogLimit,
+        (item) => discordCard(members, item, '담당자 없음'),
+      ),
+      ...footer,
     ].join('\n');
-    if (description.length <= EMBED_LIMIT) {
-      return description;
+
+  let doneLimit = Math.min(DONE_LIMIT, sortedDone.length);
+  let backlogLimit = Math.min(BACKLOG_LIMIT, backlog.length);
+  let description = render(doneLimit, backlogLimit);
+  while (description.length > EMBED_LIMIT && (doneLimit > 0 || backlogLimit > 0)) {
+    if (backlogLimit > 0) {
+      backlogLimit -= 1;
+    } else {
+      doneLimit -= 1;
     }
+    description = render(doneLimit, backlogLimit);
   }
-  return [...head, '', footer].join('\n').slice(0, EMBED_LIMIT);
+  return description.slice(0, EMBED_LIMIT);
 }
 
-function buildDiscordPayload({ sprint, done, notDone, pr, version, aheadBy, members, projectUrl }) {
+function buildDiscordPayload({ sprint, done, notDone, backlog, pr, version, aheadBy, members, projectUrl }) {
   const mentionIds = [...new Set(notDone.flatMap(assigneeLogins))]
     .map((login) => members[login]?.discordId)
     .filter(Boolean);
@@ -179,11 +224,15 @@ function buildDiscordPayload({ sprint, done, notDone, pr, version, aheadBy, memb
           : '🏁 스프린트 종료일',
         url: pr?.html_url,
         color: notDone.length ? COLOR_PENDING : COLOR_DONE,
-        description: buildDescription({ done, notDone, members, projectUrl }),
+        description: buildDescription({ done, notDone, backlog, members, projectUrl }),
         fields: [
           { name: '배포 PR', value: pr ? `[Deploy ${version}](${pr.html_url})` : '없음 (develop = main)', inline: true },
           { name: '커밋', value: `${aheadBy}개`, inline: true },
-          { name: '완료 / 미완료', value: `${done.length} / ${notDone.length}`, inline: true },
+          {
+            name: '완료 / 미완료 / 미결',
+            value: `${done.length} / ${notDone.length} / ${backlog.length}`,
+            inline: true,
+          },
         ],
       },
     ],
@@ -233,8 +282,11 @@ module.exports = async ({
 }) => {
   const todayIso = today ?? toIso(new Date(Date.now() + KST_OFFSET_MS));
   const members = parseMembers(core, membersJson);
-  const { sprint, done, notDone, projectUrl } = await loadSprint(github, todayIso);
-  core.info(`기준일 ${todayIso} → ${sprint ? sprint.title : '진행 중인 스프린트 없음'}, 완료 ${done.length} / 미완료 ${notDone.length}`);
+  const { sprint, done, notDone, projectUrl, sprintIssueNumbers } = await loadSprint(github, todayIso);
+  const backlog = await loadBacklog(github, sprintIssueNumbers);
+  core.info(
+    `기준일 ${todayIso} → ${sprint ? sprint.title : '진행 중인 스프린트 없음'}, 완료 ${done.length} / 미완료 ${notDone.length} / 미결 ${backlog.length}`,
+  );
 
   const { data: compare } = await github.rest.repos.compareCommits({
     owner: OWNER,
@@ -246,7 +298,8 @@ module.exports = async ({
   const version = await nextVersion(github);
   const body = buildBody({ sprint, done, notDone, projectUrl, aheadBy });
   core.info(`develop이 main보다 ${aheadBy}개 앞섬, 다음 버전 ${version}`);
-  const payload = (pr) => buildDiscordPayload({ sprint, done, notDone, pr, version, aheadBy, members, projectUrl });
+  const payload = (pr) =>
+    buildDiscordPayload({ sprint, done, notDone, backlog, pr, version, aheadBy, members, projectUrl });
 
   if (dryRun) {
     core.info(`dry run: PR·Discord 없이 결과만 출력합니다.\n\n[Deploy] ${version}\n${body}`);
