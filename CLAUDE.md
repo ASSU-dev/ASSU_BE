@@ -515,7 +515,7 @@ git worktree add -b hotfix/#390-fix-prod-token-expiry .claude/worktrees/hotfix-3
 
 ## 스프린트 운영
 
-[ASSU BE Sprint](https://github.com/orgs/ASSU-dev/projects/3) 보드에서 **1주 스프린트(화 ~ 월)** 단위로 작업하고 배포한다.
+[ASSU BE Sprint](https://github.com/orgs/ASSU-dev/projects/3) 보드에서 **1주 스프린트(수 ~ 화)** 단위로 작업하고 배포한다. (12/7에 화 ~ 월에서 변경, 전환을 위해 스프린트 1만 12/1 ~ 12/8)
 
 ### 이슈 생성 시 스프린트 등록
 
@@ -534,17 +534,17 @@ git worktree add -b hotfix/#390-fix-prod-token-expiry .claude/worktrees/hotfix-3
 
 - 스프린트 중에는 **develop까지만** 머지한다. main 체리픽은 하지 않는다.
 - FE와 맞춰야 하는 작업은 같은 스프린트 안에 FE도 끝나는 경우에만 develop에 머지한다.
-- 종료일(월)에 develop → main을 한 번에 머지한다. 끝내지 못한 작업은 feature flag로 끄거나, 협의 후 배포를 미룬다.
+- 종료일(화)에 develop → main을 한 번에 머지한다. 끝내지 못한 작업은 feature flag로 끄거나, 협의 후 배포를 미룬다.
 - 긴급 수정은 hotfix (Worktree 절 참고).
 
 ### 자동화 (`.github/workflows/`)
 
 | 워크플로 | 시점 | 하는 일 |
 |---|---|---|
-| `sprint-closing.yml` | 월 10:07 KST | `[Deploy] v.N` PR 생성·갱신, 완료·미완료·미분류 카드 목록, Discord 종료 알림 |
-| `sprint-closing.yml` | 월 23:50 KST | rollover 직전 최종 상태로 Discord 최종 알림 (머지됐으면 배포 완료 표시) |
+| `sprint-closing.yml` | 화 10:07 KST | `[Deploy] v.N` PR 생성·갱신, 완료·미완료·미분류 카드 목록, Discord 종료 알림 |
+| `sprint-closing.yml` | 화 23:50 KST | rollover 직전 최종 상태로 Discord 최종 알림 (머지됐으면 배포 완료 표시) |
 | `sprint-closing.yml` | develop push | 열린 배포 PR 본문만 갱신 (Discord 없음) |
-| `sprint-rollover.yml` | 화 00:07 KST | 현재·다음 스프린트 생성, 지난 스프린트의 미완료 카드를 현재 스프린트로 이동 |
+| `sprint-rollover.yml` | 수 00:07 KST | 현재·다음 스프린트 생성, 지난 스프린트의 미완료 카드를 현재 스프린트로 이동 |
 | `cd-prod-argocd.yml` | main push | prod 배포 후 `v.N` 태그와 Release(자동 릴리스 노트) 생성 |
 
 ---

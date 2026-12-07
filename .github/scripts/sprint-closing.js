@@ -51,7 +51,8 @@ const toIso = (date) => date.toISOString().slice(0, 10);
 const addDays = (iso, days) => toIso(new Date(toDate(iso).getTime() + days * DAY_MS));
 const kstToday = () => toIso(new Date(Date.now() + KST_OFFSET_MS));
 const kstDateOf = (timestamp) => toIso(new Date(new Date(timestamp).getTime() + KST_OFFSET_MS));
-const lastMonday = (iso) => addDays(iso, -((toDate(iso).getUTCDay() + 6) % 7));
+const SPRINT_END_WEEKDAY = 2;
+const lastSprintEnd = (iso) => addDays(iso, -((toDate(iso).getUTCDay() - SPRINT_END_WEEKDAY + 7) % 7));
 const cardLine = ({ content }) =>
   content?.number ? `- #${content.number} ${content.title}` : `- ${content?.title ?? '(제목 없음)'}`;
 
@@ -302,7 +303,7 @@ async function notifyDiscord(core, webhookUrl, payload, muteMentions) {
 }
 
 async function loadState(github, today) {
-  const anchorIso = lastMonday(today ?? kstToday());
+  const anchorIso = lastSprintEnd(today ?? kstToday());
   const sprintState = await loadSprint(github, anchorIso);
   const untriaged = await loadUntriaged(github, sprintState.boardIssueNumbers);
   const { data: compare } = await github.rest.repos.compareCommits({
