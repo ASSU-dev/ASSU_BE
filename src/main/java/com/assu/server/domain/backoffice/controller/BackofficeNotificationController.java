@@ -40,20 +40,21 @@ public class BackofficeNotificationController {
     @ApiErrorCodeExamples(SwaggerErrorCodes.BACKOFFICE_NOTIFICATION_PUSH_SEND)
     @Operation(
             summary = "운영자 수동 푸시 알림 전송 API",
-            description = "# [v1.1 (2026-07-04)]\n" + "- 그룹 또는 특정 사용자에게 자유 메시지 푸시 알림을 전송합니다.\n"
+            description = "# [v1.2 (2026-12-07)]\n" + "- 그룹 또는 특정 사용자에게 자유 메시지 푸시 알림을 전송합니다.\n"
                     + "- `targetType`에 따라 수신자 범위가 결정됩니다.\n\n"
                     + "**Request Body:**\n"
                     + "- `targetType` (required): ALL / STUDENT / ADMIN / PARTNER / INDIVIDUAL\n"
                     + "- `receiverId` (INDIVIDUAL일 때만 필수): 수신자 멤버 ID\n"
                     + "- `title` (required): 푸시 제목\n"
                     + "- `body` (required): 푸시 본문\n"
-                    + "- `deepLink` (optional): 딥링크 URL\n\n"
+                    + "- `deeplinkRoute` (optional): 알림 탭 시 이동할 화면. HOME / NOTIFICATIONS / CHAT_LIST / PARTNERSHIP_SUGGESTIONS / STORE_DETAIL (비우면 HOME)\n"
+                    + "- `deeplinkTargetId` (STORE_DETAIL일 때만 필수): 가게 ID. 다른 화면에 보내면 400\n\n"
                     + "**Response:**\n"
                     + "- 200(OK): 발송 완료\n"
-                    + "- 400(BAD_REQUEST): 필수 파라미터 누락\n"
+                    + "- 400(BAD_REQUEST): 필수 파라미터 누락, deeplinkTargetId 누락 또는 불필요\n"
                     + "- 401(UNAUTHORIZED): 인증 실패 또는 audience 불일치\n"
                     + "- 403(FORBIDDEN): BACKOFFICE 권한 없음\n"
-                    + "- 404(NOT_FOUND): 존재하지 않는 수신자 멤버 ID")
+                    + "- 404(NOT_FOUND): 존재하지 않는 수신자 멤버 ID 또는 가게 ID")
     @PostMapping("/push")
     public BaseResponse<Void> sendPush(
             @RequestBody @Valid BackofficePushSendRequestDTO request,
