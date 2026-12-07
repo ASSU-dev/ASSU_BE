@@ -62,6 +62,8 @@ public enum ErrorStatus implements BaseErrorCode {
     INVALID_DEV_SYNC_TARGET(
             HttpStatus.INTERNAL_SERVER_ERROR, "BACKOFFICE5001", "dev 동기화 대상 스키마가 설정되지 않았거나 현재 스키마와 같습니다."),
     RECEIVER_ID_REQUIRED(HttpStatus.BAD_REQUEST, "PUSH_4001", "INDIVIDUAL 타입일 경우 receiverId는 필수입니다."),
+    DEEPLINK_TARGET_ID_REQUIRED(HttpStatus.BAD_REQUEST, "PUSH_4002", "선택한 이동 화면은 deeplinkTargetId가 필수입니다."),
+    DEEPLINK_TARGET_ID_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "PUSH_4003", "선택한 이동 화면은 deeplinkTargetId를 받지 않습니다."),
 
     NO_SUCH_ADMIN(HttpStatus.NOT_FOUND, "MEMBER_4002", "존재하지 않는 admin ID 입니다."),
     NO_SUCH_PARTNER(HttpStatus.NOT_FOUND, "MEMBER_4003", "존재하지 않는 partner ID 입니다."),

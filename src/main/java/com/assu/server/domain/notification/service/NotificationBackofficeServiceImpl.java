@@ -5,6 +5,7 @@ import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.notification.entity.Notification;
 import com.assu.server.domain.notification.entity.NotificationOutbox;
 import com.assu.server.domain.notification.entity.OutboxCreatedEvent;
+import com.assu.server.domain.notification.entity.enums.DeeplinkRoute;
 import com.assu.server.domain.notification.entity.enums.NotificationType;
 import com.assu.server.domain.notification.repository.NotificationOutboxRepository;
 import com.assu.server.domain.notification.repository.NotificationRepository;
@@ -38,7 +39,7 @@ public class NotificationBackofficeServiceImpl implements NotificationBackoffice
                 .refId(null)
                 .title(title)
                 .messagePreview(body)
-                .deeplink(deepLink != null ? deepLink : "/backoffice")
+                .deeplink(deepLink != null ? deepLink : DeeplinkRoute.HOME.toPath(null))
                 .build();
         notificationRepository.save(notification);
 

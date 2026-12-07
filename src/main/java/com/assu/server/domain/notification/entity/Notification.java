@@ -53,7 +53,7 @@ public class Notification extends BaseEntity {
     private String messagePreview;
 
     @NotNull
-    private String deeplink; // ex) /chat/rooms/123
+    private String deeplink; // ex) /chat/123
 
     @NotNull
     @Column(nullable = false)
