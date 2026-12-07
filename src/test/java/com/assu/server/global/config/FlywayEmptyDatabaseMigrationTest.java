@@ -53,7 +53,7 @@ class FlywayEmptyDatabaseMigrationTest {
 
         // then
         assertThat(history).hasSize(1);
-        assertThat(history.get(0)).containsEntry("version", "20261207231600").containsEntry("type", "SQL");
+        assertThat(history.get(0)).containsEntry("version", "1").containsEntry("type", "SQL");
         assertThat(history.get(0).get("success")).isIn(true, 1, 1L);
         assertThat(objectCount).isEqualTo(41);
     }
