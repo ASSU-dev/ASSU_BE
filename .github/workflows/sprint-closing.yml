@@ -9,6 +9,19 @@ on:
         description: 'PR·Discord 없이 결과만 출력'
         type: boolean
         default: false
+      notify_only:
+        description: '배포 PR은 건드리지 않고 Discord 알림만 다시 보내기'
+        type: boolean
+        default: false
+      mute_mentions:
+        description: '멘션은 표시하되 알림(핑)은 보내지 않기 (테스트용)'
+        type: boolean
+        default: false
+      layout:
+        description: '완료 목록 표시 방식'
+        type: choice
+        options: [number, assignee]
+        default: number
 
 concurrency:
   group: sprint-closing
@@ -29,6 +42,7 @@ jobs:
         uses: actions/github-script@v9
         env:
           SPRINT_DISCORD_WEBHOOK_URL: ${{ secrets.SPRINT_DISCORD_WEBHOOK_URL }}
+          SPRINT_MEMBERS: ${{ secrets.SPRINT_MEMBERS }}
         with:
           github-token: ${{ secrets.PROJECT_TOKEN }}
           script: |
@@ -37,5 +51,9 @@ jobs:
               github,
               core,
               dryRun: ${{ inputs.dry_run == true }},
+              notifyOnly: ${{ inputs.notify_only == true }},
+              muteMentions: ${{ inputs.mute_mentions == true }},
+              layout: '${{ inputs.layout || 'number' }}',
               webhookUrl: process.env.SPRINT_DISCORD_WEBHOOK_URL,
+              membersJson: process.env.SPRINT_MEMBERS,
             });

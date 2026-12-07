@@ -10,6 +10,8 @@ const DEPLOY_LABEL = '🚀 deploy';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DISCORD_LIMIT = 1900;
+const DONE_LIMIT = 15;
+const SUPPRESS_EMBEDS = 1 << 2;
 
 const PROJECT_QUERY = `
   query($org: String!, $number: Int!, $field: String!, $after: String) {
@@ -25,8 +27,8 @@ const PROJECT_QUERY = `
           pageInfo { hasNextPage endCursor }
           nodes {
             content {
-              ... on Issue { number title url }
-              ... on PullRequest { number title url }
+              ... on Issue { number title url assignees(first: 5) { nodes { login } } }
+              ... on PullRequest { number title url assignees(first: 5) { nodes { login } } }
               ... on DraftIssue { title }
             }
             sprint: fieldValueByName(name: "${SPRINT_FIELD}") {
@@ -47,6 +49,28 @@ const toIso = (date) => date.toISOString().slice(0, 10);
 const addDays = (iso, days) => toIso(new Date(toDate(iso).getTime() + days * DAY_MS));
 const cardLine = ({ content }) =>
   content?.number ? `- #${content.number} ${content.title}` : `- ${content?.title ?? '(제목 없음)'}`;
+
+const cleanTitle = (title) => (title ?? '(제목 없음)').replace(/^\[[^\]]*\]\s*/, '');
+const cardRef = ({ content }) => (content?.url ? `[#${content.number}](${content.url}) ` : '');
+const assigneeLogins = ({ content }) => (content?.assignees?.nodes ?? []).map((node) => node.login);
+const displayName = (members, login) => members[login]?.name ?? login;
+const assigneeNames = (members, item) => assigneeLogins(item).map((login) => displayName(members, login)).join(', ');
+const assigneeMentions = (members, item) =>
+  assigneeLogins(item)
+    .map((login) => (members[login]?.discordId ? `<@${members[login].discordId}>` : displayName(members, login)))
+    .join(' ');
+
+function parseMembers(core, json) {
+  if (!json) {
+    return {};
+  }
+  try {
+    return JSON.parse(json);
+  } catch (error) {
+    core.warning('SPRINT_MEMBERS JSON을 읽지 못해 GitHub 아이디로 표시합니다.');
+    return {};
+  }
+}
 
 async function loadSprint(github, todayIso) {
   let after = null;
@@ -114,20 +138,73 @@ function buildBody({ sprint, done, notDone, projectUrl, aheadBy }) {
   ].join('\n');
 }
 
-function buildDiscordMessage({ sprint, done, notDone, pr, version, aheadBy }) {
-  const title = sprint ? `🏁 **${sprint.title} 종료일** (${sprint.startDate} ~ ${sprint.endDate})` : '🏁 **스프린트 종료일**';
-  const lines = [title];
-  if (pr) {
-    lines.push(`배포 PR: [Deploy] ${version} (커밋 ${aheadBy}개) ${pr.html_url}`);
-  } else {
-    lines.push('develop과 main이 같아 배포 PR을 만들지 않았습니다.');
+const shortDate = (iso) => iso.slice(5).replace('-', '/');
+const byNumber = (a, b) => (a.content?.number ?? 0) - (b.content?.number ?? 0);
+const plainRef = ({ content }) => (content?.number ? `#${content.number} ` : '');
+const discordCard = (item, suffix, ref = cardRef) =>
+  `- ${ref(item)}${cleanTitle(item.content?.title)}${suffix ? ` · ${suffix}` : ''}`;
+
+function groupByAssignee(members, items) {
+  const groups = new Map();
+  for (const item of [...items].sort(byNumber)) {
+    const key = assigneeNames(members, item) || '담당자 없음';
+    groups.set(key, [...(groups.get(key) ?? []), item]);
   }
-  lines.push(`완료 ${done.length} / 미완료 ${notDone.length}`);
+  return [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
+}
+
+function doneLines(members, done, layout, limit) {
+  if (layout === 'assignee') {
+    let shown = 0;
+    const lines = [];
+    for (const [name, items] of groupByAssignee(members, done)) {
+      const visible = items.slice(0, Math.max(limit - shown, 0));
+      if (visible.length === 0) break;
+      shown += visible.length;
+      if (items.length === 1) {
+        lines.push(`**${name}** · ${plainRef(visible[0])}${cleanTitle(visible[0].content?.title)}`);
+      } else {
+        lines.push(`**${name}** (${items.length})`, ...visible.map((item) => discordCard(item, '', plainRef)));
+      }
+    }
+    return { lines, hidden: done.length - shown };
+  }
+  const visible = [...done].sort(byNumber).slice(0, limit);
+  return {
+    lines: visible.map((item) => discordCard(item, assigneeNames(members, item), plainRef)),
+    hidden: done.length - visible.length,
+  };
+}
+
+function buildDiscordMessage({ sprint, done, notDone, pr, version, aheadBy, members, layout }) {
+  const lines = [
+    sprint
+      ? `## 🏁 ${sprint.title} 종료 · ${shortDate(sprint.startDate)} ~ ${shortDate(sprint.endDate)}`
+      : '## 🏁 스프린트 종료일',
+    pr
+      ? `**배포 PR** [Deploy ${version}](${pr.html_url}) · 커밋 ${aheadBy}개`
+      : 'develop과 main이 같아 배포 PR을 만들지 않았습니다.',
+    `✅ 완료 **${done.length}** · ⏳ 미완료 **${notDone.length}**`,
+  ];
   if (notDone.length) {
-    lines.push('미완료 (flag로 끄거나 배포 미루기 협의):', ...notDone.map(cardLine));
+    lines.push(
+      '',
+      '**⏳ 미완료** — flag로 끄거나 배포 미루기 협의',
+      ...[...notDone].sort(byNumber).map((item) => discordCard(item, assigneeMentions(members, item))),
+    );
   }
-  const message = lines.join('\n');
-  return message.length > DISCORD_LIMIT ? `${message.slice(0, DISCORD_LIMIT)}\n…` : message;
+  const head = lines.join('\n');
+  if (!done.length) {
+    return head.length > DISCORD_LIMIT ? `${head.slice(0, DISCORD_LIMIT)}\n…` : head;
+  }
+  for (let limit = Math.min(DONE_LIMIT, done.length); limit >= 0; limit -= 1) {
+    const { lines: rendered, hidden } = doneLines(members, done, layout, limit);
+    const message = [head, '', '**✅ 완료**', ...rendered, ...(hidden > 0 ? [`외 ${hidden}건`] : [])].join('\n');
+    if (message.length <= DISCORD_LIMIT) {
+      return message;
+    }
+  }
+  return `${head.slice(0, DISCORD_LIMIT)}\n…`;
 }
 
 async function upsertDeployPr(github, { version, body }) {
@@ -146,7 +223,7 @@ async function upsertDeployPr(github, { version, body }) {
   return { pr, updated: Boolean(open[0]) };
 }
 
-async function notifyDiscord(core, webhookUrl, content) {
+async function notifyDiscord(core, webhookUrl, content, muteMentions) {
   if (!webhookUrl) {
     core.warning('SPRINT_DISCORD_WEBHOOK_URL이 없어 Discord 알림을 건너뜁니다.');
     return;
@@ -154,15 +231,30 @@ async function notifyDiscord(core, webhookUrl, content) {
   const response = await fetch(webhookUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content }),
+    body: JSON.stringify({
+      content,
+      flags: SUPPRESS_EMBEDS,
+      allowed_mentions: { parse: muteMentions ? [] : ['users'] },
+    }),
   });
   if (!response.ok) {
     core.warning(`Discord 알림 실패: ${response.status}`);
   }
 }
 
-module.exports = async ({ github, core, dryRun = false, today, webhookUrl }) => {
+module.exports = async ({
+  github,
+  core,
+  dryRun = false,
+  notifyOnly = false,
+  muteMentions = false,
+  layout = 'number',
+  today,
+  webhookUrl,
+  membersJson,
+}) => {
   const todayIso = today ?? toIso(new Date(Date.now() + KST_OFFSET_MS));
+  const members = parseMembers(core, membersJson);
   const { sprint, done, notDone, projectUrl } = await loadSprint(github, todayIso);
   core.info(`기준일 ${todayIso} → ${sprint ? sprint.title : '진행 중인 스프린트 없음'}, 완료 ${done.length} / 미완료 ${notDone.length}`);
 
@@ -176,18 +268,29 @@ module.exports = async ({ github, core, dryRun = false, today, webhookUrl }) => 
   const version = await nextVersion(github);
   const body = buildBody({ sprint, done, notDone, projectUrl, aheadBy });
   core.info(`develop이 main보다 ${aheadBy}개 앞섬, 다음 버전 ${version}`);
+  const message = (pr) => buildDiscordMessage({ sprint, done, notDone, pr, version, aheadBy, members, layout });
 
   if (dryRun) {
     core.info(`dry run: PR·Discord 없이 결과만 출력합니다.\n\n[Deploy] ${version}\n${body}`);
-    core.info(`\nDiscord:\n${buildDiscordMessage({ sprint, done, notDone, pr: aheadBy > 0 ? { html_url: '(PR URL)' } : null, version, aheadBy })}`);
+    core.info(`\nDiscord:\n${message(aheadBy > 0 ? { html_url: '(PR URL)' } : null)}`);
     return;
   }
 
   let pr = null;
-  if (aheadBy > 0) {
+  if (notifyOnly) {
+    const { data: open } = await github.rest.pulls.list({
+      owner: OWNER,
+      repo: REPO,
+      state: 'open',
+      base: BASE_BRANCH,
+      head: `${OWNER}:${HEAD_BRANCH}`,
+    });
+    pr = open[0] ?? null;
+    core.info(`notify only: PR을 건드리지 않고 알림만 보냅니다 (${pr ? pr.html_url : '열린 배포 PR 없음'}).`);
+  } else if (aheadBy > 0) {
     const result = await upsertDeployPr(github, { version, body });
     pr = result.pr;
     core.info(`${result.updated ? '갱신' : '생성'}: ${pr.html_url}`);
   }
-  await notifyDiscord(core, webhookUrl, buildDiscordMessage({ sprint, done, notDone, pr, version, aheadBy }));
+  await notifyDiscord(core, webhookUrl, message(pr), muteMentions);
 };
