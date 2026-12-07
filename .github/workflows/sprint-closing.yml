@@ -17,16 +17,6 @@ on:
         description: '멘션은 표시하되 알림(핑)은 보내지 않기 (테스트용)'
         type: boolean
         default: false
-      layout:
-        description: '완료 목록 표시 방식'
-        type: choice
-        options: [number, assignee]
-        default: number
-      style:
-        description: '메시지 형식'
-        type: choice
-        options: [text, embed]
-        default: text
 
 concurrency:
   group: sprint-closing
@@ -58,8 +48,6 @@ jobs:
               dryRun: ${{ inputs.dry_run == true }},
               notifyOnly: ${{ inputs.notify_only == true }},
               muteMentions: ${{ inputs.mute_mentions == true }},
-              layout: '${{ inputs.layout || 'number' }}',
-              style: '${{ inputs.style || 'text' }}',
               webhookUrl: process.env.SPRINT_DISCORD_WEBHOOK_URL,
               membersJson: process.env.SPRINT_MEMBERS,
             });
