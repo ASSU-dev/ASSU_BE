@@ -57,6 +57,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -493,6 +494,44 @@ class MemberHardDeleteIntegrationTest {
         assertThat(paperRepository.findById(ids[3])).isEmpty();
         assertThat(memberRepository.findById(ids[0])).isEmpty();
         verify(amazonS3Manager).deleteFile("contracts/used.pdf");
+    }
+
+    @Test
+    void hardDeleteImmediately_whenPartnerPaperHasUsageHistory_thenKeepsPaperAndHidesUsageFromUnreviewedList() {
+        // given
+        Long[] ids = new TransactionTemplate(transactionManager).execute(status -> {
+            Member partnerMember = createPartnerMember(LocalDateTime.now().minusDays(1));
+            Store store = createStore(partnerOf(partnerMember));
+            Student student = studentOf(createStudentMember());
+            Paper usedPaper = createPaper(adminOf(createAdminMember(null)), partnerOf(partnerMember), store, null);
+            PaperContent usedContent = createContentWithGoods(usedPaper);
+
+            PartnershipUsage usage = partnershipUsageRepository.save(PartnershipUsage.builder()
+                    .student(student)
+                    .place("숭실카페")
+                    .date(LocalDate.now())
+                    .partnershipContent("음료 10% 할인")
+                    .isReviewed(false)
+                    .paperId(usedPaper.getId())
+                    .contentId(usedContent.getId())
+                    .build());
+            usageIds.add(usage.getId());
+            return new Long[] {partnerMember.getId(), usedPaper.getId(), student.getId(), store.getId()};
+        });
+        assertThat(partnershipUsageRepository.findByUnreviewedUsage(ids[2], PageRequest.of(0, 10)))
+                .hasSize(1);
+
+        // when
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> memberHardDeleteService.hardDeleteImmediately(ids[0]));
+
+        // then
+        Paper keptPaper = paperRepository.findById(ids[1]).orElseThrow();
+        assertThat(keptPaper.getPartner()).isNull();
+        assertThat(keptPaper.getStore().getId()).isEqualTo(ids[3]);
+        assertThat(keptPaper.getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
+        assertThat(partnershipUsageRepository.findByUnreviewedUsage(ids[2], PageRequest.of(0, 10)))
+                .isEmpty();
     }
 
     private Member createStudentMember() {

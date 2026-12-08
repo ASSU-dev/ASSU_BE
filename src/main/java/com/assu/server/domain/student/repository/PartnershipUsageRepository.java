@@ -30,8 +30,12 @@ public interface PartnershipUsageRepository extends JpaRepository<PartnershipUsa
 
     Optional<PartnershipUsage> findById(Long id);
 
-    @Query("SELECT pu FROM PartnershipUsage pu " + "WHERE pu.student.id = :studentId " + "AND (pu.isReviewed = false)")
-    Page<PartnershipUsage> findByUnreviewedUsage(Long studentId, Pageable pageable);
+    // 업체가 영구 삭제돼 매장 연결이 끊긴 제휴는 리뷰를 쓸 수 없으므로 미작성 목록에서 뺀다
+    @Query("SELECT pu FROM PartnershipUsage pu " + "WHERE pu.student.id = :studentId "
+            + "AND (pu.isReviewed = false) "
+            + "AND NOT EXISTS (SELECT 1 FROM Paper p JOIN p.store s "
+            + "WHERE p.id = pu.paperId AND s.partner IS NULL)")
+    Page<PartnershipUsage> findByUnreviewedUsage(@Param("studentId") Long studentId, Pageable pageable);
 
     @Modifying(flushAutomatically = true)
     @Query("UPDATE PartnershipUsage pu SET pu.isReviewed = true "
