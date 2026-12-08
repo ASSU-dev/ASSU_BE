@@ -168,6 +168,17 @@ class RecommendationNotificationServiceTest {
     }
 
     @Test
+    void titleFor_whenTruncationBoundarySplitsEmoji_dropsHalfSurrogate() {
+        RecommendationSchedule schedule =
+                new RecommendationSchedule("이모지 제목", TODAY, TODAY, 11, "{storeName}", "본문", null, true);
+
+        String title = schedule.titleFor("가".repeat(254) + "😀" + "가");
+
+        assertThat(title).isEqualTo("가".repeat(254));
+        assertThat(Character.isHighSurrogate(title.charAt(title.length() - 1))).isFalse();
+    }
+
+    @Test
     void sendDueRecommendations_whenWeeklyLimitReached_skipsStudent() {
         // given
         Member target = persistStudentWith(true, restaurant);

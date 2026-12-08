@@ -105,9 +105,15 @@ public class RecommendationSchedule extends BaseEntity {
 
     public String titleFor(String storeName) {
         String title = notificationTitle.replace(STORE_NAME_PLACEHOLDER, storeName);
-        return title.length() > NOTIFICATION_TITLE_MAX_LENGTH
-                ? title.substring(0, NOTIFICATION_TITLE_MAX_LENGTH)
-                : title;
+        if (title.length() <= NOTIFICATION_TITLE_MAX_LENGTH) {
+            return title;
+        }
+        // 이모지 같은 서로게이트 쌍 중간에서 자르면 깨진 문자가 남으므로 한 칸 앞에서 자른다
+        int end = NOTIFICATION_TITLE_MAX_LENGTH;
+        if (Character.isHighSurrogate(title.charAt(end - 1))) {
+            end--;
+        }
+        return title.substring(0, end);
     }
 
     public String bodyFor(String storeName) {
