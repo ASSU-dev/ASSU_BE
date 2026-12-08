@@ -547,6 +547,8 @@ git worktree add -b hotfix/#390-fix-prod-token-expiry .claude/worktrees/hotfix-3
 | `sprint-rollover.yml` | 수 00:07 KST | 다음 스프린트가 없으면 4주치 일괄 생성, 지난 스프린트의 미완료 카드를 현재 스프린트로 이동 |
 | `cd-prod-argocd.yml` | main push | prod 배포 후 `v.N` 태그와 Release(자동 릴리스 노트) 생성 |
 
+`sprint-closing.yml`은 예약 실행이나 `once` 입력으로 실행되면, 12시간 안에 같은 모드가 이미 성공했을 때 건너뛴다 (외부 스케줄러와 예약 실행이 겹쳐도 알림은 한 번). 수동 재발송은 `once`를 체크하지 않는다.
+
 ---
 
 ## 이슈 템플릿
