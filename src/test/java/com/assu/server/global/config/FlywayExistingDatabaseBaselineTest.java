@@ -27,7 +27,7 @@ class FlywayExistingDatabaseBaselineTest {
     static final MariaDBContainer<?> MARIADB = new MariaDBContainer<>(DockerImageName.parse("mariadb:11.4"))
             .withDatabaseName("assu_test")
             .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci")
-            .withInitScript("db/migration/V1__baseline.sql");
+            .withInitScript("db/migration/V202612072316__baseline.sql");
 
     @DynamicPropertySource
     static void registerProperties(DynamicPropertyRegistry registry) {
@@ -54,7 +54,7 @@ class FlywayExistingDatabaseBaselineTest {
 
         // then
         assertThat(history).hasSize(1);
-        assertThat(history.get(0)).containsEntry("version", "1").containsEntry("type", "BASELINE");
+        assertThat(history.get(0)).containsEntry("version", "202612072316").containsEntry("type", "BASELINE");
         assertThat(history.get(0).get("success")).isIn(true, 1, 1L);
         assertThat(objectCount).isEqualTo(41);
     }

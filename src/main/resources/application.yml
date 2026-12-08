@@ -29,7 +29,7 @@ spring:
     locations: classpath:db/migration
     # Flyway 도입 전부터 존재하던 DB(이력 테이블 없음)는 baseline-version 이하 마이그레이션을 건너뛴다. 값은 baseline 파일의 버전과 같아야 한다
     baseline-on-migrate: true
-    baseline-version: "1"
+    baseline-version: "202612072316"
     baseline-description: prod schema snapshot before flyway
     validate-on-migrate: true
     out-of-order: false

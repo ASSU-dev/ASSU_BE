@@ -11,15 +11,15 @@ DB 스키마는 Flyway로 관리한다. 더 이상 `ddl-auto: update`로 테이�
 
 ## 파일 규칙
 - 위치: `src/main/resources/db/migration/`
-- 이름: `V<순번>__<snake_case_설명>.sql`
-  - 예: `V2__add_store_phone_column.sql`
-- 순번은 develop에 있는 **가장 큰 버전 + 1**이다. 빠진 번호나 중복 번호를 만들지 않는다.
-- 베이스라인 `V1__baseline.sql`은 Flyway 도입 시점(2026-12-07)의 prod 스키마다.
+- 이름: `V<yyyyMMddHHmm>__<snake_case_설명>.sql`
+  - 예: `V202612081530__add_store_phone_column.sql`
+- 버전은 파일을 만드는 시각(KST, 분 단위)이다. develop에 있는 마지막 버전보다 커야 한다. 이미 머지된 버전보다 작으면 `out-of-order: false` 설정 때문에 기동이 실패한다.
+- 베이스라인 `V202612072316__baseline.sql`은 Flyway 도입 시점(2026-12-07)의 prod 스키마다.
 - 한 파일에는 하나의 목적만 담는다. MariaDB는 DDL을 롤백하지 못하므로 문장은 가능한 한 하나만 둔다. 여러 문장 중 중간에 실패하면 앞 문장만 반영된 채 남는다.
 
 ## 작성 절차
 1. 엔티티를 수정한다.
-2. 다음 순번 이름으로 SQL 파일을 만들고 변경 DDL을 작성한다.
+2. 현재 시각 버전으로 SQL 파일을 만들고 변경 DDL을 작성한다.
 3. `./gradlew test`를 실행한다. `FlywayEmptyDatabaseMigrationTest`는 빈 MariaDB에서 마이그레이션을 모두 실행한 뒤 엔티티와 일치하는지 검증한다. Docker가 켜져 있어야 한다.
 4. 컬럼·테이블 이름은 엔티티 매핑과 정확히 일치시킨다.
 
@@ -42,7 +42,7 @@ ALTER TABLE store ADD COLUMN IF NOT EXISTS phone_num varchar(20) NULL;
 - `IF NOT EXISTS`는 이미 있는 대상의 정의가 같은지는 확인하지 않는다. 타입이 다르면 건너뛴 채 마이그레이션은 성공하지만, 앱 기동의 `validate`에서 걸린다. 의도한 안전장치다.
 
 ## 번호 충돌 주의
-PR 두 개가 같은 순번(예: `V2`)을 만들면 파일 이름이 달라 git 충돌은 나지 않지만, 둘 다 머지된 뒤 앱이 `Found more than one migration with version 2` 오류로 기동하지 못한다. 각 PR의 CI는 자기 브랜치만 보므로 머지 전에는 잡히지 않는다.
+버전이 분 단위 시각이라 번호가 겹칠 가능성은 낮다. 다만 같은 분에 만든 두 PR은 둘 다 머지된 뒤 `Found more than one migration with version` 오류로 기동하지 못한다. 또한 PR을 오래 열어 두면 그 사이 머지된 다른 마이그레이션보다 버전이 작아질 수 있으니, 머지 전에 develop을 반영하고 버전이 가장 크도록 파일 이름을 다시 정한다.
 
 - develop에 머지하기 직전에 `git fetch origin develop`으로 최신 마이그레이션 번호를 확인한다.
 - 먼저 머지된 PR이 같은 번호를 썼다면 내 파일 번호를 올리고 develop을 머지한 뒤 테스트를 다시 실행한다.
@@ -51,7 +51,7 @@ PR 두 개가 같은 순번(예: `V2`)을 만들면 파일 이름이 달라 git 
 ## 배포 시 동작
 | 대상 DB | 동작 |
 |---|---|
-| Flyway 도입 전부터 있던 DB (이력 테이블 없음) | 첫 기동 때 `flyway_schema_history`를 만들고 버전 `1`을 baseline으로 기록한다. 베이스라인 SQL은 실행하지 않고 `V2` 이후 마이그레이션만 적용한다. |
+| Flyway 도입 전부터 있던 DB (이력 테이블 없음) | 첫 기동 때 `flyway_schema_history`를 만들고 버전 `202612072316`을 baseline으로 기록한다. 베이스라인 SQL은 실행하지 않고 그보다 큰 버전의 마이그레이션만 적용한다. |
 | 빈 DB (로컬, 새 환경) | 베이스라인 SQL부터 모두 실행해 prod와 같은 구조를 만든다. |
 
 - prod를 dev로 복사하는 백오피스 동기화는 `flyway_schema_history`도 함께 복사한다. 동기화 후 dev를 재시작하면 develop에만 있는 마이그레이션이 적용된다.
@@ -99,5 +99,6 @@ SELECT installed_rank, version, description, success FROM flyway_schema_history 
 ## 변경 이력
 | 날짜 | 수정자 | 내용 |
 |---|---|---|
+| 2026-12-08 | eeeeeaaan | 버전 표기를 yyyyMMddHHmm 타임스탬프로 변경 (#739) |
 | 2026-12-08 | eeeeeaaan | DDL 재실행 안전 규칙과 이력 테이블 직접 수정 규칙 추가 (#739) |
 | 2026-12-07 | eeeeeaaan | Flyway 도입에 따른 마이그레이션 가이드 작성 (#739) |
