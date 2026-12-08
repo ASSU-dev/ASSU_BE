@@ -7,6 +7,7 @@ const FIRST_SPRINT_START = '2026-12-01';
 const CADENCE_START = '2026-12-09';
 const CADENCE_FIRST_NUMBER = 2;
 const SPRINT_DAYS = 7;
+const BATCH_SIZE = 4;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
@@ -115,7 +116,10 @@ module.exports = async ({ github, core, dryRun = false, today }) => {
 
   const existing = [...field.configuration.completedIterations, ...field.configuration.iterations];
   const existingStarts = new Set(existing.map((it) => it.startDate));
-  const missingStarts = [currentStart, nextStart].filter((start) => !existingStarts.has(start));
+  const batchStarts = existingStarts.has(nextStart)
+    ? []
+    : Array.from({ length: BATCH_SIZE }, (_, i) => sprintStartOf(currentNumber + 1 + i));
+  const missingStarts = [currentStart, ...batchStarts].filter((start) => !existingStarts.has(start));
 
   const carryOver = items.filter(
     (item) => item.sprint?.startDate && item.sprint.startDate < currentStart && item.status?.name !== DONE_STATUS,
