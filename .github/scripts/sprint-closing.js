@@ -12,6 +12,8 @@ const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DONE_LIMIT = 20;
 const UNTRIAGED_LIMIT = 20;
 const EMBED_LIMIT = 4000;
+const WORKFLOW_FILE = 'sprint-closing.yml';
+const ONCE_WINDOW_HOURS = 12;
 const COLOR_DONE = 0x22c55e;
 const COLOR_PENDING = 0xf59e0b;
 
@@ -331,6 +333,19 @@ async function refreshBody({ github, core, dryRun, today }) {
   core.info(`본문 갱신: ${open.html_url} (완료 ${done.length} / 미완료 ${notDone.length})`);
 }
 
+async function findRecentSuccess(github, mode, runId) {
+  const since = new Date(Date.now() - ONCE_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
+  const { data } = await github.rest.actions.listWorkflowRuns({
+    owner: OWNER,
+    repo: REPO,
+    workflow_id: WORKFLOW_FILE,
+    status: 'success',
+    created: `>=${since}`,
+    per_page: 50,
+  });
+  return data.workflow_runs.find((run) => run.id !== runId && run.display_title === `Sprint Closing · ${mode}`);
+}
+
 module.exports = async ({
   github,
   core,
@@ -338,10 +353,20 @@ module.exports = async ({
   dryRun = false,
   notifyOnly = false,
   muteMentions = false,
+  once = false,
+  runId,
   today,
   webhookUrl,
   membersJson,
 }) => {
+  if (once) {
+    const previous = await findRecentSuccess(github, mode, runId);
+    if (previous) {
+      core.info(`once: ${ONCE_WINDOW_HOURS}시간 안에 ${mode} 실행이 이미 성공해 건너뜁니다 (${previous.html_url}).`);
+      return;
+    }
+  }
+
   if (mode === 'refresh') {
     await refreshBody({ github, core, dryRun, today });
     return;
