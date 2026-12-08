@@ -168,6 +168,7 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
             case CHAT -> refId != null ? DeeplinkRoute.CHAT_ROOM.toPath(refId) : DeeplinkRoute.CHAT_LIST.toPath(null);
             case PARTNER_SUGGESTION -> DeeplinkRoute.PARTNERSHIP_SUGGESTIONS.toPath(null);
             case RECOMMENDATION -> DeeplinkRoute.STORE_DETAIL.toPath(refId);
+            case ORDER -> DeeplinkRoute.NOTIFICATIONS.toPath(null);
             default -> DeeplinkRoute.HOME.toPath(null);
         };
     }

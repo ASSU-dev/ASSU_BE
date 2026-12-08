@@ -146,20 +146,34 @@ class NotificationCommandServiceImplTest {
     }
 
     @Test
-    @DisplayName("제휴 제안·주문 알림은 홈으로 이동하는 딥링크가 생성된다")
-    void createAndQueue_ProposalAndOrder_DeeplinkToHome() {
+    @DisplayName("제휴 제안·스탬프 알림은 홈으로 이동하는 딥링크가 생성된다")
+    void createAndQueue_ProposalAndStamp_DeeplinkToHome() {
         // 1. Given
         givenMember();
 
         // 2. When
         Notification proposal = notificationCommandService.createAndQueue(
                 RECEIVER_ID, NotificationType.PARTNER_PROPOSAL, 3L, Map.of("partner_name", "숭실카페"));
+        Notification stamp = notificationCommandService.createAndQueue(
+                RECEIVER_ID, NotificationType.STAMP, null, Map.of());
+
+        // 3. Then
+        assertEquals("/home", proposal.getDeeplink());
+        assertEquals("/home", stamp.getDeeplink());
+    }
+
+    @Test
+    @DisplayName("주문 알림은 알림 목록으로 이동하는 딥링크가 생성된다")
+    void createAndQueue_Order_DeeplinkToNotifications() {
+        // 1. Given
+        givenMember();
+
+        // 2. When
         Notification order = notificationCommandService.createAndQueue(
                 RECEIVER_ID, NotificationType.ORDER, 0L, Map.of("table_num", "1", "paper_content", "음료 1잔"));
 
         // 3. Then
-        assertEquals("/home", proposal.getDeeplink());
-        assertEquals("/home", order.getDeeplink());
+        assertEquals("/notifications", order.getDeeplink());
     }
 
     // ===== markRead =====
