@@ -9,8 +9,8 @@ ASSU 서버 repo 의 GitHub Actions 워크플로우는 **환경(dev / prod)** �
 ├── ci.yml                          # develop push, develop·main 대상 PR 빌드 검증
 ├── cd-prod-argocd.yml              # prod → ArgoCD GitOps (활성) + v.N 태그·Release 자동 생성 (.github/release.yml 분류)
 ├── cd-dev-argocd.yml               # dev  → ArgoCD GitOps (활성, K3S 노드 분리 완료 후 전환)
-├── sprint-closing.yml              # 화 10:07 KST [Deploy] v.N PR 생성·갱신 + Discord 종료 알림, 화 23:50 KST 최종 알림, develop push 시 배포 PR 본문 갱신, 예약·once 실행은 12시간 내 같은 모드 성공 시 건너뜀 (PROJECT_TOKEN, SPRINT_DISCORD_WEBHOOK_URL)
-├── sprint-rollover.yml             # 매주 수 00:07 KST 미완료 카드 이동 + 다음 스프린트 없으면 4주치 생성 (PROJECT_TOKEN)
+├── sprint-closing.yml              # 화 10:07 KST [Deploy] v.N PR 생성·갱신 + Discord 종료 알림, develop push 시 배포 PR 본문 갱신, 예약·once 실행은 12시간 내 같은 모드 성공 시 건너뜀 (PROJECT_TOKEN, SPRINT_DISCORD_WEBHOOK_URL)
+├── sprint-rollover.yml             # 매주 수 00:07 KST 미완료 카드 이동 + 다음 스프린트 없으면 4주치 생성 + Discord 전환 알림 (PROJECT_TOKEN, SPRINT_DISCORD_WEBHOOK_URL)
 ├── secret-scan.yml                 # develop·main push, PR 시 gitleaks 로 전체 git 이력의 비밀값 검사
 └── unused/                         # 비활성화 보관
     ├── cd-prod-docker.yml          # prod 의 legacy 경로 (ArgoCD 안정화 전까지 rollback 용)

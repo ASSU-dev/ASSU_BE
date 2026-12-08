@@ -542,12 +542,11 @@ git worktree add -b hotfix/#390-fix-prod-token-expiry .claude/worktrees/hotfix-3
 | 워크플로 | 시점 | 하는 일 |
 |---|---|---|
 | `sprint-closing.yml` | 화 10:07 KST | `[Deploy] v.N` PR 생성·갱신, 완료·미완료·미분류 카드 목록, Discord 종료 알림 |
-| `sprint-closing.yml` | 화 23:50 KST | rollover 직전 최종 상태로 Discord 최종 알림 (머지됐으면 배포 완료 표시) |
 | `sprint-closing.yml` | develop push | 열린 배포 PR 본문만 갱신 (Discord 없음) |
-| `sprint-rollover.yml` | 수 00:07 KST | 다음 스프린트가 없으면 4주치 일괄 생성, 지난 스프린트의 미완료 카드를 현재 스프린트로 이동 |
+| `sprint-rollover.yml` | 수 00:07 KST | 다음 스프린트가 없으면 4주치 일괄 생성, 지난 스프린트의 미완료 카드를 현재 스프린트로 이동, Discord 전환 알림(지난 스프린트 완료·릴리스 노트, 이월, 이번 스프린트) |
 | `cd-prod-argocd.yml` | main push | prod 배포 후 `v.N` 태그와 Release(자동 릴리스 노트) 생성 |
 
-`sprint-closing.yml`은 예약 실행이나 `once` 입력으로 실행되면, 12시간 안에 같은 모드가 이미 성공했을 때 건너뛴다 (외부 스케줄러와 예약 실행이 겹쳐도 알림은 한 번). 수동 재발송은 `once`를 체크하지 않는다.
+두 워크플로는 예약 실행이나 `once` 입력으로 실행되면, 12시간 안에 같은 실행(closing은 같은 모드)이 이미 성공했을 때 건너뛴다 (외부 스케줄러와 예약 실행이 겹쳐도 알림은 한 번). 수동 재발송은 `once`를 체크하지 않는다. 예약 호출은 AWS EventBridge 규칙(`sprint-closing`, `sprint-rollover`)이 맡는다.
 
 ---
 
