@@ -269,11 +269,15 @@ class BackofficeMemberServiceTest {
         Partner partner = partnerRepository.findById(partnerMember.getId()).orElseThrow();
         Store store = storeRepository.findByPartner(partner).orElseThrow();
 
-        Long activeId = createPaper(admin, partner, store, ActivationStatus.ACTIVE).getId();
-        Long suspendId = createPaper(admin, partner, store, ActivationStatus.SUSPEND).getId();
+        Long activeId =
+                createPaper(admin, partner, store, ActivationStatus.ACTIVE).getId();
+        Long suspendId =
+                createPaper(admin, partner, store, ActivationStatus.SUSPEND).getId();
         Long blankId = createPaper(admin, null, store, ActivationStatus.BLANK).getId();
-        Long inactiveId = createPaper(admin, partner, store, ActivationStatus.INACTIVE).getId();
-        Long otherAdminId = createPaper(adminOf(createAdminMember()), partner, store, ActivationStatus.ACTIVE).getId();
+        Long inactiveId =
+                createPaper(admin, partner, store, ActivationStatus.INACTIVE).getId();
+        Long otherAdminId = createPaper(adminOf(createAdminMember()), partner, store, ActivationStatus.ACTIVE)
+                .getId();
 
         backofficeMemberService.forceWithdrawMember(adminMember.getId());
         entityManager.flush();
@@ -308,7 +312,12 @@ class BackofficeMemberServiceTest {
         Member partnerMember = createPartnerMember(ActivationStatus.ACTIVE);
         Partner partner = partnerRepository.findById(partnerMember.getId()).orElseThrow();
         Store store = storeRepository.findByPartner(partner).orElseThrow();
-        Long paperId = createPaper(adminRepository.findById(adminMember.getId()).orElseThrow(), partner, store, ActivationStatus.ACTIVE).getId();
+        Long paperId = createPaper(
+                        adminRepository.findById(adminMember.getId()).orElseThrow(),
+                        partner,
+                        store,
+                        ActivationStatus.ACTIVE)
+                .getId();
 
         backofficeMemberService.forceWithdrawMember(adminMember.getId());
         backofficeMemberService.forceWithdrawMember(partnerMember.getId());
@@ -338,7 +347,12 @@ class BackofficeMemberServiceTest {
         Member partnerMember = createPartnerMember(ActivationStatus.ACTIVE);
         Partner partner = partnerRepository.findById(partnerMember.getId()).orElseThrow();
         Store store = storeRepository.findByPartner(partner).orElseThrow();
-        Long paperId = createPaper(adminRepository.findById(adminMember.getId()).orElseThrow(), partner, store, ActivationStatus.SUSPEND).getId();
+        Long paperId = createPaper(
+                        adminRepository.findById(adminMember.getId()).orElseThrow(),
+                        partner,
+                        store,
+                        ActivationStatus.SUSPEND)
+                .getId();
 
         backofficeMemberService.forceWithdrawMember(partnerMember.getId());
         backofficeMemberService.forceWithdrawMember(adminMember.getId());
@@ -364,7 +378,11 @@ class BackofficeMemberServiceTest {
                 .isInstanceOf(GeneralException.class)
                 .extracting(ex -> ((GeneralException) ex).getCode())
                 .isEqualTo(ErrorStatus.NO_SUCH_ADMIN);
-        assertThat(memberRepository.findById(partnerMember.getId()).orElseThrow().getDeletedAt()).isNull();
+        assertThat(memberRepository
+                        .findById(partnerMember.getId())
+                        .orElseThrow()
+                        .getDeletedAt())
+                .isNull();
     }
 
     @Test

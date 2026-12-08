@@ -1,5 +1,9 @@
 package com.assu.server.domain.auth.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.entity.StudentAdmin;
 import com.assu.server.domain.admin.repository.AdminRepository;
@@ -42,6 +46,10 @@ import com.assu.server.domain.suggestion.repository.SuggestionRepository;
 import com.assu.server.infra.s3.AmazonS3Manager;
 import com.assu.server.infra.s3.ImageCdnManager;
 import com.assu.server.support.CommonMockConfig;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,15 +61,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -156,20 +155,43 @@ class MemberHardDeleteIntegrationTest {
 
     @AfterEach
     void cleanUp() {
-        userPaperRepository.deleteAllById(userPaperRepository.findAllById(userPaperIds).stream().map(UserPaper::getId).toList());
-        goodsRepository.deleteAllById(goodsRepository.findAllById(goodsIds).stream().map(Goods::getId).toList());
-        paperContentRepository.deleteAllById(paperContentRepository.findAllById(contentIds).stream().map(PaperContent::getId).toList());
-        paperRepository.deleteAllById(paperRepository.findAllById(paperIds).stream().map(Paper::getId).toList());
-        messageRepository.deleteAllById(messageRepository.findAllById(messageIds).stream().map(Message::getId).toList());
-        chatRepository.deleteAllById(chatRepository.findAllById(roomIds).stream().map(ChattingRoom::getId).toList());
-        reviewRepository.deleteAllById(reviewRepository.findAllById(reviewIds).stream().map(Review::getId).toList());
+        userPaperRepository.deleteAllById(userPaperRepository.findAllById(userPaperIds).stream()
+                .map(UserPaper::getId)
+                .toList());
+        goodsRepository.deleteAllById(
+                goodsRepository.findAllById(goodsIds).stream().map(Goods::getId).toList());
+        paperContentRepository.deleteAllById(paperContentRepository.findAllById(contentIds).stream()
+                .map(PaperContent::getId)
+                .toList());
+        paperRepository.deleteAllById(
+                paperRepository.findAllById(paperIds).stream().map(Paper::getId).toList());
+        messageRepository.deleteAllById(messageRepository.findAllById(messageIds).stream()
+                .map(Message::getId)
+                .toList());
+        chatRepository.deleteAllById(chatRepository.findAllById(roomIds).stream()
+                .map(ChattingRoom::getId)
+                .toList());
+        reviewRepository.deleteAllById(reviewRepository.findAllById(reviewIds).stream()
+                .map(Review::getId)
+                .toList());
         associateCertificationRepository.deleteAllById(
-                associateCertificationRepository.findAllById(certificationIds).stream().map(AssociateCertification::getId).toList());
-        storeRepository.deleteAllById(storeRepository.findAllById(storeIds).stream().map(Store::getId).toList());
-        studentRepository.deleteAllById(studentRepository.findAllById(memberIds).stream().map(Student::getId).toList());
-        adminRepository.deleteAllById(adminRepository.findAllById(memberIds).stream().map(Admin::getId).toList());
-        partnerRepository.deleteAllById(partnerRepository.findAllById(memberIds).stream().map(Partner::getId).toList());
-        memberRepository.deleteAllById(memberRepository.findAllById(memberIds).stream().map(Member::getId).toList());
+                associateCertificationRepository.findAllById(certificationIds).stream()
+                        .map(AssociateCertification::getId)
+                        .toList());
+        storeRepository.deleteAllById(
+                storeRepository.findAllById(storeIds).stream().map(Store::getId).toList());
+        studentRepository.deleteAllById(studentRepository.findAllById(memberIds).stream()
+                .map(Student::getId)
+                .toList());
+        adminRepository.deleteAllById(adminRepository.findAllById(memberIds).stream()
+                .map(Admin::getId)
+                .toList());
+        partnerRepository.deleteAllById(partnerRepository.findAllById(memberIds).stream()
+                .map(Partner::getId)
+                .toList());
+        memberRepository.deleteAllById(memberRepository.findAllById(memberIds).stream()
+                .map(Member::getId)
+                .toList());
     }
 
     @Test
@@ -201,14 +223,21 @@ class MemberHardDeleteIntegrationTest {
             Review review = createReview(student, partner, store);
             AssociateCertification certification = createCertification(student, partner, store);
 
-            return new Fixture(partnerMember.getId(), store.getId(),
+            return new Fixture(
+                    partnerMember.getId(),
+                    store.getId(),
                     List.of(partnerPaper.getId(), storeManualPaper.getId(), partnerOnlyPaper.getId()),
-                    unrelatedPaper.getId(), unrelatedUserPaper.getId(), room.getId(),
-                    review.getId(), certification.getId(), null);
+                    unrelatedPaper.getId(),
+                    unrelatedUserPaper.getId(),
+                    room.getId(),
+                    review.getId(),
+                    certification.getId(),
+                    null);
         });
 
         // when
-        boolean deleted = memberHardDeleteService.hardDeleteMember(fixture.memberId(), LocalDateTime.now().minusMonths(1));
+        boolean deleted = memberHardDeleteService.hardDeleteMember(
+                fixture.memberId(), LocalDateTime.now().minusMonths(1));
 
         // then
         assertThat(deleted).isTrue();
@@ -216,7 +245,8 @@ class MemberHardDeleteIntegrationTest {
         assertThat(partnerRepository.findById(fixture.memberId())).isEmpty();
 
         assertThat(paperRepository.findAllById(fixture.deletedPaperIds())).isEmpty();
-        assertThat(paperContentRepository.findByPaperIdInOrderByIdAsc(fixture.deletedPaperIds())).isEmpty();
+        assertThat(paperContentRepository.findByPaperIdInOrderByIdAsc(fixture.deletedPaperIds()))
+                .isEmpty();
         assertThat(paperRepository.findById(fixture.keptPaperId())).isPresent();
         assertThat(userPaperRepository.findById(fixture.keptUserPaperId())).isPresent();
         assertThat(userPaperRepository.findAllById(userPaperIds)).hasSize(1);
@@ -233,7 +263,9 @@ class MemberHardDeleteIntegrationTest {
         assertThat(keptReview.getPartner()).isNull();
         assertThat(keptReview.getStore()).isNotNull();
 
-        AssociateCertification keptCertification = associateCertificationRepository.findById(fixture.certificationId()).orElseThrow();
+        AssociateCertification keptCertification = associateCertificationRepository
+                .findById(fixture.certificationId())
+                .orElseThrow();
         assertThat(keptCertification.getPartner()).isNull();
 
         verify(amazonS3Manager).deleteFile("contracts/partner-paper.pdf");
@@ -258,19 +290,34 @@ class MemberHardDeleteIntegrationTest {
             PaperContent adminContent = createContentWithGoods(adminPaper);
             createUserPaper(student, adminPaper, adminContent);
             Paper otherAdminPaper = createPaper(adminOf(createAdminMember(null)), partner, store, null);
-            UserPaper otherUserPaper = createUserPaper(student, otherAdminPaper, createContentWithGoods(otherAdminPaper));
+            UserPaper otherUserPaper =
+                    createUserPaper(student, otherAdminPaper, createContentWithGoods(otherAdminPaper));
 
             ChattingRoom room = createRoomWithMessages(admin, partner);
-            studentAdminRepository.save(StudentAdmin.builder().student(student).admin(admin).build());
+            studentAdminRepository.save(
+                    StudentAdmin.builder().student(student).admin(admin).build());
             Suggestion suggestion = suggestionRepository.save(Suggestion.builder()
-                    .admin(admin).student(student).storeName("숭실카페").content("제휴 요청").build());
+                    .admin(admin)
+                    .student(student)
+                    .storeName("숭실카페")
+                    .content("제휴 요청")
+                    .build());
 
-            return new Fixture(adminMember.getId(), store.getId(), List.of(adminPaper.getId()),
-                    otherAdminPaper.getId(), otherUserPaper.getId(), room.getId(), null, null, suggestion.getId());
+            return new Fixture(
+                    adminMember.getId(),
+                    store.getId(),
+                    List.of(adminPaper.getId()),
+                    otherAdminPaper.getId(),
+                    otherUserPaper.getId(),
+                    room.getId(),
+                    null,
+                    null,
+                    suggestion.getId());
         });
 
         // when
-        boolean deleted = memberHardDeleteService.hardDeleteMember(fixture.memberId(), LocalDateTime.now().minusMonths(1));
+        boolean deleted = memberHardDeleteService.hardDeleteMember(
+                fixture.memberId(), LocalDateTime.now().minusMonths(1));
 
         // then
         assertThat(deleted).isTrue();
@@ -278,9 +325,11 @@ class MemberHardDeleteIntegrationTest {
         assertThat(adminRepository.findById(fixture.memberId())).isEmpty();
 
         assertThat(paperRepository.findAllById(fixture.deletedPaperIds())).isEmpty();
-        assertThat(paperContentRepository.findByPaperIdInOrderByIdAsc(fixture.deletedPaperIds())).isEmpty();
+        assertThat(paperContentRepository.findByPaperIdInOrderByIdAsc(fixture.deletedPaperIds()))
+                .isEmpty();
         assertThat(paperRepository.findById(fixture.keptPaperId())).isPresent();
-        assertThat(userPaperRepository.findAllById(userPaperIds)).extracting(UserPaper::getId)
+        assertThat(userPaperRepository.findAllById(userPaperIds))
+                .extracting(UserPaper::getId)
                 .containsExactly(fixture.keptUserPaperId());
         assertThat(goodsRepository.findAllById(goodsIds)).hasSize(1);
 
@@ -309,13 +358,30 @@ class MemberHardDeleteIntegrationTest {
             Paper adminPaper = createPaper(admin, partner, store, "contracts/backoffice-deleted.pdf");
             createUserPaper(student, adminPaper, createContentWithGoods(adminPaper));
             ChattingRoom room = createRoomWithMessages(admin, partner);
-            studentAdminRepository.save(StudentAdmin.builder().student(student).admin(admin).build());
+            studentAdminRepository.save(
+                    StudentAdmin.builder().student(student).admin(admin).build());
             Suggestion suggestion = suggestionRepository.save(Suggestion.builder()
-                    .admin(admin).student(student).storeName("숭실카페").content("제휴 요청").build());
-            deviceTokenRepository.save(DeviceToken.builder().member(adminMember).token("admin-device-token").active(true).build());
+                    .admin(admin)
+                    .student(student)
+                    .storeName("숭실카페")
+                    .content("제휴 요청")
+                    .build());
+            deviceTokenRepository.save(DeviceToken.builder()
+                    .member(adminMember)
+                    .token("admin-device-token")
+                    .active(true)
+                    .build());
 
-            return new Fixture(adminMember.getId(), store.getId(), List.of(adminPaper.getId()),
-                    null, null, room.getId(), null, null, suggestion.getId());
+            return new Fixture(
+                    adminMember.getId(),
+                    store.getId(),
+                    List.of(adminPaper.getId()),
+                    null,
+                    null,
+                    room.getId(),
+                    null,
+                    null,
+                    suggestion.getId());
         });
 
         // when
@@ -332,7 +398,8 @@ class MemberHardDeleteIntegrationTest {
         assertThat(messageRepository.findAllById(messageIds)).isEmpty();
         assertThat(studentAdminRepository.countAllByAdminId(fixture.memberId())).isZero();
         assertThat(suggestionRepository.findById(fixture.suggestionId())).isEmpty();
-        assertThat(deviceTokenRepository.findAllByMemberIdAndActiveTrue(fixture.memberId())).isEmpty();
+        assertThat(deviceTokenRepository.findAllByMemberIdAndActiveTrue(fixture.memberId()))
+                .isEmpty();
         assertThat(storeRepository.findById(fixture.storeId())).isPresent();
 
         verify(jwtUtil).removeAllRefreshTokens(fixture.memberId());
@@ -359,12 +426,13 @@ class MemberHardDeleteIntegrationTest {
                     .partnershipPeriodEnd(LocalDate.now().minusDays(1))
                     .build());
             paperIds.add(expiredPaper.getId());
-            return new Long[]{adminMember.getId(), validPaper.getId(), expiredPaper.getId()};
+            return new Long[] {adminMember.getId(), validPaper.getId(), expiredPaper.getId()};
         });
         paperQueryService.updatePaperStatus();
 
         // when
-        tx.executeWithoutResult(status -> withdrawalService.restoreMember(memberRepository.findById(ids[0]).orElseThrow()));
+        tx.executeWithoutResult(status -> withdrawalService.restoreMember(
+                memberRepository.findById(ids[0]).orElseThrow()));
 
         // then
         Paper validPaper = paperRepository.findById(ids[1]).orElseThrow();
@@ -474,7 +542,8 @@ class MemberHardDeleteIntegrationTest {
                 .goods(new ArrayList<>())
                 .build());
         contentIds.add(content.getId());
-        Goods goods = goodsRepository.save(Goods.builder().content(content).belonging("아메리카노").build());
+        Goods goods = goodsRepository.save(
+                Goods.builder().content(content).belonging("아메리카노").build());
         goodsIds.add(goods.getId());
         return content;
     }
@@ -545,7 +614,5 @@ class MemberHardDeleteIntegrationTest {
             Long roomId,
             Long reviewId,
             Long certificationId,
-            Long suggestionId
-    ) {
-    }
+            Long suggestionId) {}
 }

@@ -1,20 +1,19 @@
 package com.assu.server.domain.map.dto;
 
-import com.assu.server.domain.member.entity.Member;
-import com.assu.server.domain.partner.entity.Partner;
-import com.assu.server.domain.store.entity.Store;
-import com.assu.server.infra.s3.ImageCdnManager;
-import com.assu.server.infra.s3.ImageSize;
-import org.junit.jupiter.api.Test;
-
-import java.time.LocalDateTime;
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+
+import com.assu.server.domain.member.entity.Member;
+import com.assu.server.domain.partner.entity.Partner;
+import com.assu.server.domain.store.entity.Store;
+import com.assu.server.infra.s3.ImageCdnManager;
+import com.assu.server.infra.s3.ImageSize;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.Test;
 
 class StoreMapResponseDTOTest {
 

@@ -240,7 +240,10 @@ class WithdrawalServiceImplTest {
         verify(member, times(1)).restore();
         verify(paperRepository, times(1))
                 .restoreByAdminRestoration(
-                        eq(MEMBER_ID), any(LocalDate.class), eq(ActivationStatus.ACTIVE), eq(ActivationStatus.INACTIVE));
+                        eq(MEMBER_ID),
+                        any(LocalDate.class),
+                        eq(ActivationStatus.ACTIVE),
+                        eq(ActivationStatus.INACTIVE));
         verify(paperRepository, never()).restoreByPartnerRestoration(anyLong(), any(), any(), any());
     }
 
@@ -260,7 +263,10 @@ class WithdrawalServiceImplTest {
         verify(memberRepository, times(1)).save(member);
         verify(paperRepository, times(1))
                 .restoreByPartnerRestoration(
-                        eq(MEMBER_ID), any(LocalDate.class), eq(ActivationStatus.ACTIVE), eq(ActivationStatus.INACTIVE));
+                        eq(MEMBER_ID),
+                        any(LocalDate.class),
+                        eq(ActivationStatus.ACTIVE),
+                        eq(ActivationStatus.INACTIVE));
     }
 
     @Test

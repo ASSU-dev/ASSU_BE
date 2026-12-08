@@ -3,14 +3,13 @@ package com.assu.server.domain.chat.repository;
 import com.assu.server.domain.chat.dto.ChatRoomListResultDTO;
 import com.assu.server.domain.chat.entity.ChattingRoom;
 import jakarta.persistence.LockModeType;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import java.util.List;
-import java.util.Optional;
 
 public interface ChatRepository extends JpaRepository<ChattingRoom, Long> {
     @Query("""
@@ -79,9 +78,7 @@ public interface ChatRepository extends JpaRepository<ChattingRoom, Long> {
         WHERE c.admin.id = :adminId AND c.partner.id = :partnerId
     """)
     ChattingRoom findChattingRoomByAdminIdAndPartnerId(
-            @Param("adminId") Long adminId,
-            @Param("partnerId")Long partnerId
-    );
+            @Param("adminId") Long adminId, @Param("partnerId") Long partnerId);
 
     @Query("""
         SELECT COUNT(c) > 0

@@ -8,16 +8,10 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface AdminRepository extends JpaRepository<Admin, Long> {
-
-    // 엔티티는 제거됐지만 레거시 admin_user 테이블이 admin을 FK로 참조하므로 학생회 삭제 전에 비운다
-    @Modifying(flushAutomatically = true)
-    @Query(value = "DELETE FROM admin_user WHERE admin_id = :adminId", nativeQuery = true)
-    void deleteLegacyAdminUserByAdminId(@Param("adminId") Long adminId);
 
     boolean existsByPhoneNum(String phoneNum);
 

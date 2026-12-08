@@ -120,7 +120,10 @@ class MemberCleanupSchedulerTest {
         Member partnerWithStore = fixtures[2];
         Member recentlyWithdrawn = fixtures[3];
 
-        Long storeId = storeRepository.findByPartnerId(partnerWithStore.getId()).orElseThrow().getId();
+        Long storeId = storeRepository
+                .findByPartnerId(partnerWithStore.getId())
+                .orElseThrow()
+                .getId();
         Long reviewId = reviewRepository.findAll().stream()
                 .filter(r -> r.getStudent() != null && r.getStudent().getId().equals(studentA.getId()))
                 .findFirst()

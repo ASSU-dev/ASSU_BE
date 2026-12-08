@@ -36,6 +36,9 @@ import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import com.assu.server.infra.s3.AmazonS3Manager;
 import com.assu.server.infra.s3.ImageCdnManager;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -43,10 +46,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 @Slf4j
 @Service
@@ -88,7 +87,8 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean hardDeleteMember(Long memberId, LocalDateTime deletedBefore) {
-        Member member = memberRepository.findWithLockById(memberId)
+        Member member = memberRepository
+                .findWithLockById(memberId)
                 .orElseThrow(() -> new GeneralException(
                         ErrorStatus._INTERNAL_SERVER_ERROR, "삭제 대상 회원을 찾을 수 없습니다. memberId=" + memberId));
 
@@ -106,14 +106,16 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
     @Override
     @Transactional
     public void hardDeleteImmediately(Long memberId) {
-        Member member = memberRepository.findWithLockById(memberId)
+        Member member = memberRepository
+                .findWithLockById(memberId)
                 .orElseThrow(() -> new GeneralException(
                         ErrorStatus._INTERNAL_SERVER_ERROR, "삭제 대상 회원을 찾을 수 없습니다. memberId=" + memberId));
         if (member.getRole() == UserRole.BACKOFFICE) {
             throw new GeneralException(ErrorStatus._INTERNAL_SERVER_ERROR, "백오피스 계정은 삭제할 수 없습니다. memberId=" + memberId);
         }
         if (!member.isWithdrawn()) {
-            throw new GeneralException(ErrorStatus._INTERNAL_SERVER_ERROR, "탈퇴 처리되지 않은 회원은 즉시 삭제할 수 없습니다. memberId=" + memberId);
+            throw new GeneralException(
+                    ErrorStatus._INTERNAL_SERVER_ERROR, "탈퇴 처리되지 않은 회원은 즉시 삭제할 수 없습니다. memberId=" + memberId);
         }
         deleteMemberWithRelatedData(member);
     }
@@ -212,7 +214,6 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
     private List<String> deleteAdminScopedRecords(Long adminId) {
         studentAdminRepository.deleteAllByAdminId(adminId);
         suggestionRepository.deleteAllByAdminId(adminId);
-        adminRepository.deleteLegacyAdminUserByAdminId(adminId);
 
         messageRepository.deleteAllByRoomAdminId(adminId);
         chatRepository.deleteAllByAdminId(adminId);

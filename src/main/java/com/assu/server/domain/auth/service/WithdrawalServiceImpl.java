@@ -68,9 +68,11 @@ public class WithdrawalServiceImpl implements WithdrawalService {
         memberRepository.save(member);
 
         if (member.getRole() == UserRole.PARTNER) {
-            paperRepository.deactivateByPartnerWithdrawal(member.getId(), DEACTIVATION_TARGETS, ActivationStatus.INACTIVE);
+            paperRepository.deactivateByPartnerWithdrawal(
+                    member.getId(), DEACTIVATION_TARGETS, ActivationStatus.INACTIVE);
         } else if (member.getRole() == UserRole.ADMIN) {
-            paperRepository.deactivateByAdminWithdrawal(member.getId(), DEACTIVATION_TARGETS, ActivationStatus.INACTIVE);
+            paperRepository.deactivateByAdminWithdrawal(
+                    member.getId(), DEACTIVATION_TARGETS, ActivationStatus.INACTIVE);
         }
 
         deviceTokenRepository.deleteAllByMemberId(member.getId());
