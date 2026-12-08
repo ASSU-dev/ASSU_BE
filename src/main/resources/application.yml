@@ -54,6 +54,17 @@ spring:
         max-concurrency: 4
         default-requeue-rejected: false
 
+assu:
+  recommendation:
+    # 프론트가 RECOMMENDATION 알림 유형을 처리할 수 있게 된 뒤에 환경별로 켠다
+    enabled: ${RECOMMENDATION_ENABLED:false}
+    # 학생 한 명이 하루에 받는 추천 알림 최대 건수
+    daily-limit: ${RECOMMENDATION_DAILY_LIMIT:1}
+    # 학생 한 명이 최근 7일 동안 받는 추천 알림 최대 건수. 회차마다 이 건수에 맞춰 일부 학생만 추첨해 보낸다
+    weekly-limit: ${RECOMMENDATION_WEEKLY_LIMIT:2}
+    # 최근 N일 안에 앱에 접속(로그인·토큰 갱신)한 학생에게만 발송
+    active-within-days: ${RECOMMENDATION_ACTIVE_WITHIN_DAYS:14}
+
 server:
   shutdown: graceful
 

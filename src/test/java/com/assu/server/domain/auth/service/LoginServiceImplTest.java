@@ -23,6 +23,7 @@ import com.assu.server.domain.auth.security.userdetails.CommonUserDetails;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
+import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
@@ -73,6 +74,7 @@ class LoginServiceImplTest {
                 authenticationManager,
                 jwtUtil,
                 studentRepository,
+                mock(MemberRepository.class),
                 userBasicInfoReader,
                 new SimpleMeterRegistry(),
                 loginAttemptLimiter,

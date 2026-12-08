@@ -149,7 +149,7 @@ class NotificationQueryServiceImplTest {
     }
 
     @Test
-    @DisplayName("학생의 알림 설정은 STAMP만 노출되며 저장된 설정이 없으면 기본값 true다")
+    @DisplayName("학생의 알림 설정은 STAMP·RECOMMENDATION만 노출되며 저장된 설정이 없으면 기본값 true다")
     void loadSettings_Student_DefaultsToEnabled() {
         // 1. Given
         Member student = mock(Member.class);
@@ -161,7 +161,7 @@ class NotificationQueryServiceImplTest {
         var response = notificationQueryService.loadSettings(MEMBER_ID);
 
         // 3. Then
-        assertEquals(Map.of("STAMP", true), response.settings());
+        assertEquals(Map.of("STAMP", true, "RECOMMENDATION", true), response.settings());
     }
 
     @Test
@@ -183,7 +183,7 @@ class NotificationQueryServiceImplTest {
         var response = notificationQueryService.loadSettings(MEMBER_ID);
 
         // 3. Then
-        assertEquals(Map.of("STAMP", false), response.settings());
+        assertEquals(Map.of("STAMP", false, "RECOMMENDATION", true), response.settings());
     }
 
     @Test

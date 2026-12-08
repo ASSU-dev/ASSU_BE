@@ -137,13 +137,27 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
         sendIfEnabled(receiverId, NotificationType.STAMP, null, Map.of());
     }
 
+    // 대상 조회 후 저장 전까지 동의를 철회하거나 알림을 끌 수 있어 저장 직전에 다시 확인한다
+    @Override
+    public boolean sendRecommendation(Long receiverId, Long storeId, String title, String body) {
+        Member member = memberRepository
+                .findMemberById(receiverId)
+                .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
+        if (!Boolean.TRUE.equals(member.getIsMarketingTermAgreed())
+                || !isEnabled(receiverId, NotificationType.RECOMMENDATION)) {
+            return false;
+        }
+        createAndQueue(receiverId, NotificationType.RECOMMENDATION, storeId, Map.of("title", title, "body", body));
+        return true;
+    }
+
     // Helper methods
     private Notification createNotification(Member member, NotificationType type, Long refId, Map<String, Object> ctx) {
         return Notification.builder()
                 .receiver(member)
                 .type(type)
                 .refId(refId)
-                .title(getTitle(type))
+                .title(getTitle(type, ctx))
                 .messagePreview(getPreview(type, ctx))
                 .deeplink(deeplinkOf(type, refId))
                 .build();
@@ -153,17 +167,19 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
         return switch (type) {
             case CHAT -> refId != null ? DeeplinkRoute.CHAT_ROOM.toPath(refId) : DeeplinkRoute.CHAT_LIST.toPath(null);
             case PARTNER_SUGGESTION -> DeeplinkRoute.PARTNERSHIP_SUGGESTIONS.toPath(null);
+            case RECOMMENDATION -> DeeplinkRoute.STORE_DETAIL.toPath(refId);
             default -> DeeplinkRoute.HOME.toPath(null);
         };
     }
 
-    private String getTitle(NotificationType type) {
+    private String getTitle(NotificationType type, Map<String, Object> ctx) {
         return switch (type) {
             case CHAT -> "새 메시지";
             case ORDER -> "주문 알림";
             case PARTNER_SUGGESTION -> "제휴 건의";
             case PARTNER_PROPOSAL -> "제휴 제안";
             case STAMP -> "스탬프 10개 달성! 이벤트 응모 완료 🎁";
+            case RECOMMENDATION -> String.valueOf(ctx.get("title"));
             default -> "알림";
         };
     }
@@ -175,6 +191,7 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
             case PARTNER_SUGGESTION -> "새로운 제휴 건의가 도착했습니다";
             case PARTNER_PROPOSAL -> ctx.get("partner_name") + "에서 제휴 제안";
             case STAMP -> "스탬프 10개가 적립되어 기프티콘 증정 이벤트에 자동으로 응모되었어요.";
+            case RECOMMENDATION -> String.valueOf(ctx.get("body"));
             default -> "새로운 알림";
         };
     }
@@ -240,7 +257,7 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
                         NotificationType.PARTNER_SUGGESTION,
                         NotificationType.PARTNER_PROPOSAL);
             case PARTNER -> EnumSet.of(NotificationType.PARTNER_ALL, NotificationType.CHAT, NotificationType.ORDER);
-            case STUDENT -> EnumSet.of(NotificationType.STAMP);
+            case STUDENT -> EnumSet.of(NotificationType.STAMP, NotificationType.RECOMMENDATION);
             case BACKOFFICE -> EnumSet.noneOf(NotificationType.class);
         };
 
