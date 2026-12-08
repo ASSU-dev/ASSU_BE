@@ -1,4 +1,15 @@
-const ORG = 'ASSU-dev';
+const {
+  OWNER: ORG,
+  REPO,
+  shortDate,
+  byNumber,
+  discordCard,
+  listSection,
+  parseMembers,
+  notifyDiscord,
+  skipIfRecentlySucceeded,
+} = require('./sprint-discord.js');
+
 const PROJECT_NUMBER = 3;
 const SPRINT_FIELD = '스프린트';
 const STATUS_FIELD = 'Status';
@@ -10,12 +21,19 @@ const SPRINT_DAYS = 7;
 const BATCH_SIZE = 4;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const IN_PROGRESS_STATUS = 'In Progress';
+const WORKFLOW_FILE = 'sprint-rollover.yml';
+const RUN_NAME = 'Sprint Rollover';
+const CARD_LIMIT = 20;
+const EMBED_LIMIT = 4000;
+const COLOR_START = 0x3b82f6;
 
 const PROJECT_QUERY = `
   query($org: String!, $number: Int!, $field: String!, $after: String) {
     organization(login: $org) {
       projectV2(number: $number) {
         id
+        url
         field(name: $field) {
           ... on ProjectV2IterationField {
             id
@@ -30,8 +48,8 @@ const PROJECT_QUERY = `
           nodes {
             id
             content {
-              ... on Issue { number title }
-              ... on PullRequest { number title }
+              ... on Issue { number title url assignees(first: 5) { nodes { login } } }
+              ... on PullRequest { number title url assignees(first: 5) { nodes { login } } }
               ... on DraftIssue { title }
             }
             sprint: fieldValueByName(name: "${SPRINT_FIELD}") {
@@ -80,8 +98,75 @@ const sprintNumberOf = (iso) =>
     : Math.floor((toDate(iso) - toDate(CADENCE_START)) / (SPRINT_DAYS * DAY_MS)) + CADENCE_FIRST_NUMBER;
 const sprintStartOf = (number) =>
   number < CADENCE_FIRST_NUMBER ? FIRST_SPRINT_START : addDays(CADENCE_START, (number - CADENCE_FIRST_NUMBER) * SPRINT_DAYS);
+const kstDateOf = (timestamp) => toIso(new Date(new Date(timestamp).getTime() + KST_OFFSET_MS));
 const itemLabel = (item) =>
   item.content?.number ? `#${item.content.number}` : item.content?.title ?? item.id;
+
+async function findLatestRelease(github) {
+  try {
+    const { data } = await github.rest.repos.getLatestRelease({ owner: ORG, repo: REPO });
+    return data;
+  } catch (error) {
+    if (error.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+function buildTransitionPayload({ items, members, projectUrl, currentNumber, carryOver, createdNumbers, release }) {
+  const currentStart = sprintStartOf(currentNumber);
+  const currentEnd = addDays(sprintStartOf(currentNumber + 1), -1);
+  const currentTitle = `스프린트 ${currentNumber}`;
+  const previousNumber = currentNumber - 1;
+  const previousStart = previousNumber >= 1 ? sprintStartOf(previousNumber) : null;
+  const previousDone = items.filter(
+    (item) => previousStart && item.sprint?.startDate === previousStart && item.status?.name === DONE_STATUS,
+  );
+  const currentCards = items.filter((item) => item.sprint?.startDate === currentStart);
+  const planned = currentCards.filter((item) => item.status?.name !== DONE_STATUS).sort(byNumber);
+  const alreadyDone = currentCards.length - planned.length;
+  const releaseDate = release ? kstDateOf(release.published_at ?? release.created_at) : null;
+  const releaseNote =
+    releaseDate && releaseDate >= addDays(currentStart, -1) && releaseDate <= currentStart
+      ? `[${release.tag_name} 릴리스 노트](${release.html_url})`
+      : '배포 없음';
+  const board = `[스프린트 보드](${projectUrl})`;
+  const created = createdNumbers.length
+    ? `🗓 스프린트 ${createdNumbers[0]}${createdNumbers.length > 1 ? `~${createdNumbers[createdNumbers.length - 1]}` : ''} 생성 · ${board}`
+    : board;
+  const description = [
+    ...(previousStart ? [`**📦 스프린트 ${previousNumber}** 완료 ${previousDone.length}건 · ${releaseNote}`] : []),
+    ...listSection(`**↪️ 이월 ${carryOver.length}건**`, [...carryOver].sort(byNumber), CARD_LIMIT, (item) =>
+      discordCard(members, item),
+    ),
+    ...listSection(`**📋 ${currentTitle} ${planned.length}건**`, planned, CARD_LIMIT, (item) =>
+      discordCard(members, item, '', item.status?.name === IN_PROGRESS_STATUS ? ' · 진행 중' : ''),
+    ),
+    '',
+    created,
+  ]
+    .join('\n')
+    .slice(0, EMBED_LIMIT);
+  const period = `${shortDate(currentStart)} ~ ${shortDate(currentEnd)}`;
+  return {
+    embeds: [
+      {
+        title: previousStart
+          ? `🔄 스프린트 ${previousNumber} 마감 → ${currentTitle} 시작 · ${period}`
+          : `🚀 ${currentTitle} 시작 · ${period}`,
+        url: projectUrl,
+        color: COLOR_START,
+        description,
+        fields: [
+          { name: '이월', value: `${carryOver.length}건`, inline: true },
+          { name: '예정', value: `${planned.length}건`, inline: true },
+          { name: '이미 완료', value: `${alreadyDone}건`, inline: true },
+        ],
+      },
+    ],
+  };
+}
 
 async function loadProject(github) {
   let after = null;
@@ -101,7 +186,10 @@ async function loadProject(github) {
   return { project, items };
 }
 
-module.exports = async ({ github, core, dryRun = false, today }) => {
+module.exports = async ({ github, core, dryRun = false, today, once = false, runId, webhookUrl, membersJson }) => {
+  if (once && (await skipIfRecentlySucceeded({ github, core, workflowFile: WORKFLOW_FILE, runName: RUN_NAME, runId }))) {
+    return;
+  }
   const todayIso = today ?? toIso(new Date(Date.now() + KST_OFFSET_MS));
   const currentNumber = Math.max(1, sprintNumberOf(todayIso));
   const currentStart = sprintStartOf(currentNumber);
@@ -128,8 +216,19 @@ module.exports = async ({ github, core, dryRun = false, today }) => {
   core.info(`추가할 스프린트: ${missingStarts.join(', ') || '없음'}`);
   core.info(`이동할 미완료 카드: ${carryOver.map(itemLabel).join(', ') || '없음'}`);
 
+  const members = parseMembers(core, membersJson);
+  const payload = buildTransitionPayload({
+    items,
+    members,
+    projectUrl: project.url,
+    currentNumber,
+    carryOver,
+    createdNumbers: missingStarts.filter((start) => start !== currentStart).map(sprintNumberOf),
+    release: await findLatestRelease(github),
+  });
+
   if (dryRun) {
-    core.info('dry run: 변경하지 않습니다.');
+    core.info(`dry run: 변경하지 않습니다.\n\nDiscord:\n${JSON.stringify(payload, null, 2)}`);
     return;
   }
 
@@ -179,4 +278,5 @@ module.exports = async ({ github, core, dryRun = false, today }) => {
     });
   }
   core.info(`카드 ${assignments.length}개 스프린트 지정 완료`);
+  await notifyDiscord(core, webhookUrl, payload);
 };
