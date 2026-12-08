@@ -4,16 +4,12 @@ import com.assu.server.domain.suggestion.dto.GetSuggestionAdminsDTO;
 import com.assu.server.domain.suggestion.dto.GetSuggestionResponseDTO;
 import com.assu.server.domain.suggestion.dto.WriteSuggestionRequestDTO;
 import com.assu.server.domain.suggestion.dto.WriteSuggestionResponseDTO;
-import org.springframework.web.bind.annotation.RequestBody;
-
 import java.util.List;
+import org.springframework.web.bind.annotation.RequestBody;
 
 public interface SuggestionService {
 
-    WriteSuggestionResponseDTO writeSuggestion(
-            @RequestBody WriteSuggestionRequestDTO request,
-            Long userId
-    );
+    WriteSuggestionResponseDTO writeSuggestion(@RequestBody WriteSuggestionRequestDTO request, Long userId);
 
     List<GetSuggestionResponseDTO> getSuggestions(Long adminId);
 

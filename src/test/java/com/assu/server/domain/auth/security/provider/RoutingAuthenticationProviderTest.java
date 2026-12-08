@@ -1,22 +1,21 @@
 package com.assu.server.domain.auth.security.provider;
 
-import com.assu.server.domain.auth.entity.enums.AuthRealm;
-import com.assu.server.domain.auth.security.adapter.RealmAuthAdapter;
-import com.assu.server.domain.auth.security.token.LoginUsernamePasswordAuthenticationToken;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.security.crypto.password.PasswordEncoder;
-
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import com.assu.server.domain.auth.entity.enums.AuthRealm;
+import com.assu.server.domain.auth.security.adapter.RealmAuthAdapter;
+import com.assu.server.domain.auth.security.token.LoginUsernamePasswordAuthenticationToken;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 class RoutingAuthenticationProviderTest {
 
@@ -42,7 +41,7 @@ class RoutingAuthenticationProviderTest {
     void authenticate_whenEmailNotRegistered_thenFailsLikeWrongPassword() {
         // when & then
         assertThatThrownBy(() -> provider.authenticate(
-                new LoginUsernamePasswordAuthenticationToken(AuthRealm.COMMON, EMAIL, PASSWORD)))
+                        new LoginUsernamePasswordAuthenticationToken(AuthRealm.COMMON, EMAIL, PASSWORD)))
                 .isExactlyInstanceOf(BadCredentialsException.class);
     }
 
@@ -51,7 +50,7 @@ class RoutingAuthenticationProviderTest {
         // when
         for (int attempt = 0; attempt < 2; attempt++) {
             assertThatThrownBy(() -> provider.authenticate(
-                    new LoginUsernamePasswordAuthenticationToken(AuthRealm.COMMON, EMAIL, PASSWORD)))
+                            new LoginUsernamePasswordAuthenticationToken(AuthRealm.COMMON, EMAIL, PASSWORD)))
                     .isInstanceOf(BadCredentialsException.class);
         }
 

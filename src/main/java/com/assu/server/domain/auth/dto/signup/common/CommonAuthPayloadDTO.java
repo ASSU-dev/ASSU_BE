@@ -14,19 +14,14 @@ public record CommonAuthPayloadDTO(
         @Email(message = "올바른 이메일 형식이 아닙니다.")
         @NotBlank(message = "이메일은 필수입니다.")
         String email,
-        
+
         @Schema(description = "비밀번호(평문)", example = "P@ssw0rd!")
         @Size(min = 8, max = 72, message = "비밀번호는 8~72자여야 합니다.")
         @NotBlank(message = "비밀번호는 필수입니다.")
         String password,
-        
-        @Schema(description = "단과대", example = "IT공과대학")
-        Department department,
-        
-        @Schema(description = "전공/학과", example = "소프트웨어학부")
-        Major major,
-        
-        @Schema(description = "대학교", example = "SSU")
-        University university
-) {
-}
+
+        @Schema(description = "단과대", example = "IT공과대학") Department department,
+
+        @Schema(description = "전공/학과", example = "소프트웨어학부") Major major,
+
+        @Schema(description = "대학교", example = "SSU") University university) {}

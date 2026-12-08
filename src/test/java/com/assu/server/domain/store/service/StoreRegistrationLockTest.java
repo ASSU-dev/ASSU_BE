@@ -13,9 +13,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.assu.server.global.apiPayload.code.status.ErrorStatus;
+import com.assu.server.global.exception.GeneralException;
 import java.time.Duration;
 import java.util.List;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,9 +26,6 @@ import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
-import com.assu.server.global.apiPayload.code.status.ErrorStatus;
-import com.assu.server.global.exception.GeneralException;
 
 class StoreRegistrationLockTest {
 
@@ -57,7 +55,8 @@ class StoreRegistrationLockTest {
     @Test
     void acquire_whenLockHeldByOtherRequest_thenThrowsInProgressWithoutRegisteringRelease() {
         // given
-        when(valueOperations.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(false);
+        when(valueOperations.setIfAbsent(anyString(), anyString(), any(Duration.class)))
+                .thenReturn(false);
 
         // when / then
         assertThatThrownBy(() -> lock.acquire("가게", "서울특별시 동작구 상도로 369", "2층"))
@@ -71,7 +70,8 @@ class StoreRegistrationLockTest {
     @Test
     void acquire_whenRedisReturnsNull_thenTreatedAsNotAcquired() {
         // given
-        when(valueOperations.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(null);
+        when(valueOperations.setIfAbsent(anyString(), anyString(), any(Duration.class)))
+                .thenReturn(null);
 
         // when / then
         assertThatThrownBy(() -> lock.acquire("가게", "주소", null))
@@ -98,7 +98,8 @@ class StoreRegistrationLockTest {
     @SuppressWarnings("unchecked")
     void acquire_whenTransactionCompletes_thenReleasesWithOwnToken() {
         // given
-        when(valueOperations.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true);
+        when(valueOperations.setIfAbsent(anyString(), anyString(), any(Duration.class)))
+                .thenReturn(true);
         lock.acquire("가게", "주소", "2층");
         ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> token = ArgumentCaptor.forClass(String.class);
@@ -121,7 +122,9 @@ class StoreRegistrationLockTest {
 
         // when / then
         assertThatThrownBy(() -> lock.acquire("가게", "주소", "2층"))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(GeneralException.class)
+                .extracting("code")
+                .isEqualTo(ErrorStatus._INTERNAL_SERVER_ERROR);
         verify(redisTemplate, never()).opsForValue();
     }
 

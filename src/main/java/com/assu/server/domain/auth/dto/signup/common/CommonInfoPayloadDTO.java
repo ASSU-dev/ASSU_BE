@@ -1,6 +1,6 @@
 package com.assu.server.domain.auth.dto.signup.common;
 
-import com.assu.server.domain.map.dto.SelectedPlacePayload;
+import com.assu.server.domain.map.dto.SelectedPlacePayloadDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -12,13 +12,9 @@ public record CommonInfoPayloadDTO(
         @Size(min = 1, max = 50, message = "이름은 1~50자여야 합니다.")
         @NotBlank(message = "이름은 필수입니다.")
         String name,
-        
-        @Schema(description = "상세 주소", example = "101호")
-        @Size(max = 255, message = "상세 주소는 255자를 넘을 수 없습니다.")
+
+        @Schema(description = "상세 주소", example = "101호") @Size(max = 255, message = "상세 주소는 255자를 넘을 수 없습니다.")
         String detailAddress,
-        
-        @Schema(description = "선택된 장소 정보")
-        @NotNull(message = "선택된 장소 정보는 필수입니다.")
-        SelectedPlacePayload selectedPlace
-) {
-}
+
+        @Schema(description = "선택된 장소 정보") @NotNull(message = "선택된 장소 정보는 필수입니다.")
+        SelectedPlacePayloadDTO selectedPlace) {}

@@ -1,16 +1,24 @@
 package com.assu.server.domain.notification.entity;
-import com.assu.server.domain.common.entity.BaseEntity;
 
+import com.assu.server.domain.common.entity.BaseEntity;
 import com.assu.server.domain.member.entity.Member;
-import jakarta.persistence.*;
+import com.assu.server.domain.notification.entity.enums.NotificationType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.validation.constraints.NotNull;
+import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
-import java.time.LocalDateTime;
-
 
 @Entity
 @Getter
@@ -19,49 +27,49 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class Notification extends BaseEntity {
 
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	private Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-	@NotNull
-	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "receiver_id", nullable = false)
-	private Member receiver;
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "receiver_id", nullable = false)
+    private Member receiver;
 
-	@NotNull
-	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 40)
-	private NotificationType type;
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 40)
+    private NotificationType type;
 
-	@Column(nullable = true)
-	private Long refId;
+    @Column(nullable = true)
+    private Long refId;
 
-	@NotNull
-	@Column(nullable = false)
-	private String title;
+    @NotNull
+    @Column(nullable = false)
+    private String title;
 
-	@NotNull
-	@Column(nullable = false, columnDefinition = "TEXT")
-	private String messagePreview;
+    @NotNull
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String messagePreview;
 
-	@NotNull
-	private String deeplink; // ex) /chat/rooms/123
+    @NotNull
+    private String deeplink; // ex) /chat/123
 
-	@NotNull
-	@Column(nullable = false)
-	private boolean isRead = false;
+    @NotNull
+    @Column(nullable = false)
+    private boolean isRead = false;
 
-	@Column(nullable = true)
-	private LocalDateTime readAt;
+    @Column(nullable = true)
+    private LocalDateTime readAt;
 
-	public void markRead() {
-		markReadAt(LocalDateTime.now());
-	}
+    public void markRead() {
+        markReadAt(LocalDateTime.now());
+    }
 
-	public void markReadAt(LocalDateTime readTime) {
-		if (!this.isRead) {
-			this.isRead = true;
-			this.readAt = readTime;
-		}
-	}
+    public void markReadAt(LocalDateTime readTime) {
+        if (!this.isRead) {
+            this.isRead = true;
+            this.readAt = readTime;
+        }
+    }
 }

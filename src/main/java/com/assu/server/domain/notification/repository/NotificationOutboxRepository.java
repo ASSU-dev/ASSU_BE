@@ -1,15 +1,14 @@
 package com.assu.server.domain.notification.repository;
 
 import com.assu.server.domain.notification.entity.NotificationOutbox;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 public interface NotificationOutboxRepository extends JpaRepository<NotificationOutbox, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
@@ -72,9 +71,8 @@ public interface NotificationOutboxRepository extends JpaRepository<Notification
            AND (o.status <> :#{T(com.assu.server.domain.notification.entity.NotificationOutbox$Status).DISPATCHED} OR o.nextAttemptAt >= :staleBefore)
          ORDER BY o.id
         """)
-    List<Long> findRetryTargetIds(@Param("now") LocalDateTime now,
-                                  @Param("staleBefore") LocalDateTime staleBefore,
-                                  Pageable pageable);
+    List<Long> findRetryTargetIds(
+            @Param("now") LocalDateTime now, @Param("staleBefore") LocalDateTime staleBefore, Pageable pageable);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
@@ -91,11 +89,12 @@ public interface NotificationOutboxRepository extends JpaRepository<Notification
            AND (o.nextAttemptAt IS NULL OR o.nextAttemptAt <= :now)
            AND (o.status <> :#{T(com.assu.server.domain.notification.entity.NotificationOutbox$Status).DISPATCHED} OR o.nextAttemptAt >= :staleBefore)
         """)
-    int claimForRetry(@Param("id") Long id,
-                      @Param("retryCount") int retryCount,
-                      @Param("now") LocalDateTime now,
-                      @Param("nextAttemptAt") LocalDateTime nextAttemptAt,
-                      @Param("staleBefore") LocalDateTime staleBefore);
+    int claimForRetry(
+            @Param("id") Long id,
+            @Param("retryCount") int retryCount,
+            @Param("now") LocalDateTime now,
+            @Param("nextAttemptAt") LocalDateTime nextAttemptAt,
+            @Param("staleBefore") LocalDateTime staleBefore);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
@@ -109,9 +108,8 @@ public interface NotificationOutboxRepository extends JpaRepository<Notification
            AND (o.nextAttemptAt IS NULL OR o.nextAttemptAt <= :now)
            AND (o.status <> :#{T(com.assu.server.domain.notification.entity.NotificationOutbox$Status).DISPATCHED} OR o.nextAttemptAt >= :staleBefore)
         """)
-    int giveUpById(@Param("id") Long id,
-                   @Param("now") LocalDateTime now,
-                   @Param("staleBefore") LocalDateTime staleBefore);
+    int giveUpById(
+            @Param("id") Long id, @Param("now") LocalDateTime now, @Param("staleBefore") LocalDateTime staleBefore);
 
     Page<NotificationOutbox> findByStatus(NotificationOutbox.Status status, Pageable pageable);
 

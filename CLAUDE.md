@@ -193,9 +193,11 @@ public record StoreResponseDTO(
 
 ### Service & Transaction
 
-- `@Transactional`은 **서비스 구현 클래스 레벨**에 선언.
-- 읽기 전용 서비스는 클래스에 `@Transactional(readOnly = true)`.
-- 쓰기 작업이 포함된 개별 메서드에만 `@Transactional` 별도 선언.
+- 기본은 **서비스 구현 클래스 레벨**에 `@Transactional(readOnly = true)`, 쓰기 메서드에만 `@Transactional` 별도 선언.
+- 트랜잭션 경계를 직접 제어하는 서비스(`TransactionTemplate`, `REQUIRES_NEW`, `SUPPORTS`, 외부 호출을 트랜잭션 밖으로 분리)는 클래스 레벨을 두지 않고 메서드 단위로 선언한다. 클래스 레벨 readOnly가 있으면 바깥 트랜잭션에 합류해 의도가 깨진다.
+- DB를 쓰지 않는 서비스(Redis·외부 API만 사용)는 선언하지 않는다.
+- `org.springframework.transaction.annotation.Transactional`만 사용 (`jakarta.transaction.Transactional` 금지).
+- `@Transactional`은 service 계층에만, public 메서드에만 선언 (private 메서드는 프록시가 적용되지 않아 무시됨).
 
 ```java
 @Service
@@ -263,7 +265,7 @@ PR 리뷰 시 아래 우선순위로 검토한다.
 - 모든 DTO 필드에 `@Schema(description, example)` 작성
 - 미사용 import/로그 없음
 - enum이 `entity/enums/` 패키지에 위치
-- `@BackofficeAudited`가 CUD 핸들러에만 적용 (GET 제외)
+- `@BackofficeAudited`는 CUD 핸들러에 기본값(`WRITE`)으로, 민감 데이터 조회 GET에는 `type = BackofficeAuditType.READ`로 적용
 
 ### 위험 신호 (반드시 지적)
 
@@ -375,11 +377,14 @@ PR 리뷰 시 아래 우선순위로 검토한다.
 
 ### @BackofficeAudited
 
-백오피스 **CUD(Create/Update/Delete)** 핸들러에만 적용. GET 조회에는 불필요.
+백오피스 **CUD(Create/Update/Delete)** 핸들러에 적용. 신고·제휴 목록처럼 민감 데이터를 조회하는 GET은 `type = BackofficeAuditType.READ`로 조회 기록을 남긴다 (action은 `~_READ`). ArchUnit이 GET ↔ `READ` 일치를 검사한다.
 
 ```java
 @BackofficeAudited(action = "MEMBER_APPROVE", targetId = "#memberId")
 public void approveMember(Long memberId) { ... }
+
+@BackofficeAudited(action = "REPORT_DETAIL_READ", targetId = "#reportId", type = BackofficeAuditType.READ)
+public ReportDetailDTO getReportDetail(Long reportId) { ... }
 ```
 
 `targetId`는 SpEL 표현식으로 메서드 파라미터 참조 가능.
@@ -510,7 +515,7 @@ git worktree add -b hotfix/#390-fix-prod-token-expiry .claude/worktrees/hotfix-3
 
 ## 스프린트 운영
 
-[ASSU BE Sprint](https://github.com/orgs/ASSU-dev/projects/3) 보드에서 **1주 스프린트(화 ~ 월)** 단위로 작업하고 배포한다.
+[ASSU BE Sprint](https://github.com/orgs/ASSU-dev/projects/3) 보드에서 **1주 스프린트(수 ~ 화)** 단위로 작업하고 배포한다. (12/7에 화 ~ 월에서 변경, 전환을 위해 스프린트 1만 12/1 ~ 12/8)
 
 ### 이슈 생성 시 스프린트 등록
 
@@ -529,15 +534,17 @@ git worktree add -b hotfix/#390-fix-prod-token-expiry .claude/worktrees/hotfix-3
 
 - 스프린트 중에는 **develop까지만** 머지한다. main 체리픽은 하지 않는다.
 - FE와 맞춰야 하는 작업은 같은 스프린트 안에 FE도 끝나는 경우에만 develop에 머지한다.
-- 종료일(월)에 develop → main을 한 번에 머지한다. 끝내지 못한 작업은 feature flag로 끄거나, 협의 후 배포를 미룬다.
+- 종료일(화)에 develop → main을 한 번에 머지한다. 끝내지 못한 작업은 feature flag로 끄거나, 협의 후 배포를 미룬다.
 - 긴급 수정은 hotfix (Worktree 절 참고).
 
 ### 자동화 (`.github/workflows/`)
 
 | 워크플로 | 시점 | 하는 일 |
 |---|---|---|
-| `sprint-closing.yml` | 월 10:00 KST | `[Deploy] v.N` PR 생성·갱신, 완료·미완료 카드 목록, Discord 알림 |
-| `sprint-rollover.yml` | 화 00:00 KST | 현재·다음 스프린트 생성, 지난 스프린트의 미완료 카드를 현재 스프린트로 이동 |
+| `sprint-closing.yml` | 화 10:07 KST | `[Deploy] v.N` PR 생성·갱신, 완료·미완료·미분류 카드 목록, Discord 종료 알림 |
+| `sprint-closing.yml` | 화 23:50 KST | rollover 직전 최종 상태로 Discord 최종 알림 (머지됐으면 배포 완료 표시) |
+| `sprint-closing.yml` | develop push | 열린 배포 PR 본문만 갱신 (Discord 없음) |
+| `sprint-rollover.yml` | 수 00:07 KST | 현재·다음 스프린트 생성, 지난 스프린트의 미완료 카드를 현재 스프린트로 이동 |
 | `cd-prod-argocd.yml` | main push | prod 배포 후 `v.N` 태그와 Release(자동 릴리스 노트) 생성 |
 
 ---

@@ -7,7 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface BackofficePushLogRepository extends JpaRepository<BackofficePushLog, Long> {
 
-    Page<BackofficePushLog> findByTitleContainingOrBodyContaining(
-            String title, String body, Pageable pageable
-    );
+    Page<BackofficePushLog> findByTitleContainingOrBodyContaining(String title, String body, Pageable pageable);
 }

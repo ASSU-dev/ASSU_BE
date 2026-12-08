@@ -39,31 +39,35 @@ public enum ErrorStatus implements BaseErrorCode {
     FAILED_TO_PARSE_ALIGO(HttpStatus.INTERNAL_SERVER_ERROR, "ALIGO500", "알리고 SMS 파싱에 실패했습니다."),
 
     // 인증 에러
-    NOT_VERIFIED_PHONE_NUMBER(HttpStatus.BAD_REQUEST,"AUTH_4007","전화번호 인증에 실패했습니다."),
+    NOT_VERIFIED_PHONE_NUMBER(HttpStatus.BAD_REQUEST, "AUTH_4007", "전화번호 인증에 실패했습니다."),
     PHONE_AUTH_ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AUTH4291", "인증번호 입력 횟수를 초과했습니다. 인증번호를 다시 요청해주세요."),
     PHONE_AUTH_SEND_COOLDOWN(HttpStatus.TOO_MANY_REQUESTS, "AUTH4292", "인증번호는 1분에 한 번만 요청할 수 있습니다. 잠시 후 다시 시도해주세요."),
     PHONE_AUTH_SEND_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AUTH4293", "인증번호 요청 횟수를 초과했습니다. 24시간 후 다시 시도해주세요."),
     AUTH_REQUESTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AUTH4294", "요청이 너무 많습니다. 잠시 후 다시 시도해주세요."),
 
-    //페이징 에러
-    PAGE_UNDER_ONE(HttpStatus.BAD_REQUEST,"PAGE_4001","페이지는 1이상이여야 합니다."),
-    PAGE_SIZE_INVALID(HttpStatus.BAD_REQUEST,"PAGE_4002","size는 1~200 사이여야 합니다."),
+    // 페이징 에러
+    PAGE_UNDER_ONE(HttpStatus.BAD_REQUEST, "PAGE_4001", "페이지는 1이상이여야 합니다."),
+    PAGE_SIZE_INVALID(HttpStatus.BAD_REQUEST, "PAGE_4002", "size는 1~200 사이여야 합니다."),
 
     // 멤버 에러
-    NO_SUCH_MEMBER(HttpStatus.NOT_FOUND,"MEMBER_4001","존재하지 않는 멤버 ID입니다."),
+    NO_SUCH_MEMBER(HttpStatus.NOT_FOUND, "MEMBER_4001", "존재하지 않는 멤버 ID입니다."),
     NO_STUDENT_TYPE(HttpStatus.BAD_REQUEST, "MEMBER4002", "학생 타입이 아닌 멤버입니다."),
     NO_BACKOFFICE_TYPE(HttpStatus.FORBIDDEN, "MEMBER4011", "백오피스 운영자 타입이 아닌 멤버입니다."),
     JWT_AUDIENCE_MISMATCH(HttpStatus.UNAUTHORIZED, "AUTH4008", "토큰 audience가 요청과 일치하지 않습니다."),
     BACKOFFICE_BOOTSTRAP_DISABLED(HttpStatus.BAD_REQUEST, "BACKOFFICE4001", "백오피스 bootstrap이 비활성화되어 있습니다."),
     LAST_BACKOFFICE_OPERATOR(HttpStatus.BAD_REQUEST, "BACKOFFICE4002", "마지막 백오피스 운영자는 비활성화할 수 없습니다."),
-    BACKOFFICE_USE_DEDICATED_LOGIN(HttpStatus.FORBIDDEN, "BACKOFFICE4003", "백오피스 계정은 /auth/backoffice/login을 사용해야 합니다."),
+    BACKOFFICE_USE_DEDICATED_LOGIN(
+            HttpStatus.FORBIDDEN, "BACKOFFICE4003", "백오피스 계정은 /auth/backoffice/login을 사용해야 합니다."),
     DEV_SYNC_IN_PROGRESS(HttpStatus.CONFLICT, "BACKOFFICE4004", "dev 동기화가 이미 진행 중입니다."),
-    INVALID_DEV_SYNC_TARGET(HttpStatus.INTERNAL_SERVER_ERROR, "BACKOFFICE5001", "dev 동기화 대상 스키마가 설정되지 않았거나 현재 스키마와 같습니다."),
+    INVALID_DEV_SYNC_TARGET(
+            HttpStatus.INTERNAL_SERVER_ERROR, "BACKOFFICE5001", "dev 동기화 대상 스키마가 설정되지 않았거나 현재 스키마와 같습니다."),
     RECEIVER_ID_REQUIRED(HttpStatus.BAD_REQUEST, "PUSH_4001", "INDIVIDUAL 타입일 경우 receiverId는 필수입니다."),
+    DEEPLINK_TARGET_ID_REQUIRED(HttpStatus.BAD_REQUEST, "PUSH_4002", "선택한 이동 화면은 deeplinkTargetId가 필수입니다."),
+    DEEPLINK_TARGET_ID_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "PUSH_4003", "선택한 이동 화면은 deeplinkTargetId를 받지 않습니다."),
 
-    NO_SUCH_ADMIN(HttpStatus.NOT_FOUND,"MEMBER_4002","존재하지 않는 admin ID 입니다."),
-    NO_SUCH_PARTNER(HttpStatus.NOT_FOUND,"MEMBER_4003","존재하지 않는 partner ID 입니다."),
-    NO_SUCH_STUDENT(HttpStatus.NOT_FOUND,"MEMBER_4004","존재하지 않는 student ID 입니다."),
+    NO_SUCH_ADMIN(HttpStatus.NOT_FOUND, "MEMBER_4002", "존재하지 않는 admin ID 입니다."),
+    NO_SUCH_PARTNER(HttpStatus.NOT_FOUND, "MEMBER_4003", "존재하지 않는 partner ID 입니다."),
+    NO_SUCH_STUDENT(HttpStatus.NOT_FOUND, "MEMBER_4004", "존재하지 않는 student ID 입니다."),
     NO_SUCH_STORE(HttpStatus.NOT_FOUND, "STORE_4006", "존재하지 않는 스토어 ID입니다."),
     PARTNER_STORE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_4007", "파트너에 연결된 스토어가 없습니다."),
     STORE_ALREADY_LINKED(HttpStatus.CONFLICT, "STORE_4008", "이미 다른 제휴업체에 연결된 가게 주소입니다."),
@@ -75,10 +79,10 @@ public enum ErrorStatus implements BaseErrorCode {
     USAGE_CERTIFICATION_REQUIRED(HttpStatus.FORBIDDEN, "USAGE4005", "유효한 제휴 인증 기록이 없습니다. 인증 후 다시 시도해 주세요."),
     NO_PAPER_FOR_STORE(HttpStatus.NOT_FOUND, "ADMIN_4005", "존재하지 않는 paper ID입니다."),
     NO_AVAILABLE_PARTNER(HttpStatus.NOT_FOUND, "MEMBER_4009", "제휴업체를 찾을 수 없습니다."),
-    NO_SUCH_STORE_WITH_THAT_PARTNER(HttpStatus.NOT_FOUND,"MEMBER_4006","해당 store ID에 해당하는 partner ID가 존재하지 않습니다."),
-    EXISTED_PHONE(HttpStatus.CONFLICT,"MEMBER_4007","이미 존재하는 전화번호입니다."),
-    EXISTED_EMAIL(HttpStatus.CONFLICT,"MEMBER_4008","이미 존재하는 이메일입니다."),
-    EXISTED_STUDENT(HttpStatus.CONFLICT,"MEMBER_4009","이미 존재하는 학번입니다."),
+    NO_SUCH_STORE_WITH_THAT_PARTNER(HttpStatus.NOT_FOUND, "MEMBER_4006", "해당 store ID에 해당하는 partner ID가 존재하지 않습니다."),
+    EXISTED_PHONE(HttpStatus.CONFLICT, "MEMBER_4007", "이미 존재하는 전화번호입니다."),
+    EXISTED_EMAIL(HttpStatus.CONFLICT, "MEMBER_4008", "이미 존재하는 이메일입니다."),
+    EXISTED_STUDENT(HttpStatus.CONFLICT, "MEMBER_4009", "이미 존재하는 학번입니다."),
 
     MEMBER_ALREADY_WITHDRAWN(HttpStatus.BAD_REQUEST, "MEMBER_4010", "이미 탈퇴된 회원입니다."),
     MEMBER_NOT_PENDING_APPROVAL(HttpStatus.BAD_REQUEST, "MEMBER_4011", "승인 대기 상태가 아닌 회원입니다."),
@@ -109,9 +113,9 @@ public enum ErrorStatus implements BaseErrorCode {
     // 스탬프 에러
     STAMP_ALREADY_APPLIED_TODAY(HttpStatus.CONFLICT, "STAMP_4001", "하루에 스탬프는 최대 1개까지만 적립할 수 있습니다."),
 
-    //리뷰 이미지 에러
-    IMAGE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR,"REVIEW_4001", "리뷰 이미지 업로드에 실패했습니다"),
-    IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND,"REVIEW_4001", "존재하지 않는 리뷰이미지 입니다"),
+    // 리뷰 이미지 에러
+    IMAGE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "REVIEW_4001", "리뷰 이미지 업로드에 실패했습니다"),
+    IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW_4001", "존재하지 않는 리뷰이미지 입니다"),
     NO_SUCH_REVIEW(HttpStatus.NOT_FOUND, "REVIEW_4002", "존재하지 않는 리뷰입니다."),
     FORBIDDEN_REVIEW(HttpStatus.FORBIDDEN, "REVIEW_4003", "본인이 작성한 리뷰가 아닙니다."),
     // 채팅 에러
@@ -124,22 +128,24 @@ public enum ErrorStatus implements BaseErrorCode {
     NOT_CHAT_BLOCKED(HttpStatus.BAD_REQUEST, "CHATTING_5007", "채팅이 차단되지 않은 회원입니다."),
 
     // 알림(Notification) 에러
-    INVALID_NOTIFICATION_STATUS_FILTER(HttpStatus.BAD_REQUEST,"NOTIFICATION_4001","유효하지 않은 알림 status 필터입니다. (all | unread 만 허용)"),
-    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND,"NOTIFICATION_4003","존재하지 않는 알림입니다."),
-    NOTIFICATION_ACCESS_DENIED(HttpStatus.FORBIDDEN,"NOTIFICATION_4004","해당 알림에 접근할 권한이 없습니다."),
-    OUTBOX_NOT_FOUND(HttpStatus.NOT_FOUND,"NOTIFICATION_4006","존재하지 않는 알림 Outbox입니다."),
-    OUTBOX_NOT_FAILED(HttpStatus.BAD_REQUEST,"NOTIFICATION_4007","FAILED 상태인 Outbox만 수동 재전송할 수 있습니다."),
+    INVALID_NOTIFICATION_STATUS_FILTER(
+            HttpStatus.BAD_REQUEST, "NOTIFICATION_4001", "유효하지 않은 알림 status 필터입니다. (all | unread 만 허용)"),
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTIFICATION_4003", "존재하지 않는 알림입니다."),
+    NOTIFICATION_ACCESS_DENIED(HttpStatus.FORBIDDEN, "NOTIFICATION_4004", "해당 알림에 접근할 권한이 없습니다."),
+    OUTBOX_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTIFICATION_4006", "존재하지 않는 알림 Outbox입니다."),
+    OUTBOX_NOT_FAILED(HttpStatus.BAD_REQUEST, "NOTIFICATION_4007", "FAILED 상태인 Outbox만 수동 재전송할 수 있습니다."),
 
     // 문의(Inquiry)
-    INVALID_INQUIRY_STATUS_FILTER(HttpStatus.BAD_REQUEST,"INQUIRY_4001","status는 [all, waiting, answered] 중 하나여야 합니다."),
-    NO_SUCH_INQUIRY(HttpStatus.NOT_FOUND,"INQUIRY_4002","존재하지 않는 문의입니다."),
-    FORBIDDEN_INQUIRY(HttpStatus.FORBIDDEN,"INQUIRY_4003","해당 문의에 접근 권한이 없습니다."),
-    ALREADY_ANSWERED(HttpStatus.CONFLICT,"INQUIRY_4091","이미 답변 완료된 문의입니다."),
+    INVALID_INQUIRY_STATUS_FILTER(
+            HttpStatus.BAD_REQUEST, "INQUIRY_4001", "status는 [all, waiting, answered] 중 하나여야 합니다."),
+    NO_SUCH_INQUIRY(HttpStatus.NOT_FOUND, "INQUIRY_4002", "존재하지 않는 문의입니다."),
+    FORBIDDEN_INQUIRY(HttpStatus.FORBIDDEN, "INQUIRY_4003", "해당 문의에 접근 권한이 없습니다."),
+    ALREADY_ANSWERED(HttpStatus.CONFLICT, "INQUIRY_4091", "이미 답변 완료된 문의입니다."),
 
     // 디바이스 토큰(DeviceToken) 에러
-    DEVICE_TOKEN_NOT_FOUND(HttpStatus.NOT_FOUND,"DEVICE_4001","존재하지 않는 Device Token 입니다."),
-    DEVICE_TOKEN_NOT_OWNED(HttpStatus.FORBIDDEN, "DEVICE_4004","해당 토큰은 본인 소유가 아닙니다."),
-    DEVICE_TOKEN_REGISTER_FAILED(HttpStatus.INTERNAL_SERVER_ERROR,"DEVICE_5001","Device Token 등록에 실패했습니다."),
+    DEVICE_TOKEN_NOT_FOUND(HttpStatus.NOT_FOUND, "DEVICE_4001", "존재하지 않는 Device Token 입니다."),
+    DEVICE_TOKEN_NOT_OWNED(HttpStatus.FORBIDDEN, "DEVICE_4004", "해당 토큰은 본인 소유가 아닙니다."),
+    DEVICE_TOKEN_REGISTER_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "DEVICE_5001", "Device Token 등록에 실패했습니다."),
 
     // 주소 에러
     NO_SUCH_ADDRESS(HttpStatus.NOT_FOUND, "ADDRESS_7001", "주소를 찾을 수 없습니다."),
@@ -155,7 +161,6 @@ public enum ErrorStatus implements BaseErrorCode {
     INVALID_CONTENT_TYPE(HttpStatus.BAD_REQUEST, "PROFILE_4006", "유효하지 않은 Content-Type입니다."),
     INVALID_FILE_NAME(HttpStatus.BAD_REQUEST, "PROFILE_4007", "유효하지 않은 파일명입니다."),
 
-
     // Suggestion 관련 에러
     NO_SUCH_SUGGESTION(HttpStatus.NOT_FOUND, "SUGGESTION_4001", "존재하지 않는 건의글입니다."),
 
@@ -167,7 +172,6 @@ public enum ErrorStatus implements BaseErrorCode {
     INVALID_REPORT_TYPE(HttpStatus.BAD_REQUEST, "REPORT_4005", "유효하지 않은 신고 타입입니다."),
     NO_USAGE_DATA(HttpStatus.NOT_FOUND, "ADMIN4001", "해당 관리자의 제휴 이용 내역이 없습니다."),
     NO_SUCH_REPORT(HttpStatus.NOT_FOUND, "REPORT_4006", "존재하지 않는 신고 ID입니다.");
-
 
     private final HttpStatus httpStatus;
     private final String code;

@@ -3,12 +3,6 @@ package com.assu.server.global.util;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import io.micrometer.core.instrument.MeterRegistry;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.RedisScript;
-import org.springframework.stereotype.Component;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -16,6 +10,11 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
@@ -46,7 +45,9 @@ public class DuplicateRequestGuard {
             acquired = redisTemplate.opsForValue().setIfAbsent(key, token, ttl);
         } catch (RuntimeException exception) {
             log.warn("Redis 중복 요청 확인 실패로 fail-open 처리. action={}", action, exception);
-            meterRegistry.counter("request.duplicate.failopen", "action", action).increment();
+            meterRegistry
+                    .counter("request.duplicate.failopen", "action", action)
+                    .increment();
             return;
         }
 
@@ -64,7 +65,9 @@ public class DuplicateRequestGuard {
             redisTemplate.execute(RELEASE_SCRIPT, List.of(key), token);
         } catch (RuntimeException exception) {
             log.warn("Redis 중복 요청 키 해제 실패. action={}", action, exception);
-            meterRegistry.counter("request.duplicate.release.failed", "action", action).increment();
+            meterRegistry
+                    .counter("request.duplicate.release.failed", "action", action)
+                    .increment();
         }
     }
 

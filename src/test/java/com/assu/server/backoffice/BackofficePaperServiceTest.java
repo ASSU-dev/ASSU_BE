@@ -5,21 +5,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
-
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.backoffice.dto.BackofficePaperContentCreateRequestDTO;
@@ -34,6 +19,19 @@ import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 class BackofficePaperServiceTest {
@@ -132,10 +130,8 @@ class BackofficePaperServiceTest {
     void expirePaper_Success() {
         // given
         Long paperId = 10L;
-        Paper paper = Paper.builder()
-                .id(paperId)
-                .isActivated(ActivationStatus.ACTIVE)
-                .build();
+        Paper paper =
+                Paper.builder().id(paperId).isActivated(ActivationStatus.ACTIVE).build();
 
         when(paperRepository.findById(paperId)).thenReturn(Optional.of(paper));
 
@@ -196,12 +192,7 @@ class BackofficePaperServiceTest {
                 .isActivated(ActivationStatus.ACTIVE)
                 .build();
 
-        PartnershipOptionRequestDTO optReq = new PartnershipOptionRequestDTO(
-                "10,000원 이상 주문 시",
-                "혜택설명",
-                null,
-                null
-        );
+        PartnershipOptionRequestDTO optReq = new PartnershipOptionRequestDTO("10,000원 이상 주문 시", "혜택설명", null, null);
         BackofficePaperContentCreateRequestDTO req = new BackofficePaperContentCreateRequestDTO(List.of(optReq));
 
         PaperContent paperContent = optReq.toPaperContent(paper);
@@ -219,4 +210,3 @@ class BackofficePaperServiceTest {
         verify(paperContentRepository).saveAll(any());
     }
 }
-

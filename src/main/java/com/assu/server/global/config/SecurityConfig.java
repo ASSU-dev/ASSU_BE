@@ -20,24 +20,28 @@ public class SecurityConfig {
             HttpSecurity http,
             JwtAuthFilter jwtAuthFilter,
             RestAuthenticationEntryPoint authenticationEntryPoint,
-            RestAccessDeniedHandler accessDeniedHandler
-    ) throws Exception {
-        http
-                .csrf(csrf -> csrf.disable())
+            RestAccessDeniedHandler accessDeniedHandler)
+            throws Exception {
+        http.csrf(csrf -> csrf.disable())
                 .cors(cors -> {})
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint(authenticationEntryPoint)
-                        .accessDeniedHandler(accessDeniedHandler))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/verify").permitAll()
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/ws/**", "/ws", "/ws-certify", "/ws-certify/**").permitAll()
+                .exceptionHandling(ex ->
+                        ex.authenticationEntryPoint(authenticationEntryPoint).accessDeniedHandler(accessDeniedHandler))
+                .authorizeHttpRequests(auth -> auth.requestMatchers("/verify")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.OPTIONS, "/**")
+                        .permitAll()
+                        .requestMatchers("/ws/**", "/ws", "/ws-certify", "/ws-certify/**")
+                        .permitAll()
                         .requestMatchers(
-                                "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
-                                "/swagger-resources/**", "/webjars/**"
-                        ).permitAll()
-                        .requestMatchers("/actuator/**").permitAll()
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/swagger-resources/**",
+                                "/webjars/**")
+                        .permitAll()
+                        .requestMatchers("/actuator/**")
+                        .permitAll()
                         .requestMatchers(
                                 "/auth/phone-verification/check-and-send",
                                 "/auth/phone-verification/verify",
@@ -51,13 +55,16 @@ public class SecurityConfig {
                                 "/auth/tokens/refresh",
                                 "/auth/backoffice/tokens/refresh",
                                 "/auth/students/ssu-verify",
-                                "/map/place"
-                        ).permitAll()
-                        .requestMatchers("/backoffice/**").hasRole("BACKOFFICE")
-                        .requestMatchers("/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/partner/**").hasRole("PARTNER")
-                        .anyRequest().authenticated()
-                )
+                                "/map/place")
+                        .permitAll()
+                        .requestMatchers("/backoffice/**")
+                        .hasRole("BACKOFFICE")
+                        .requestMatchers("/admin/**")
+                        .hasRole("ADMIN")
+                        .requestMatchers("/partner/**")
+                        .hasRole("PARTNER")
+                        .anyRequest()
+                        .authenticated())
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
@@ -67,7 +74,6 @@ public class SecurityConfig {
 
     @Bean
     public WebSecurityCustomizer webSecurityCustomizer() {
-        return (web) -> web.ignoring()
-                .requestMatchers("/actuator/**");
+        return (web) -> web.ignoring().requestMatchers("/actuator/**");
     }
 }

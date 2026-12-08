@@ -44,6 +44,7 @@ jobs:
             --platform linux/amd64 \
             --push \
             --file Dockerfile \
+            --build-arg CONFIG_PROFILE=dev \
             --tag ${{ secrets.DOCKERHUB_USERNAME }}/assu-app:${{ github.sha }} \
             --cache-from type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/assu-app:buildcache-dev \
             --cache-to type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/assu-app:buildcache-dev,mode=max \

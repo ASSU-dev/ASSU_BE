@@ -1,5 +1,7 @@
 package com.assu.server.domain.store.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
@@ -10,6 +12,7 @@ import com.assu.server.domain.partnership.entity.Paper;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.support.CommonMockConfig;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,10 +20,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -51,9 +50,7 @@ class StoreRepositoryRecommendableTest {
         List<Store> stores = storeRepository.findTopRatedRecommendable(PageRequest.of(0, 100));
 
         // then
-        assertThat(stores)
-                .contains(activePartnerStore, partnerlessStore)
-                .doesNotContain(withdrawnPartnerStore);
+        assertThat(stores).contains(activePartnerStore, partnerlessStore).doesNotContain(withdrawnPartnerStore);
     }
 
     @Test
@@ -67,9 +64,7 @@ class StoreRepositoryRecommendableTest {
         List<Store> stores = storeRepository.findTopRatedRecommendable(PageRequest.of(0, 100));
 
         // then
-        assertThat(stores)
-                .contains(activeStore)
-                .doesNotContain(suspendedStore);
+        assertThat(stores).contains(activeStore).doesNotContain(suspendedStore);
     }
 
     @Test
@@ -83,9 +78,7 @@ class StoreRepositoryRecommendableTest {
         List<Store> stores = storeRepository.findTopRatedRecommendable(PageRequest.of(0, 100));
 
         // then
-        assertThat(stores)
-                .contains(activePaperStore)
-                .doesNotContain(inactivePaperStore, paperlessStore);
+        assertThat(stores).contains(activePaperStore).doesNotContain(inactivePaperStore, paperlessStore);
     }
 
     @Test

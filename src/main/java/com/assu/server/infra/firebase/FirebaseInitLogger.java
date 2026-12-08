@@ -20,8 +20,7 @@ public class FirebaseInitLogger {
             FirebaseApp app = FirebaseApp.getInstance();
             var options = app.getOptions();
 
-            log.info("[FCM_INIT] projectId={}",
-                    options.getProjectId());
+            log.info("[FCM_INIT] projectId={}", options.getProjectId());
 
             logged = true;
 

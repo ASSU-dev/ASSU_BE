@@ -2,7 +2,7 @@ name: Sprint Rollover
 
 on:
   schedule:
-    - cron: '0 15 * * 1'
+    - cron: '7 15 * * 2'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -26,7 +26,7 @@ jobs:
           sparse-checkout: .github/scripts
 
       - name: Create sprints and carry over unfinished cards
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.PROJECT_TOKEN }}
           script: |

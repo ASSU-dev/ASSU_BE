@@ -4,9 +4,7 @@ import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.common.entity.enums.Department;
 import com.assu.server.domain.common.entity.enums.Major;
 import com.assu.server.domain.common.entity.enums.University;
-import com.assu.server.domain.member.entity.Member;
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
 
 @Schema(description = "백오피스 관리자 프로필 상세")
@@ -20,15 +18,11 @@ public record BackofficeAdminProfileDetailDTO(
         @Schema(description = "단과대") Department department,
         @Schema(description = "전공") Major major,
         @Schema(description = "인감 검증 여부") Boolean isSignVerified,
-        @Schema(description = "인감 검증 시각") LocalDateTime signVerifiedAt
-) {
-    public static BackofficeAdminProfileDetailDTO from(Member member) {
-        Admin admin = member.getAdminProfile();
+        @Schema(description = "인감 검증 시각") LocalDateTime signVerifiedAt) {
+    public static BackofficeAdminProfileDetailDTO from(Admin admin, String email) {
         if (admin == null) {
             return null;
         }
-
-        String email = member.getCommonAuth() != null ? member.getCommonAuth().getEmail() : null;
 
         return new BackofficeAdminProfileDetailDTO(
                 admin.getName(),
@@ -40,7 +34,6 @@ public record BackofficeAdminProfileDetailDTO(
                 admin.getDepartment(),
                 admin.getMajor(),
                 admin.getIsSignVerified(),
-                admin.getSignVerifiedAt()
-        );
+                admin.getSignVerifiedAt());
     }
 }

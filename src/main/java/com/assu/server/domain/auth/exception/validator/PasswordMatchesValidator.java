@@ -3,7 +3,6 @@ package com.assu.server.domain.auth.exception.validator;
 import com.assu.server.domain.auth.exception.annotation.PasswordMatches;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
-
 import java.lang.reflect.Field;
 
 public class PasswordMatchesValidator implements ConstraintValidator<PasswordMatches, Object> {
@@ -33,4 +32,3 @@ public class PasswordMatchesValidator implements ConstraintValidator<PasswordMat
         }
     }
 }
-

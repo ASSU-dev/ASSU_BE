@@ -8,4 +8,12 @@ public class CustomAuthException extends GeneralException {
     public CustomAuthException(BaseErrorCode errorCode) {
         super(errorCode);
     }
+
+    public CustomAuthException(BaseErrorCode errorCode, String message) {
+        super(errorCode, message);
+    }
+
+    public CustomAuthException(BaseErrorCode errorCode, String message, Throwable cause) {
+        super(errorCode, message, cause);
+    }
 }

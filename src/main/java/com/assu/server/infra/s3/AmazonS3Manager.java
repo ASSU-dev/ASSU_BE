@@ -2,6 +2,10 @@ package com.assu.server.infra.s3;
 
 import com.assu.server.global.config.AmazonConfig;
 import com.assu.server.global.util.TransactionCallbacks;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -17,21 +21,16 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.UUID;
-
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class AmazonS3Manager{
+public class AmazonS3Manager {
 
     private final S3Client s3Client;
     private final S3Presigner s3Presigner;
     private final AmazonConfig amazonConfig;
 
-    //MultipartFile S3에 비공개 업로드
+    // MultipartFile S3에 비공개 업로드
     public String uploadFile(String keyName, MultipartFile file) {
         try {
             PutObjectRequest putObjectRequest = PutObjectRequest.builder()
@@ -71,7 +70,6 @@ public class AmazonS3Manager{
         return keyName;
     }
 
-
     // 그대로 사용
     public String generatePresignedUrl(String keyName) {
         if (keyName == null || keyName.isBlank()) return null;
@@ -95,8 +93,8 @@ public class AmazonS3Manager{
         if (keyName == null || keyName.isBlank()) return null;
 
         // RFC 5987 인코딩
-        String encodedFilename = URLEncoder.encode(fileName, StandardCharsets.UTF_8)
-                .replace("+", "%20"); // 공백 처리
+        String encodedFilename =
+                URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20"); // 공백 처리
         String contentDisposition = "attachment; filename*=UTF-8''" + encodedFilename;
 
         GetObjectRequest getObjectRequest = GetObjectRequest.builder()
@@ -169,5 +167,4 @@ public class AmazonS3Manager{
             throw new RuntimeException("S3 delete failed", e);
         }
     }
-
 }

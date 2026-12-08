@@ -8,11 +8,11 @@ import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
-import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
@@ -20,6 +20,7 @@ import java.util.List;
 public class BlockServiceImpl implements BlockService {
     private final BlockRepository blockRepository;
     private final MemberRepository memberRepository;
+    private final ChatMemberNameResolver chatMemberNameResolver;
 
     @Transactional
     @Override
@@ -28,11 +29,10 @@ public class BlockServiceImpl implements BlockService {
             throw new GeneralException(ErrorStatus._BAD_REQUEST);
         }
 
-        Member blocker = memberRepository.findById(blockerId)
-                .orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
-        Member blocked = memberRepository.findById(blockedId)
-                .orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
-
+        Member blocker =
+                memberRepository.findById(blockerId).orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
+        Member blocked =
+                memberRepository.findById(blockedId).orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
 
         // 이미 차단했는지 확인
         if (blockRepository.existsByBlockerAndBlocked(blocker, blocked)) {
@@ -42,30 +42,26 @@ public class BlockServiceImpl implements BlockService {
 
         String blockedName = resolveBlockedName(blocked);
 
-        Block block = Block.builder()
-                .blocker(blocker)
-                .blocked(blocked)
-                .build();
+        Block block = Block.builder().blocker(blocker).blocked(blocked).build();
 
         blockRepository.save(block);
 
-        return BlockResponseDTO.BlockMemberDTO.of(blockedId,  blockedName);
+        return BlockResponseDTO.BlockMemberDTO.of(blockedId, blockedName);
     }
 
     @Override
     public BlockResponseDTO.CheckBlockMemberDTO checkBlock(Long blockerId, Long blockedId) {
 
-        Member blocker = memberRepository.findById(blockerId)
-                .orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
-        Member blocked = memberRepository.findById(blockedId)
-                .orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
+        Member blocker =
+                memberRepository.findById(blockerId).orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
+        Member blocked =
+                memberRepository.findById(blockedId).orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
 
         String blockedName = resolveBlockedName(blocked);
 
         if (blockRepository.existsBlockRelationBetween(blocker, blocked)) {
             return BlockResponseDTO.CheckBlockMemberDTO.of(blockedId, blockedName, true);
-        }
-        else  {
+        } else {
             return BlockResponseDTO.CheckBlockMemberDTO.of(blockedId, blockedName, false);
         }
     }
@@ -73,9 +69,11 @@ public class BlockServiceImpl implements BlockService {
     @Transactional
     @Override
     public BlockResponseDTO.BlockMemberDTO unblockMember(Long blockerId, Long blockedId) {
-        Member blocker = memberRepository.findById(blockerId)
+        Member blocker = memberRepository
+                .findById(blockerId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
-        Member blocked = memberRepository.findById(blockedId)
+        Member blocked = memberRepository
+                .findById(blockedId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         String blockedName = resolveBlockedName(blocked);
@@ -87,12 +85,16 @@ public class BlockServiceImpl implements BlockService {
 
     @Override
     public List<BlockResponseDTO.BlockMemberDTO> getMyBlockList(Long blockerId) {
-        Member blocker = memberRepository.findById(blockerId)
-                .orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
+        Member blocker =
+                memberRepository.findById(blockerId).orElseThrow(() -> new GeneralException(ErrorStatus._BAD_REQUEST));
 
         List<Block> blockList = blockRepository.findByBlocker(blocker);
 
-        return BlockResponseDTO.BlockMemberDTO.fromList(blockList);
+        List<Member> blockedMembers = blockList.stream()
+                .map(Block::getBlocked)
+                .filter(Objects::nonNull)
+                .toList();
+        return BlockResponseDTO.BlockMemberDTO.fromList(blockList, chatMemberNameResolver.resolveAll(blockedMembers));
     }
 
     // 차단 대상은 ADMIN/PARTNER만 허용
@@ -101,6 +103,6 @@ public class BlockServiceImpl implements BlockService {
         if (blockedRole != UserRole.ADMIN && blockedRole != UserRole.PARTNER) {
             throw new GeneralException(ErrorStatus._BAD_REQUEST);
         }
-        return blocked.resolveName();
+        return chatMemberNameResolver.resolve(blocked);
     }
 }

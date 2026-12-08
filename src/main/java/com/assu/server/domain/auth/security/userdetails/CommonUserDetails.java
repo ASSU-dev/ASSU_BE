@@ -2,11 +2,10 @@ package com.assu.server.domain.auth.security.userdetails;
 
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
+import java.util.Collection;
 import lombok.Getter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.User;
-
-import java.util.Collection;
 
 /**
  * 공통(이메일/비밀번호) 로그인용 UserDetails.
@@ -24,8 +23,7 @@ public class CommonUserDetails extends User {
             boolean enabled,
             Collection<? extends GrantedAuthority> authorities,
             ActivationStatus status,
-            UserRole role
-    ) {
+            UserRole role) {
         super(username, password, enabled, true, true, true, authorities);
         this.status = status;
         this.role = role;

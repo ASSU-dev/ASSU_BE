@@ -7,12 +7,11 @@ import com.assu.server.domain.backoffice.dto.BackofficeAdminUpdateRequestDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeAdminUpdateResponseDTO;
 
 public interface BackofficeAdminService {
-	BackofficeAdminFetchResponseDTO fetchAdmin();
+    BackofficeAdminFetchResponseDTO fetchAdmin();
 
-	BackofficeAdminCreateResponseDTO createAdmin(BackofficeAdminCreateRequestDTO req);
+    BackofficeAdminCreateResponseDTO createAdmin(BackofficeAdminCreateRequestDTO req);
 
-	BackofficeAdminUpdateResponseDTO updateAdmin(Long adminId, BackofficeAdminUpdateRequestDTO req);
+    BackofficeAdminUpdateResponseDTO updateAdmin(Long adminId, BackofficeAdminUpdateRequestDTO req);
 
-	void deleteAdmin(Long adminId);
+    void deleteAdmin(Long adminId);
 }
-

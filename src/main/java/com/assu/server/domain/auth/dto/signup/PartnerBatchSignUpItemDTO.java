@@ -3,7 +3,6 @@ package com.assu.server.domain.auth.dto.signup;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 @Schema(description = "제휴업체 단체 가입 개별 요청 정보")
@@ -26,10 +25,6 @@ public record PartnerBatchSignUpItemDTO(
         @Schema(description = "도로명 주소", example = "서울특별시 동작구 상도로 369")
         String roadAddress,
 
-        @Schema(description = "위도", example = "37.4963")
-        Double latitude,
+        @Schema(description = "위도", example = "37.4963") Double latitude,
 
-        @Schema(description = "경도", example = "126.9573")
-        Double longitude
-) {
-}
+        @Schema(description = "경도", example = "126.9573") Double longitude) {}

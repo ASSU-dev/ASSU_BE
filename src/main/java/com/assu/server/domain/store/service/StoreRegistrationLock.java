@@ -1,5 +1,7 @@
 package com.assu.server.domain.store.service;
 
+import com.assu.server.global.apiPayload.code.status.ErrorStatus;
+import com.assu.server.global.exception.GeneralException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -8,7 +10,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -16,9 +17,6 @@ import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
-import com.assu.server.global.apiPayload.code.status.ErrorStatus;
-import com.assu.server.global.exception.GeneralException;
 
 @Component
 public class StoreRegistrationLock {
@@ -55,7 +53,8 @@ public class StoreRegistrationLock {
 
     public void acquire(String name, String address, String detailAddress) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            throw new IllegalStateException("StoreRegistrationLock은 트랜잭션 안에서만 사용할 수 있습니다.");
+            throw new GeneralException(
+                    ErrorStatus._INTERNAL_SERVER_ERROR, "StoreRegistrationLock은 트랜잭션 안에서만 사용할 수 있습니다.");
         }
         String key = lockKey(name, address, detailAddress);
         String token = UUID.randomUUID().toString();

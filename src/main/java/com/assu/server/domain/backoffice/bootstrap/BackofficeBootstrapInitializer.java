@@ -26,8 +26,7 @@ public class BackofficeBootstrapInitializer {
             BackofficeOperatorService backofficeOperatorService,
             @Value("${backoffice.bootstrap.email:}") String bootstrapEmail,
             @Value("${backoffice.bootstrap.password:}") String bootstrapPassword,
-            @Value("${backoffice.bootstrap.name:}") String bootstrapName
-    ) {
+            @Value("${backoffice.bootstrap.name:}") String bootstrapName) {
         this.backofficeUserRepository = backofficeUserRepository;
         this.backofficeOperatorService = backofficeOperatorService;
         this.bootstrapEmail = bootstrapEmail;
@@ -42,17 +41,13 @@ public class BackofficeBootstrapInitializer {
         }
 
         if (bootstrapEmail.isBlank() || bootstrapPassword.isBlank() || bootstrapName.isBlank()) {
-            log.warn("Backoffice bootstrap enabled but credentials are incomplete. Skipping initial operator creation.");
+            log.warn(
+                    "Backoffice bootstrap enabled but credentials are incomplete. Skipping initial operator creation.");
             return;
         }
 
         backofficeOperatorService.createOperator(
-                new BackofficeOperatorCreateRequestDTO(
-                        bootstrapEmail,
-                        bootstrapPassword,
-                        bootstrapName
-                )
-        );
+                new BackofficeOperatorCreateRequestDTO(bootstrapEmail, bootstrapPassword, bootstrapName));
         log.info("Initial BACKOFFICE operator bootstrapped for email={}", bootstrapEmail);
     }
 }

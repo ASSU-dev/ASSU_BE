@@ -2,10 +2,9 @@ package com.assu.server.domain.review.dto;
 
 import com.assu.server.domain.review.entity.Review;
 import com.assu.server.domain.review.entity.ReviewPhoto;
-import lombok.Builder;
-
 import java.time.LocalDateTime;
 import java.util.List;
+import lombok.Builder;
 
 public class ReviewResponseDTO {
 
@@ -16,8 +15,7 @@ public class ReviewResponseDTO {
             Integer rate,
             LocalDateTime createdAt,
             Long memberId,
-            List<String> reviewImageUrls
-    ) {
+            List<String> reviewImageUrls) {
         public static WriteReviewResponseDTO from(Review review) {
             return WriteReviewResponseDTO.builder()
                     .reviewId(review.getId())
@@ -41,8 +39,7 @@ public class ReviewResponseDTO {
             String content,
             Integer rate,
             LocalDateTime createdAt,
-            List<String> reviewImageUrls
-    ) {
+            List<String> reviewImageUrls) {
         public static CheckReviewResponseDTO from(Review review, List<String> reviewImageUrls) {
             return CheckReviewResponseDTO.builder()
                     .reviewId(review.getId())

@@ -8,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
-//Src 변경 테스트~~
+// Src 변경 테스트~~
 @Getter
 @AllArgsConstructor
 @JsonPropertyOrder({"isSuccess", "code", "message", "result"})
@@ -39,17 +39,15 @@ public class BaseResponse<T> {
                 result);
     }
 
-
     public static <T> BaseResponse<T> onFailure(String code, String message, T data) {
         return new BaseResponse<>(false, code, message, data);
     }
 
     public static <T> BaseResponse<T> onSuccessWithoutData(BaseCode code) {
         return new BaseResponse<>(
-            true,
-            code.getReasonHttpStatus().getCode(),
-            code.getReasonHttpStatus().getMessage(),
-            null
-        );
+                true,
+                code.getReasonHttpStatus().getCode(),
+                code.getReasonHttpStatus().getMessage(),
+                null);
     }
 }

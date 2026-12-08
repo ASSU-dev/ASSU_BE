@@ -2,7 +2,11 @@ package com.assu.server.domain.notification.service;
 
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
-import com.assu.server.domain.notification.entity.*;
+import com.assu.server.domain.notification.entity.Notification;
+import com.assu.server.domain.notification.entity.NotificationOutbox;
+import com.assu.server.domain.notification.entity.OutboxCreatedEvent;
+import com.assu.server.domain.notification.entity.enums.DeeplinkRoute;
+import com.assu.server.domain.notification.entity.enums.NotificationType;
 import com.assu.server.domain.notification.repository.NotificationOutboxRepository;
 import com.assu.server.domain.notification.repository.NotificationRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
@@ -25,7 +29,8 @@ public class NotificationBackofficeServiceImpl implements NotificationBackoffice
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void createAndQueue(Long receiverId, String title, String body, String deepLink) {
-        Member member = memberRepository.findMemberById(receiverId)
+        Member member = memberRepository
+                .findMemberById(receiverId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
 
         Notification notification = Notification.builder()
@@ -34,7 +39,7 @@ public class NotificationBackofficeServiceImpl implements NotificationBackoffice
                 .refId(null)
                 .title(title)
                 .messagePreview(body)
-                .deeplink(deepLink != null ? deepLink : "/backoffice")
+                .deeplink(deepLink != null ? deepLink : DeeplinkRoute.HOME.toPath(null))
                 .build();
         notificationRepository.save(notification);
 
@@ -49,7 +54,6 @@ public class NotificationBackofficeServiceImpl implements NotificationBackoffice
                 NotificationType.BACKOFFICE.name(),
                 null,
                 notification.getDeeplink(),
-                notification.getId()
-        ));
+                notification.getId()));
     }
 }

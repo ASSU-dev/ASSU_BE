@@ -3,6 +3,16 @@ package com.assu.server.global.util;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PreDestroy;
+import java.security.Principal;
+import java.time.Duration;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.redis.connection.StringRedisConnection;
@@ -14,17 +24,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import org.springframework.web.socket.messaging.SessionSubscribeEvent;
 import org.springframework.web.socket.messaging.SessionUnsubscribeEvent;
-
-import java.security.Principal;
-import java.time.Duration;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 
 @Component
 @Slf4j
@@ -43,20 +42,27 @@ public class PresenceTracker {
     private final Map<String, Subscription> subscriptions = new ConcurrentHashMap<>();
     // Redis가 멈춰도 STOMP/채팅 스레드가 묶이지 않도록 Redis 작업은 전용 스레드 하나에서만 처리하고, 밀리면 버린다.
     private final ThreadPoolExecutor redisExecutor = new ThreadPoolExecutor(
-            1, 1, 0, TimeUnit.MILLISECONDS,
+            1,
+            1,
+            0,
+            TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(1000),
             r -> {
                 Thread t = new Thread(r, "chat-presence-redis");
                 t.setDaemon(true);
                 return t;
             },
-            new ThreadPoolExecutor.DiscardPolicy()
-    );
+            new ThreadPoolExecutor.DiscardPolicy());
 
     public PresenceTracker(MeterRegistry meterRegistry, StringRedisTemplate redisTemplate) {
         this.redisTemplate = redisTemplate;
-        Gauge.builder("chat.active.sessions", subscriptions,
-                        subs -> subs.keySet().stream().map(PresenceTracker::sessionIdOf).distinct().count())
+        Gauge.builder(
+                        "chat.active.sessions",
+                        subscriptions,
+                        subs -> subs.keySet().stream()
+                                .map(PresenceTracker::sessionIdOf)
+                                .distinct()
+                                .count())
                 .register(meterRegistry);
     }
 
@@ -66,8 +72,13 @@ public class PresenceTracker {
         Long roomId = parseRoomId(acc.getDestination());
         Principal user = e.getUser() != null ? e.getUser() : acc.getUser();
         Long memberId = memberIdFrom(user);
-        log.info("[PresenceTracker] onSubscribe dest={} eUser={} accUser={} -> memberId={} roomId={}",
-                acc.getDestination(), e.getUser(), acc.getUser(), memberId, roomId);
+        log.info(
+                "[PresenceTracker] onSubscribe dest={} eUser={} accUser={} -> memberId={} roomId={}",
+                acc.getDestination(),
+                e.getUser(),
+                acc.getUser(),
+                memberId,
+                roomId);
         if (roomId == null || memberId == null || acc.getSubscriptionId() == null) return;
 
         String subKey = acc.getSessionId() + ":" + acc.getSubscriptionId();
@@ -151,21 +162,24 @@ public class PresenceTracker {
 
     private boolean isInRoomOnOtherInstance(Subscription target) {
         try {
-            return CompletableFuture
-                    .supplyAsync(() -> hasLiveEntryFromOtherInstance(target), redisExecutor)
+            return CompletableFuture.supplyAsync(() -> hasLiveEntryFromOtherInstance(target), redisExecutor)
                     .get(REDIS_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return false;
         } catch (Exception ex) {
-            log.warn("[PresenceTracker] Redis presence 조회 실패, 방에 없음으로 처리. memberId={} roomId={} cause={}",
-                    target.memberId(), target.roomId(), ex.toString());
+            log.warn(
+                    "[PresenceTracker] Redis presence 조회 실패, 방에 없음으로 처리. memberId={} roomId={} cause={}",
+                    target.memberId(),
+                    target.roomId(),
+                    ex.toString());
             return false;
         }
     }
 
     private boolean hasLiveEntryFromOtherInstance(Subscription target) {
-        Set<String> members = redisTemplate.opsForZSet()
+        Set<String> members = redisTemplate
+                .opsForZSet()
                 .rangeByScore(redisKey(target), System.currentTimeMillis(), Double.POSITIVE_INFINITY);
         if (members == null) return false;
         return members.stream().anyMatch(m -> !m.startsWith(instanceId + ":"));

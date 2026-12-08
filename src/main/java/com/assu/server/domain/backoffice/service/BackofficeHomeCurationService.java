@@ -7,7 +7,10 @@ import com.assu.server.domain.backoffice.dto.BackofficeHomeCurationUpdateRequest
 
 public interface BackofficeHomeCurationService {
     BackofficeHomeCurationResponseDTO getHomeCuration();
+
     BackofficeHomeCurationResponseDTO updateCurationTitle(BackofficeCurationTitleUpdateRequestDTO request);
+
     BackofficeHomeCurationResponseDTO updateHomeCuration(BackofficeHomeCurationUpdateRequestDTO request);
+
     BackofficeHomeAutoRecommendResponseDTO getAutoRecommendedCuration();
 }

@@ -1,5 +1,11 @@
 package com.assu.server.backoffice;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import com.assu.server.domain.backoffice.aop.BackofficeAuditAspect;
 import com.assu.server.domain.backoffice.entity.BackofficeAuditLog;
 import com.assu.server.domain.backoffice.entity.enums.BackofficeAuditStatus;
@@ -19,12 +25,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class BackofficeAuditAspectTest {
@@ -52,18 +52,17 @@ class BackofficeAuditAspectTest {
     void savesSuccessAuditLog() throws Throwable {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/backoffice/students/sync");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken("1", null)
-        );
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("1", null));
 
         when(joinPoint.getSignature()).thenReturn(methodSignature);
-        when(methodSignature.getDeclaringTypeName()).thenReturn("com.assu.server.domain.backoffice.controller.BackofficeStudentController");
+        when(methodSignature.getDeclaringTypeName())
+                .thenReturn("com.assu.server.domain.backoffice.controller.BackofficeStudentController");
         when(methodSignature.getName()).thenReturn("syncAllStudentsNow");
         when(joinPoint.proceed()).thenReturn("ok");
 
-        var annotation = TestController.class.getDeclaredMethod("sync").getAnnotation(
-                com.assu.server.domain.backoffice.annotation.BackofficeAudited.class
-        );
+        var annotation = TestController.class
+                .getDeclaredMethod("sync")
+                .getAnnotation(com.assu.server.domain.backoffice.annotation.BackofficeAudited.class);
 
         Object result = backofficeAuditAspect.audit(joinPoint, annotation);
 
@@ -84,38 +83,39 @@ class BackofficeAuditAspectTest {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
 
         when(joinPoint.getSignature()).thenReturn(methodSignature);
-        when(methodSignature.getDeclaringTypeName()).thenReturn("com.assu.server.domain.backoffice.controller.BackofficeInquiryController");
+        when(methodSignature.getDeclaringTypeName())
+                .thenReturn("com.assu.server.domain.backoffice.controller.BackofficeInquiryController");
         when(methodSignature.getName()).thenReturn("answerInquiry");
         when(joinPoint.proceed()).thenThrow(new IllegalStateException("boom"));
 
-        var annotation = TestController.class.getDeclaredMethod("answer").getAnnotation(
-                com.assu.server.domain.backoffice.annotation.BackofficeAudited.class
-        );
+        var annotation = TestController.class
+                .getDeclaredMethod("answer")
+                .getAnnotation(com.assu.server.domain.backoffice.annotation.BackofficeAudited.class);
 
         assertThatThrownBy(() -> backofficeAuditAspect.audit(joinPoint, annotation))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("boom");
 
-        verify(backofficeAuditLogService).saveFailure(
-                any(),
-                org.mockito.ArgumentMatchers.eq("PATCH"),
-                org.mockito.ArgumentMatchers.eq("/backoffice/inquiries/10/answer"),
-                org.mockito.ArgumentMatchers.contains("BackofficeInquiryController.answerInquiry"),
-                org.mockito.ArgumentMatchers.eq("INQUIRY_ANSWER"),
-                any(),
-                any(),
-                org.mockito.ArgumentMatchers.anyLong(),
-                org.mockito.ArgumentMatchers.eq("boom")
-        );
+        verify(backofficeAuditLogService)
+                .saveFailure(
+                        any(),
+                        org.mockito.ArgumentMatchers.eq("PATCH"),
+                        org.mockito.ArgumentMatchers.eq("/backoffice/inquiries/10/answer"),
+                        org.mockito.ArgumentMatchers.contains("BackofficeInquiryController.answerInquiry"),
+                        org.mockito.ArgumentMatchers.eq("INQUIRY_ANSWER"),
+                        any(),
+                        any(),
+                        org.mockito.ArgumentMatchers.anyLong(),
+                        org.mockito.ArgumentMatchers.eq("boom"));
     }
 
     static class TestController {
         @com.assu.server.domain.backoffice.annotation.BackofficeAudited(action = "STUDENT_SYNC")
-        void sync() {
-        }
+        void sync() {}
 
-        @com.assu.server.domain.backoffice.annotation.BackofficeAudited(action = "INQUIRY_ANSWER", targetId = "#inquiryId")
-        void answer() {
-        }
+        @com.assu.server.domain.backoffice.annotation.BackofficeAudited(
+                action = "INQUIRY_ANSWER",
+                targetId = "#inquiryId")
+        void answer() {}
     }
 }

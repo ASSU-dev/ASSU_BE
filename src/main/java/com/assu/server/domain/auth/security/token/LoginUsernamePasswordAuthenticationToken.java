@@ -13,5 +13,7 @@ public class LoginUsernamePasswordAuthenticationToken extends UsernamePasswordAu
         this.realm = realm;
     }
 
-    public AuthRealm getRealm() { return realm; }
+    public AuthRealm getRealm() {
+        return realm;
+    }
 }

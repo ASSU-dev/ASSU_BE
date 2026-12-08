@@ -29,8 +29,7 @@ public class BackofficeAuditLogService {
             String targetResourceId,
             String clientIp,
             long durationMs,
-            String errorMessage
-    ) {
+            String errorMessage) {
         save(BackofficeAuditLog.builder()
                 .backofficeMemberId(backofficeMemberId)
                 .httpMethod(httpMethod)

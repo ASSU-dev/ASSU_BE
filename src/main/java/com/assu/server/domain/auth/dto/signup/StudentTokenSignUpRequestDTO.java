@@ -7,18 +7,11 @@ import jakarta.validation.constraints.NotNull;
 
 @Schema(description = "학생 토큰 회원가입 요청")
 public record StudentTokenSignUpRequestDTO(
-
-        @Schema(description = "마케팅 수신 동의", example = "true")
-        @NotNull(message = "마케팅 수신 동의는 필수입니다.")
+        @Schema(description = "마케팅 수신 동의", example = "true") @NotNull(message = "마케팅 수신 동의는 필수입니다.")
         Boolean marketingAgree,
 
-        @Schema(description = "위치 정보 수집 동의", example = "true")
-        @NotNull(message = "위치 정보 수집 동의는 필수입니다.")
+        @Schema(description = "위치 정보 수집 동의", example = "true") @NotNull(message = "위치 정보 수집 동의는 필수입니다.")
         Boolean locationAgree,
-        
-        @Schema(description = "학생 토큰 인증 정보")
-        @Valid
-        @NotNull(message = "학생 토큰 인증 정보는 필수입니다.")
-        StudentTokenAuthPayloadDTO studentTokenAuth
-) {
-}
+
+        @Schema(description = "학생 토큰 인증 정보") @Valid @NotNull(message = "학생 토큰 인증 정보는 필수입니다.")
+        StudentTokenAuthPayloadDTO studentTokenAuth) {}

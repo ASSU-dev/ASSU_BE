@@ -1,5 +1,7 @@
 package com.assu.server.backoffice;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.assu.server.domain.auth.dto.login.CommonLoginRequestDTO;
 import com.assu.server.domain.auth.entity.CommonAuth;
 import com.assu.server.domain.auth.exception.CustomAuthException;
@@ -13,6 +15,7 @@ import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.support.CommonMockConfig;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,10 +24,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
-
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -57,15 +56,14 @@ class LoginServiceSuspendTest {
                 .isMarketingTermAgreed(false)
                 .build());
 
-        CommonAuth commonAuth = commonAuthRepository.save(CommonAuth.builder()
+        commonAuthRepository.save(CommonAuth.builder()
                 .member(member)
                 .email("pending-login@test.com")
                 .hashedPassword(passwordEncoder.encode("password123"))
                 .lastLoginAt(LocalDateTime.now())
                 .build());
-        member.setCommonAuth(commonAuth);
 
-        Partner partner = partnerRepository.save(Partner.builder()
+        partnerRepository.save(Partner.builder()
                 .member(member)
                 .name("Pending Partner")
                 .phoneNum("01011112222")
@@ -76,11 +74,10 @@ class LoginServiceSuspendTest {
                 .latitude(37.0)
                 .longitude(127.0)
                 .build());
-        member.setPartnerProfile(partner);
         memberRepository.save(member);
 
-        assertThatThrownBy(() -> loginService.loginCommon(
-                new CommonLoginRequestDTO("pending-login@test.com", "password123")))
+        assertThatThrownBy(() ->
+                        loginService.loginCommon(new CommonLoginRequestDTO("pending-login@test.com", "password123")))
                 .isInstanceOf(CustomAuthException.class)
                 .extracting(ex -> ((CustomAuthException) ex).getCode())
                 .isEqualTo(ErrorStatus.MEMBER_PENDING_APPROVAL);

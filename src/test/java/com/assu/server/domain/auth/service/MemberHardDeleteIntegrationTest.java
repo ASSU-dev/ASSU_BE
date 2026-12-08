@@ -166,6 +166,9 @@ class MemberHardDeleteIntegrationTest {
         associateCertificationRepository.deleteAllById(
                 associateCertificationRepository.findAllById(certificationIds).stream().map(AssociateCertification::getId).toList());
         storeRepository.deleteAllById(storeRepository.findAllById(storeIds).stream().map(Store::getId).toList());
+        studentRepository.deleteAllById(studentRepository.findAllById(memberIds).stream().map(Student::getId).toList());
+        adminRepository.deleteAllById(adminRepository.findAllById(memberIds).stream().map(Admin::getId).toList());
+        partnerRepository.deleteAllById(partnerRepository.findAllById(memberIds).stream().map(Partner::getId).toList());
         memberRepository.deleteAllById(memberRepository.findAllById(memberIds).stream().map(Member::getId).toList());
     }
 
@@ -175,11 +178,11 @@ class MemberHardDeleteIntegrationTest {
         LocalDateTime withdrawnAt = LocalDateTime.now().minusMonths(2);
         Fixture fixture = new TransactionTemplate(transactionManager).execute(status -> {
             Member partnerMember = createPartnerMember(withdrawnAt);
-            Partner partner = partnerMember.getPartnerProfile();
+            Partner partner = partnerOf(partnerMember);
             Store store = createStore(partner);
             Member adminMember = createAdminMember(null);
-            Admin admin = adminMember.getAdminProfile();
-            Student student = createStudentMember().getStudentProfile();
+            Admin admin = adminOf(adminMember);
+            Student student = studentOf(createStudentMember());
 
             Paper partnerPaper = createPaper(admin, partner, store, "contracts/partner-paper.pdf");
             Paper storeManualPaper = createPaper(admin, null, store, "contracts/store-manual-paper.pdf");
@@ -245,16 +248,16 @@ class MemberHardDeleteIntegrationTest {
         LocalDateTime withdrawnAt = LocalDateTime.now().minusMonths(2);
         Fixture fixture = new TransactionTemplate(transactionManager).execute(status -> {
             Member adminMember = createAdminMember(withdrawnAt);
-            Admin admin = adminMember.getAdminProfile();
+            Admin admin = adminOf(adminMember);
             Member partnerMember = createPartnerMember(null);
-            Partner partner = partnerMember.getPartnerProfile();
+            Partner partner = partnerOf(partnerMember);
             Store store = createStore(partner);
-            Student student = createStudentMember().getStudentProfile();
+            Student student = studentOf(createStudentMember());
 
             Paper adminPaper = createPaper(admin, partner, store, "contracts/admin-paper.pdf");
             PaperContent adminContent = createContentWithGoods(adminPaper);
             createUserPaper(student, adminPaper, adminContent);
-            Paper otherAdminPaper = createPaper(createAdminMember(null).getAdminProfile(), partner, store, null);
+            Paper otherAdminPaper = createPaper(adminOf(createAdminMember(null)), partner, store, null);
             UserPaper otherUserPaper = createUserPaper(student, otherAdminPaper, createContentWithGoods(otherAdminPaper));
 
             ChattingRoom room = createRoomWithMessages(admin, partner);
@@ -297,11 +300,11 @@ class MemberHardDeleteIntegrationTest {
         // given
         Fixture fixture = new TransactionTemplate(transactionManager).execute(status -> {
             Member adminMember = createAdminMember(null);
-            Admin admin = adminMember.getAdminProfile();
+            Admin admin = adminOf(adminMember);
             Member partnerMember = createPartnerMember(null);
-            Partner partner = partnerMember.getPartnerProfile();
+            Partner partner = partnerOf(partnerMember);
             Store store = createStore(partner);
-            Student student = createStudentMember().getStudentProfile();
+            Student student = studentOf(createStudentMember());
 
             Paper adminPaper = createPaper(admin, partner, store, "contracts/backoffice-deleted.pdf");
             createUserPaper(student, adminPaper, createContentWithGoods(adminPaper));
@@ -344,11 +347,11 @@ class MemberHardDeleteIntegrationTest {
         Long[] ids = tx.execute(status -> {
             Member adminMember = createAdminMember(LocalDateTime.now().minusDays(3));
             Member partnerMember = createPartnerMember(null);
-            Store store = createStore(partnerMember.getPartnerProfile());
-            Paper validPaper = createPaper(adminMember.getAdminProfile(), partnerMember.getPartnerProfile(), store, null);
+            Store store = createStore(partnerOf(partnerMember));
+            Paper validPaper = createPaper(adminOf(adminMember), partnerOf(partnerMember), store, null);
             Paper expiredPaper = paperRepository.save(Paper.builder()
-                    .admin(adminMember.getAdminProfile())
-                    .partner(partnerMember.getPartnerProfile())
+                    .admin(adminOf(adminMember))
+                    .partner(partnerOf(partnerMember))
                     .store(store)
                     .isActivated(ActivationStatus.INACTIVE)
                     .statusBeforeWithdrawal(ActivationStatus.ACTIVE)
@@ -374,14 +377,13 @@ class MemberHardDeleteIntegrationTest {
 
     private Member createStudentMember() {
         Member member = saveMember(UserRole.STUDENT, null);
-        Student student = studentRepository.save(Student.builder().member(member).build());
-        member.setStudentProfile(student);
+        studentRepository.save(Student.builder().member(member).build());
         return memberRepository.save(member);
     }
 
     private Member createAdminMember(LocalDateTime deletedAt) {
         Member member = saveMember(UserRole.ADMIN, deletedAt);
-        Admin admin = adminRepository.save(Admin.builder()
+        adminRepository.save(Admin.builder()
                 .member(member)
                 .name("Test Admin")
                 .phoneNum(String.format("010%08d", ++phoneSeq))
@@ -391,13 +393,12 @@ class MemberHardDeleteIntegrationTest {
                 .latitude(37.0)
                 .longitude(127.0)
                 .build());
-        member.setAdminProfile(admin);
         return memberRepository.save(member);
     }
 
     private Member createPartnerMember(LocalDateTime deletedAt) {
         Member member = saveMember(UserRole.PARTNER, deletedAt);
-        Partner partner = partnerRepository.save(Partner.builder()
+        partnerRepository.save(Partner.builder()
                 .member(member)
                 .name("Test Partner")
                 .phoneNum(String.format("010%08d", ++phoneSeq))
@@ -408,8 +409,19 @@ class MemberHardDeleteIntegrationTest {
                 .latitude(37.0)
                 .longitude(127.0)
                 .build());
-        member.setPartnerProfile(partner);
         return memberRepository.save(member);
+    }
+
+    private Student studentOf(Member member) {
+        return studentRepository.findById(member.getId()).orElseThrow();
+    }
+
+    private Admin adminOf(Member member) {
+        return adminRepository.findById(member.getId()).orElseThrow();
+    }
+
+    private Partner partnerOf(Member member) {
+        return partnerRepository.findById(member.getId()).orElseThrow();
     }
 
     private Member saveMember(UserRole role, LocalDateTime deletedAt) {

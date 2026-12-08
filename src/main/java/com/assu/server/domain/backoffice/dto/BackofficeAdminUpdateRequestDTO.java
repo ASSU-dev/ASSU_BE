@@ -6,27 +6,24 @@ import com.assu.server.domain.common.entity.enums.University;
 import jakarta.validation.constraints.Email;
 
 public record BackofficeAdminUpdateRequestDTO(
-    @Email(message = "올바른 이메일 형식이 아닙니다.")
-    String email,
+        @Email(message = "올바른 이메일 형식이 아닙니다.") String email,
 
-    String password,
+        String password,
 
-    String name,
+        String name,
 
-    String phoneNumber,
+        String phoneNumber,
 
-    University university,
+        University university,
 
-    Department department,
+        Department department,
 
-    Major major,
+        Major major,
 
-    String officeAddress,
+        String officeAddress,
 
-    String detailAddress,
+        String detailAddress,
 
-    Double latitude,
+        Double latitude,
 
-    Double longitude
-) {
-}
+        Double longitude) {}

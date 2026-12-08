@@ -11,28 +11,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(description = "회원가입 성공 응답")
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SignUpResponseDTO(
-        @Schema(description = "회원 ID", example = "123")
-        Long memberId,
-        
-        @Schema(description = "회원 역할", example = "STUDENT")
-        UserRole role,
-        
-        @Schema(description = "회원 상태", example = "ACTIVE")
-        ActivationStatus status,
-        
-        @Schema(description = "액세스 토큰/리프레시 토큰")
-        TokensDTO tokens,
-        
-        @Schema(description = "사용자 기본 정보 (캐싱용)")
-        UserBasicInfoDTO basicInfo
-) {
-    public static SignUpResponseDTO from(Member member, TokensDTO tokens) {
-        return new SignUpResponseDTO(
-                member.getId(),
-                member.getRole(),
-                member.getIsActivated(),
-                tokens,
-                UserBasicInfoDTO.from(member)
-        );
+        @Schema(description = "회원 ID", example = "123") Long memberId,
+
+        @Schema(description = "회원 역할", example = "STUDENT") UserRole role,
+
+        @Schema(description = "회원 상태", example = "ACTIVE") ActivationStatus status,
+
+        @Schema(description = "액세스 토큰/리프레시 토큰") TokensDTO tokens,
+
+        @Schema(description = "사용자 기본 정보 (캐싱용)") UserBasicInfoDTO basicInfo) {
+    public static SignUpResponseDTO from(Member member, TokensDTO tokens, UserBasicInfoDTO basicInfo) {
+        return new SignUpResponseDTO(member.getId(), member.getRole(), member.getIsActivated(), tokens, basicInfo);
     }
 }
