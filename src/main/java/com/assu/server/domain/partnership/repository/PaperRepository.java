@@ -237,6 +237,30 @@ public interface PaperRepository extends JpaRepository<Paper, Long> {
     List<String> findContractImageKeysByIdIn(@Param("paperIds") Collection<Long> paperIds);
 
     @Modifying(flushAutomatically = true)
+    @Query("""
+        UPDATE Paper p
+        SET p.admin = null,
+            p.isActivated = :inactiveStatus,
+            p.statusBeforeWithdrawal = null,
+            p.contractImageKey = null
+        WHERE p.id IN :paperIds
+    """)
+    void detachDeletedAdmin(
+            @Param("paperIds") Collection<Long> paperIds, @Param("inactiveStatus") ActivationStatus inactiveStatus);
+
+    @Modifying(flushAutomatically = true)
+    @Query("""
+        UPDATE Paper p
+        SET p.partner = null,
+            p.isActivated = :inactiveStatus,
+            p.statusBeforeWithdrawal = null,
+            p.contractImageKey = null
+        WHERE p.id IN :paperIds
+    """)
+    void detachDeletedPartner(
+            @Param("paperIds") Collection<Long> paperIds, @Param("inactiveStatus") ActivationStatus inactiveStatus);
+
+    @Modifying(flushAutomatically = true)
     @Query("DELETE FROM Paper p WHERE p.id IN :paperIds")
     void deleteAllByIdIn(@Param("paperIds") Collection<Long> paperIds);
 }

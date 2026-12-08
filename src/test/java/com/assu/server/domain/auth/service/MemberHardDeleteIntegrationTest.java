@@ -37,8 +37,10 @@ import com.assu.server.domain.review.entity.Review;
 import com.assu.server.domain.review.repository.ReviewRepository;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
+import com.assu.server.domain.student.entity.PartnershipUsage;
 import com.assu.server.domain.student.entity.Student;
 import com.assu.server.domain.student.entity.UserPaper;
+import com.assu.server.domain.student.repository.PartnershipUsageRepository;
 import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.domain.student.repository.UserPaperRepository;
 import com.assu.server.domain.suggestion.entity.Suggestion;
@@ -129,6 +131,9 @@ class MemberHardDeleteIntegrationTest {
     private PaperQueryService paperQueryService;
 
     @Autowired
+    private PartnershipUsageRepository partnershipUsageRepository;
+
+    @Autowired
     private PlatformTransactionManager transactionManager;
 
     @MockitoSpyBean
@@ -150,11 +155,13 @@ class MemberHardDeleteIntegrationTest {
     private final List<Long> messageIds = new ArrayList<>();
     private final List<Long> storeIds = new ArrayList<>();
     private final List<Long> memberIds = new ArrayList<>();
+    private final List<Long> usageIds = new ArrayList<>();
 
     private int phoneSeq;
 
     @AfterEach
     void cleanUp() {
+        partnershipUsageRepository.deleteAllById(usageIds);
         userPaperRepository.deleteAllById(userPaperRepository.findAllById(userPaperIds).stream()
                 .map(UserPaper::getId)
                 .toList());
@@ -441,6 +448,51 @@ class MemberHardDeleteIntegrationTest {
         assertThat(validPaper.getStatusBeforeWithdrawal()).isNull();
         assertThat(expiredPaper.getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
         assertThat(expiredPaper.getStatusBeforeWithdrawal()).isNull();
+    }
+
+    @Test
+    void hardDeleteImmediately_whenAdminPaperHasUsageHistory_thenKeepsPaperDetachedFromAdmin() {
+        // given
+        Long[] ids = new TransactionTemplate(transactionManager).execute(status -> {
+            Member adminMember = createAdminMember(LocalDateTime.now().minusDays(1));
+            Member partnerMember = createPartnerMember(null);
+            Store store = createStore(partnerOf(partnerMember));
+            Student student = studentOf(createStudentMember());
+
+            Paper usedPaper = createPaper(adminOf(adminMember), partnerOf(partnerMember), store, "contracts/used.pdf");
+            PaperContent usedContent = createContentWithGoods(usedPaper);
+            Paper unusedPaper = createPaper(adminOf(adminMember), partnerOf(partnerMember), store, null);
+            createContentWithGoods(unusedPaper);
+
+            PartnershipUsage usage = partnershipUsageRepository.save(PartnershipUsage.builder()
+                    .student(student)
+                    .place("숭실카페")
+                    .date(LocalDate.now())
+                    .partnershipContent("음료 10% 할인")
+                    .isReviewed(false)
+                    .paperId(usedPaper.getId())
+                    .contentId(usedContent.getId())
+                    .build());
+            usageIds.add(usage.getId());
+            return new Long[] {
+                adminMember.getId(), usedPaper.getId(), usedContent.getId(), unusedPaper.getId(), store.getId()
+            };
+        });
+
+        // when
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> memberHardDeleteService.hardDeleteImmediately(ids[0]));
+
+        // then
+        Paper keptPaper = paperRepository.findById(ids[1]).orElseThrow();
+        assertThat(keptPaper.getAdmin()).isNull();
+        assertThat(keptPaper.getStore().getId()).isEqualTo(ids[4]);
+        assertThat(keptPaper.getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
+        assertThat(keptPaper.getContractImageKey()).isNull();
+        assertThat(paperContentRepository.findById(ids[2])).isPresent();
+        assertThat(paperRepository.findById(ids[3])).isEmpty();
+        assertThat(memberRepository.findById(ids[0])).isEmpty();
+        verify(amazonS3Manager).deleteFile("contracts/used.pdf");
     }
 
     private Member createStudentMember() {

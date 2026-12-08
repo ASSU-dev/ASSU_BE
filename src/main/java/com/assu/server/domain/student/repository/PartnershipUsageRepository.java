@@ -2,6 +2,7 @@ package com.assu.server.domain.student.repository;
 
 import com.assu.server.domain.student.entity.PartnershipUsage;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -12,6 +13,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface PartnershipUsageRepository extends JpaRepository<PartnershipUsage, Long> {
+
+    @Query("SELECT DISTINCT u.paperId FROM PartnershipUsage u WHERE u.paperId IN :paperIds")
+    List<Long> findPaperIdsWithUsage(@Param("paperIds") Collection<Long> paperIds);
 
     @Modifying(flushAutomatically = true)
     @Query("UPDATE PartnershipUsage p SET p.student = null WHERE p.student.id = :studentId")

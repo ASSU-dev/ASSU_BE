@@ -11,6 +11,7 @@ import com.assu.server.domain.certification.repository.QRCertificationRepository
 import com.assu.server.domain.chat.repository.BlockRepository;
 import com.assu.server.domain.chat.repository.ChatRepository;
 import com.assu.server.domain.chat.repository.MessageRepository;
+import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.deviceToken.repository.DeviceTokenRepository;
 import com.assu.server.domain.inquiry.repository.InquiryRepository;
@@ -38,7 +39,10 @@ import com.assu.server.infra.s3.AmazonS3Manager;
 import com.assu.server.infra.s3.ImageCdnManager;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -218,13 +222,16 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
         messageRepository.deleteAllByRoomAdminId(adminId);
         chatRepository.deleteAllByAdminId(adminId);
 
-        return deletePapers(paperRepository.findIdsByAdminId(adminId));
+        return deletePapers(
+                paperRepository.findIdsByAdminId(adminId),
+                keptIds -> paperRepository.detachDeletedAdmin(keptIds, ActivationStatus.INACTIVE));
     }
 
     private List<String> deletePartnerScopedRecords(Long partnerId) {
         // 가게 연결을 끊기 전에 조회해야 업체 소유 가게에 묶인 제휴까지 포함된다
         List<Long> paperIds = paperRepository.findIdsByPartnerParty(partnerId);
-        List<String> contractImageKeys = deletePapers(paperIds);
+        List<String> contractImageKeys = deletePapers(
+                paperIds, keptIds -> paperRepository.detachDeletedPartner(keptIds, ActivationStatus.INACTIVE));
 
         messageRepository.deleteAllByRoomPartnerId(partnerId);
         chatRepository.deleteAllByPartnerId(partnerId);
@@ -236,17 +243,26 @@ public class MemberHardDeleteServiceImpl implements MemberHardDeleteService {
         return contractImageKeys;
     }
 
-    private List<String> deletePapers(List<Long> paperIds) {
+    // 학생 사용 이력은 제휴를 거쳐 매장을 찾으므로, 이력이 있는 제휴는 탈퇴 당사자 연결만 끊고 비활성 상태로 남긴다
+    private List<String> deletePapers(List<Long> paperIds, Consumer<List<Long>> detachDeletedParty) {
         if (paperIds.isEmpty()) {
             return List.of();
         }
         List<String> contractImageKeys = paperRepository.findContractImageKeysByIdIn(paperIds);
-
         userPaperRepository.deleteAllByPaperIdIn(paperIds);
-        goodsRepository.deleteAllByPaperIdIn(paperIds);
-        paperContentRepository.deleteAllByPaperIdIn(paperIds);
-        paperRepository.deleteAllByIdIn(paperIds);
 
+        Set<Long> keptIds = new HashSet<>(partnershipUsageRepository.findPaperIdsWithUsage(paperIds));
+        List<Long> deletedIds =
+                paperIds.stream().filter(id -> !keptIds.contains(id)).toList();
+
+        if (!keptIds.isEmpty()) {
+            detachDeletedParty.accept(List.copyOf(keptIds));
+        }
+        if (!deletedIds.isEmpty()) {
+            goodsRepository.deleteAllByPaperIdIn(deletedIds);
+            paperContentRepository.deleteAllByPaperIdIn(deletedIds);
+            paperRepository.deleteAllByIdIn(deletedIds);
+        }
         return contractImageKeys;
     }
 }
