@@ -91,7 +91,7 @@ class RecommendationNotificationServiceTest {
         assertThat(notification.getRefId()).isEqualTo(restaurant.getId());
         assertThat(notification.getTitle()).isEqualTo("점심엔 숭실식당");
         assertThat(notification.getMessagePreview()).isEqualTo("숭실식당에서 혜택 받기");
-        assertThat(notification.getDeeplink()).isEqualTo("/recommendation/" + restaurant.getId());
+        assertThat(notification.getDeeplink()).isEqualTo("/stores/" + restaurant.getId());
         em.flush();
         em.clear();
         RecommendationSchedule saved = em.find(RecommendationSchedule.class, lunch.getId());
@@ -135,7 +135,36 @@ class RecommendationNotificationServiceTest {
         assertThat(sentAtDinner).isZero();
         assertThat(recommendations()).hasSize(1);
         assertThat(recommendations().get(0).getReceiver().getId()).isEqualTo(target.getId());
-        assertThat(dinner.getLastSentCount()).isZero();
+        em.clear();
+        assertThat(em.find(RecommendationSchedule.class, dinner.getId()).getLastSentCount())
+                .isZero();
+    }
+
+    @Test
+    void sendDueRecommendations_skipsSuspendedStore() {
+        // given
+        Store suspended = persistStore("승인대기식당", StoreCategory.RESTAURANT, ActivationStatus.SUSPEND);
+        persistStudentWith(true, suspended);
+        persistSchedule("점심", 11, StoreCategory.RESTAURANT, true);
+        em.flush();
+
+        // when
+        int sentCount = recommendationNotificationService.sendDueRecommendations(TODAY.atTime(11, 0));
+
+        // then
+        assertThat(sentCount).isZero();
+        assertThat(recommendations()).isEmpty();
+    }
+
+    @Test
+    void titleFor_whenReplacedTitleExceedsColumnLength_truncatesTo255() {
+        RecommendationSchedule schedule =
+                new RecommendationSchedule("긴 제목", TODAY, TODAY, 11, "{storeName}".repeat(9) + "!", "본문", null, true);
+
+        String title = schedule.titleFor("가".repeat(30));
+
+        assertThat(title).hasSize(RecommendationSchedule.NOTIFICATION_TITLE_MAX_LENGTH);
+        assertThat(schedule.titleFor("숭실식당")).isEqualTo("숭실식당".repeat(9) + "!");
     }
 
     @Test
@@ -286,6 +315,10 @@ class RecommendationNotificationServiceTest {
     }
 
     private Store persistStore(String name, StoreCategory category) {
+        return persistStore(name, category, ActivationStatus.ACTIVE);
+    }
+
+    private Store persistStore(String name, StoreCategory category, ActivationStatus status) {
         Partner partner = Partner.builder()
                 .member(persistMember(UserRole.PARTNER, true))
                 .name(name)
@@ -297,7 +330,7 @@ class RecommendationNotificationServiceTest {
                 .partner(partner)
                 .name(name)
                 .storeCategory(category)
-                .isActivate(ActivationStatus.ACTIVE)
+                .isActivate(status)
                 .build();
         em.persist(store);
         return store;

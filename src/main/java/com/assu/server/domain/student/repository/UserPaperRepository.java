@@ -105,6 +105,7 @@ public interface UserPaperRepository extends JpaRepository<UserPaper, Long> {
         JOIN up.paper p
         JOIN p.store s
         WHERE p.isActivated = com.assu.server.domain.common.enums.ActivationStatus.ACTIVE
+          AND s.isActivate = com.assu.server.domain.common.enums.ActivationStatus.ACTIVE
           AND (:storeCategory IS NULL OR s.storeCategory = :storeCategory)
           AND m.isMarketingTermAgreed = true
           AND m.isActivated = com.assu.server.domain.common.enums.ActivationStatus.ACTIVE

@@ -97,7 +97,7 @@ public class BackofficeRecommendationScheduleController {
     @ApiErrorCodeExamples(SwaggerErrorCodes.BACKOFFICE_RECOMMENDATION_SCHEDULE_DELETE)
     @Operation(
             summary = "추천 알림 일정 삭제 API",
-            description = "# [v1.0 (2026-12-06)]\n" + "- 일정을 삭제합니다. 삭제 후에는 해당 일정의 추천 푸시가 발송되지 않습니다.\n\n"
+            description = "# [v1.0 (2026-12-06)]\n" + "- 일정을 삭제합니다. 다음 발송 조회부터 제외되며, 이미 시작된 발송과 저장된 알림은 취소되지 않습니다.\n\n"
                     + "**Path Variable:**\n"
                     + "- `scheduleId` (Long, required): 삭제할 일정 ID\n\n"
                     + "**Response:**\n"

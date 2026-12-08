@@ -137,10 +137,18 @@ public class NotificationCommandServiceImpl implements NotificationCommandServic
         sendIfEnabled(receiverId, NotificationType.STAMP, null, Map.of());
     }
 
-    // 수신 동의·설정 여부는 발송 대상 조회 단계에서 이미 걸러진다
+    // 대상 조회 후 저장 전까지 동의를 철회하거나 알림을 끌 수 있어 저장 직전에 다시 확인한다
     @Override
-    public void sendRecommendation(Long receiverId, Long storeId, String title, String body) {
+    public boolean sendRecommendation(Long receiverId, Long storeId, String title, String body) {
+        Member member = memberRepository
+                .findMemberById(receiverId)
+                .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
+        if (!Boolean.TRUE.equals(member.getIsMarketingTermAgreed())
+                || !isEnabled(receiverId, NotificationType.RECOMMENDATION)) {
+            return false;
+        }
         createAndQueue(receiverId, NotificationType.RECOMMENDATION, storeId, Map.of("title", title, "body", body));
+        return true;
     }
 
     // Helper methods

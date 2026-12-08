@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 수신자별로 알림 저장이 따로 커밋되도록 클래스에 트랜잭션을 걸지 않는다 (한 명 실패가 전체 롤백으로 번지지 않게)
 @Slf4j
@@ -27,6 +28,7 @@ public class RecommendationNotificationService {
     private final UserPaperRepository userPaperRepository;
     private final RecommendationScheduleRepository recommendationScheduleRepository;
     private final NotificationCommandService notificationCommandService;
+    private final TransactionTemplate transactionTemplate;
     private final long dailyLimit;
     private final int weeklyLimit;
     private final int activeWithinDays;
@@ -35,12 +37,14 @@ public class RecommendationNotificationService {
             UserPaperRepository userPaperRepository,
             RecommendationScheduleRepository recommendationScheduleRepository,
             NotificationCommandService notificationCommandService,
+            TransactionTemplate transactionTemplate,
             @Value("${assu.recommendation.daily-limit:1}") long dailyLimit,
             @Value("${assu.recommendation.weekly-limit:2}") int weeklyLimit,
             @Value("${assu.recommendation.active-within-days:14}") int activeWithinDays) {
         this.userPaperRepository = userPaperRepository;
         this.recommendationScheduleRepository = recommendationScheduleRepository;
         this.notificationCommandService = notificationCommandService;
+        this.transactionTemplate = transactionTemplate;
         this.dailyLimit = dailyLimit;
         this.weeklyLimit = weeklyLimit;
         this.activeWithinDays = activeWithinDays;
@@ -55,8 +59,8 @@ public class RecommendationNotificationService {
                 continue;
             }
             int sentCount = send(schedule, now, slotsPerWeek);
-            schedule.recordSent(now, sentCount);
-            recommendationScheduleRepository.save(schedule);
+            transactionTemplate.executeWithoutResult(
+                    status -> recommendationScheduleRepository.updateSentRecord(schedule.getId(), now, sentCount));
             log.info("[Recommendation] 추천 알림 발송 scheduleId={} count={}", schedule.getId(), sentCount);
             totalSentCount += sentCount;
         }
@@ -93,12 +97,14 @@ public class RecommendationNotificationService {
             RecommendationCandidateDTO picked =
                     candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
             try {
-                notificationCommandService.sendRecommendation(
+                boolean sent = notificationCommandService.sendRecommendation(
                         picked.memberId(),
                         picked.storeId(),
                         schedule.titleFor(picked.storeName()),
                         schedule.bodyFor(picked.storeName()));
-                sentCount++;
+                if (sent) {
+                    sentCount++;
+                }
             } catch (RuntimeException e) {
                 log.warn("[Recommendation] 추천 알림 저장 실패 memberId={}", picked.memberId(), e);
             }

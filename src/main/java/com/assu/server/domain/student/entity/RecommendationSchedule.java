@@ -24,6 +24,7 @@ import lombok.NoArgsConstructor;
 public class RecommendationSchedule extends BaseEntity {
 
     public static final String STORE_NAME_PLACEHOLDER = "{storeName}";
+    public static final int NOTIFICATION_TITLE_MAX_LENGTH = 255;
 
     // 광고성 정보는 21시~익일 8시 전송이 제한되므로 9~20시 정각에만 보낸다
     public static final int FIRST_SEND_HOUR = 9;
@@ -102,13 +103,11 @@ public class RecommendationSchedule extends BaseEntity {
                 + new SplittableRandom(id * 31 + date.toEpochDay()).nextInt(LAST_SEND_HOUR - FIRST_SEND_HOUR + 1);
     }
 
-    public void recordSent(LocalDateTime sentAt, int sentCount) {
-        this.lastSentAt = sentAt;
-        this.lastSentCount = sentCount;
-    }
-
     public String titleFor(String storeName) {
-        return notificationTitle.replace(STORE_NAME_PLACEHOLDER, storeName);
+        String title = notificationTitle.replace(STORE_NAME_PLACEHOLDER, storeName);
+        return title.length() > NOTIFICATION_TITLE_MAX_LENGTH
+                ? title.substring(0, NOTIFICATION_TITLE_MAX_LENGTH)
+                : title;
     }
 
     public String bodyFor(String storeName) {
