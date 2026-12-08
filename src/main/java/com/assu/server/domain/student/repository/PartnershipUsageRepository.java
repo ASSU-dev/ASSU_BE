@@ -2,6 +2,7 @@ package com.assu.server.domain.student.repository;
 
 import com.assu.server.domain.student.entity.PartnershipUsage;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -12,6 +13,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface PartnershipUsageRepository extends JpaRepository<PartnershipUsage, Long> {
+
+    @Query("SELECT DISTINCT u.paperId FROM PartnershipUsage u WHERE u.paperId IN :paperIds")
+    List<Long> findPaperIdsWithUsage(@Param("paperIds") Collection<Long> paperIds);
 
     @Modifying(flushAutomatically = true)
     @Query("UPDATE PartnershipUsage p SET p.student = null WHERE p.student.id = :studentId")
@@ -26,8 +30,12 @@ public interface PartnershipUsageRepository extends JpaRepository<PartnershipUsa
 
     Optional<PartnershipUsage> findById(Long id);
 
-    @Query("SELECT pu FROM PartnershipUsage pu " + "WHERE pu.student.id = :studentId " + "AND (pu.isReviewed = false)")
-    Page<PartnershipUsage> findByUnreviewedUsage(Long studentId, Pageable pageable);
+    // 업체가 영구 삭제돼 매장 연결이 끊긴 제휴는 리뷰를 쓸 수 없으므로 미작성 목록에서 뺀다
+    @Query("SELECT pu FROM PartnershipUsage pu " + "WHERE pu.student.id = :studentId "
+            + "AND (pu.isReviewed = false) "
+            + "AND NOT EXISTS (SELECT 1 FROM Paper p JOIN p.store s "
+            + "WHERE p.id = pu.paperId AND s.partner IS NULL)")
+    Page<PartnershipUsage> findByUnreviewedUsage(@Param("studentId") Long studentId, Pageable pageable);
 
     @Modifying(flushAutomatically = true)
     @Query("UPDATE PartnershipUsage pu SET pu.isReviewed = true "

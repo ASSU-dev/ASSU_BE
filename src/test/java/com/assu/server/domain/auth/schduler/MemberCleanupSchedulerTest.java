@@ -77,8 +77,8 @@ class MemberCleanupSchedulerTest {
     private PlatformTransactionManager transactionManager;
 
     @Test
-    @DisplayName("핵심 리소스(Store)를 보유한 회원은 스킵하고, 나머지 탈퇴 회원은 자식 레코드 정리 후 삭제/익명화된다")
-    void cleanupDeletedMembers_whenOneMemberHasCoreResource_thenOthersAreStillDeleted() {
+    @DisplayName("가게를 보유한 업체도 가게 연결을 끊고 삭제되며, 나머지 탈퇴 회원은 자식 레코드 정리 후 삭제/익명화된다")
+    void cleanupDeletedMembers_whenPartnerOwnsStore_thenStoreIsUnlinkedAndAllExpiredMembersDeleted() {
         LocalDateTime oldEnough = LocalDateTime.now().minusMonths(2).truncatedTo(ChronoUnit.SECONDS);
         LocalDateTime tooRecent = LocalDateTime.now().minusDays(5).truncatedTo(ChronoUnit.SECONDS);
 
@@ -120,6 +120,10 @@ class MemberCleanupSchedulerTest {
         Member partnerWithStore = fixtures[2];
         Member recentlyWithdrawn = fixtures[3];
 
+        Long storeId = storeRepository
+                .findByPartnerId(partnerWithStore.getId())
+                .orElseThrow()
+                .getId();
         Long reviewId = reviewRepository.findAll().stream()
                 .filter(r -> r.getStudent() != null && r.getStudent().getId().equals(studentA.getId()))
                 .findFirst()
@@ -157,10 +161,11 @@ class MemberCleanupSchedulerTest {
         assertThat(anonymizedReport.getReporter()).isNull();
         assertThat(anonymizedReport.getReported()).isNull();
 
-        Member survivingPartner =
-                memberRepository.findById(partnerWithStore.getId()).orElseThrow();
-        assertThat(survivingPartner.getDeletedAt()).isNotNull();
-        assertThat(storeRepository.findByPartnerId(partnerWithStore.getId())).isPresent();
+        assertThat(memberRepository.findById(partnerWithStore.getId())).isEmpty();
+        assertThat(partnerRepository.findById(partnerWithStore.getId())).isEmpty();
+        Store unlinkedStore = storeRepository.findById(storeId).orElseThrow();
+        assertThat(unlinkedStore.getPartner()).isNull();
+        assertThat(unlinkedStore.getIsActivate()).isEqualTo(ActivationStatus.INACTIVE);
 
         Member survivingRecentMember =
                 memberRepository.findById(recentlyWithdrawn.getId()).orElseThrow();

@@ -82,7 +82,7 @@ public enum SwaggerErrorCodes {
     BACKOFFICE_ADMIN_GET_SIGN_IMAGE(Set.of(ErrorStatus.NO_SUCH_ADMIN, ErrorStatus.SIGN_IMAGE_NOT_FOUND)),
     BACKOFFICE_ADMIN_CREATE(Set.of(ErrorStatus.EXISTED_EMAIL, ErrorStatus.EXISTED_PHONE)),
     BACKOFFICE_ADMIN_UPDATE(Set.of(ErrorStatus.NO_SUCH_MEMBER, ErrorStatus.EXISTED_EMAIL, ErrorStatus.EXISTED_PHONE)),
-    BACKOFFICE_ADMIN_DELETE(Set.of(ErrorStatus.NO_SUCH_MEMBER)),
+    BACKOFFICE_ADMIN_DELETE(Set.of(ErrorStatus.NO_SUCH_MEMBER, ErrorStatus.NO_SUCH_ADMIN)),
     BACKOFFICE_MEMBER_GET_DETAIL(Set.of(ErrorStatus.NO_SUCH_MEMBER)),
     BACKOFFICE_MEMBER_APPROVE(Set.of(
             ErrorStatus.NO_SUCH_MEMBER,
@@ -118,7 +118,11 @@ public enum SwaggerErrorCodes {
     // ===== Backoffice: Paper/Partnership/HomeCuration/Chat/Inquiry/Notification/Report/DevSync =====
     BACKOFFICE_PAPER_CREATE(Set.of(ErrorStatus.NO_SUCH_MEMBER)),
     BACKOFFICE_PAPER_CONTENT_ADD(Set.of(ErrorStatus.NO_SUCH_MEMBER)),
-    BACKOFFICE_PAPER_APPROVE(Set.of(ErrorStatus.NO_SUCH_MEMBER, ErrorStatus.ALREADY_APPROVED)),
+    BACKOFFICE_PAPER_APPROVE(Set.of(
+            ErrorStatus.NO_SUCH_MEMBER,
+            ErrorStatus.ALREADY_APPROVED,
+            ErrorStatus.WITHDRAWN_PARTNER_PAPER,
+            ErrorStatus.WITHDRAWN_ADMIN_PAPER)),
     BACKOFFICE_PAPER_REJECT(Set.of(ErrorStatus.NO_SUCH_MEMBER)),
     BACKOFFICE_PAPER_EXPIRE(Set.of(ErrorStatus.NO_SUCH_MEMBER)),
     BACKOFFICE_HOME_CURATION_UPDATE(Set.of(ErrorStatus._BAD_REQUEST, ErrorStatus.NO_SUCH_STORE)),
@@ -221,6 +225,7 @@ public enum SwaggerErrorCodes {
             ErrorStatus.NO_SUCH_ADMIN,
             ErrorStatus.NO_SUCH_PARTNER,
             ErrorStatus.WITHDRAWN_PARTNER_PAPER,
+            ErrorStatus.WITHDRAWN_ADMIN_PAPER,
             ErrorStatus.PAPER_STATUS_CHANGE_FORBIDDEN,
             ErrorStatus.PAPER_ALREADY_TERMINATED,
             ErrorStatus.PAPER_WITHOUT_PARTNER)),

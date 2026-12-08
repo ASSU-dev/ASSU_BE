@@ -63,6 +63,11 @@ public class Store extends BaseEntity {
         this.partner = partner;
     }
 
+    public void unlinkWithdrawnPartner() {
+        this.partner = null;
+        this.isActivate = ActivationStatus.INACTIVE;
+    }
+
     public void relocate(String address, String detailAddress, Double lat, Double lng, Point point) {
         this.address = address;
         this.detailAddress = detailAddress;

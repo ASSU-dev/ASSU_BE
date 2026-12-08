@@ -167,6 +167,27 @@ class StoreServiceImplTest {
         assertNull(result.profileUrl());
     }
 
+    @Test
+    @DisplayName("탈퇴한 파트너의 가게는 연결된 파트너가 없는 것처럼 전화번호·프로필 이미지를 숨긴다")
+    void getStoreDetails_WithWithdrawnPartner_HidesPartnerInfo() {
+        // given
+        Partner partner = mock(Partner.class);
+        when(partner.isWithdrawn()).thenReturn(true);
+
+        Store store = Store.builder().id(STORE_ID).name("역할맥").partner(partner).build();
+        when(storeRepository.findById(STORE_ID)).thenReturn(Optional.of(store));
+
+        // when
+        StoreResponseDTO.GetStoreDetailsDTO result = storeService.getStoreDetails(STORE_ID);
+
+        // then
+        assertFalse(result.hasPartner());
+        assertNull(result.phoneNumber());
+        assertNull(result.profileUrl());
+        verify(partner, never()).getPhoneNum();
+        verify(imageCdnManager, never()).generateUrl(any(), any());
+    }
+
     // ===== getTodayBestStore =====
 
     @Test

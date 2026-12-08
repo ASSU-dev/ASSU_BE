@@ -511,7 +511,7 @@ public class StudentServiceImpl implements StudentService {
     }
 
     private String getPartnerProfileImageUrl(Partner partner, ImageSize size) {
-        if (partner == null || partner.getMember() == null) {
+        if (partner == null || partner.getMember() == null || partner.isWithdrawn()) {
             return null;
         }
         return imageCdnManager.generateUrl(partner.getMember().getProfileUrl(), size);
