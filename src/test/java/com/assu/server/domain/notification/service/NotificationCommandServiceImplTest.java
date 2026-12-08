@@ -154,8 +154,8 @@ class NotificationCommandServiceImplTest {
         // 2. When
         Notification proposal = notificationCommandService.createAndQueue(
                 RECEIVER_ID, NotificationType.PARTNER_PROPOSAL, 3L, Map.of("partner_name", "숭실카페"));
-        Notification stamp = notificationCommandService.createAndQueue(
-                RECEIVER_ID, NotificationType.STAMP, null, Map.of());
+        Notification stamp =
+                notificationCommandService.createAndQueue(RECEIVER_ID, NotificationType.STAMP, null, Map.of());
 
         // 3. Then
         assertEquals("/home", proposal.getDeeplink());
