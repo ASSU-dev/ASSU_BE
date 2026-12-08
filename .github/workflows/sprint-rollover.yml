@@ -2,7 +2,7 @@ name: Sprint Rollover
 
 on:
   schedule:
-    - cron: '0 15 * * 1'
+    - cron: '7 15 * * 2'
   workflow_dispatch:
     inputs:
       dry_run:

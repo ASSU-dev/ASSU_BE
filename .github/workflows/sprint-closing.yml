@@ -2,11 +2,27 @@ name: Sprint Closing
 
 on:
   schedule:
-    - cron: '0 1 * * 1'
+    - cron: '7 1 * * 2'
+    - cron: '50 14 * * 2'
+  push:
+    branches: [develop]
   workflow_dispatch:
     inputs:
+      mode:
+        description: 'closing: 종료 알림, final: 최종 알림, refresh: 배포 PR 본문만 갱신'
+        type: choice
+        options: [closing, final, refresh]
+        default: closing
       dry_run:
         description: 'PR·Discord 없이 결과만 출력'
+        type: boolean
+        default: false
+      notify_only:
+        description: '배포 PR은 건드리지 않고 Discord 알림만 다시 보내기'
+        type: boolean
+        default: false
+      mute_mentions:
+        description: '멘션은 표시하되 알림(핑)은 보내지 않기 (테스트용)'
         type: boolean
         default: false
 
@@ -25,10 +41,11 @@ jobs:
         with:
           sparse-checkout: .github/scripts
 
-      - name: Create deploy PR and notify Discord
+      - name: Run sprint closing
         uses: actions/github-script@v9
         env:
           SPRINT_DISCORD_WEBHOOK_URL: ${{ secrets.SPRINT_DISCORD_WEBHOOK_URL }}
+          SPRINT_MEMBERS: ${{ secrets.SPRINT_MEMBERS }}
         with:
           github-token: ${{ secrets.PROJECT_TOKEN }}
           script: |
@@ -36,6 +53,10 @@ jobs:
             await closing({
               github,
               core,
+              mode: '${{ github.event_name == 'push' && 'refresh' || github.event.schedule == '50 14 * * 2' && 'final' || github.event_name == 'schedule' && 'closing' || inputs.mode }}',
               dryRun: ${{ inputs.dry_run == true }},
+              notifyOnly: ${{ inputs.notify_only == true }},
+              muteMentions: ${{ inputs.mute_mentions == true }},
               webhookUrl: process.env.SPRINT_DISCORD_WEBHOOK_URL,
+              membersJson: process.env.SPRINT_MEMBERS,
             });

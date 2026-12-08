@@ -116,8 +116,8 @@ class NotificationCommandServiceImplTest {
     }
 
     @Test
-    @DisplayName("refId가 없는 스탬프 알림은 딥링크가 타입 경로만으로 생성된다")
-    void createAndQueue_NoRefId_DeeplinkWithoutId() {
+    @DisplayName("refId가 없는 스탬프 알림은 홈으로 이동하는 딥링크가 생성된다")
+    void createAndQueue_NoRefId_DeeplinkToHome() {
         // 1. Given
         givenMember();
 
@@ -126,8 +126,40 @@ class NotificationCommandServiceImplTest {
                 notificationCommandService.createAndQueue(RECEIVER_ID, NotificationType.STAMP, null, Map.of());
 
         // 3. Then
-        assertEquals("/stamp", result.getDeeplink());
+        assertEquals("/home", result.getDeeplink());
         assertNull(result.getRefId());
+    }
+
+    @Test
+    @DisplayName("제휴 건의 알림은 refId와 관계없이 제휴 건의함 딥링크가 생성된다")
+    void createAndQueue_PartnerSuggestion_DeeplinkToSuggestions() {
+        // 1. Given
+        givenMember();
+
+        // 2. When
+        Notification result = notificationCommandService.createAndQueue(
+                RECEIVER_ID, NotificationType.PARTNER_SUGGESTION, 12L, Map.of());
+
+        // 3. Then
+        assertEquals("/partnership/suggestions", result.getDeeplink());
+        assertEquals(12L, result.getRefId());
+    }
+
+    @Test
+    @DisplayName("제휴 제안·주문 알림은 홈으로 이동하는 딥링크가 생성된다")
+    void createAndQueue_ProposalAndOrder_DeeplinkToHome() {
+        // 1. Given
+        givenMember();
+
+        // 2. When
+        Notification proposal = notificationCommandService.createAndQueue(
+                RECEIVER_ID, NotificationType.PARTNER_PROPOSAL, 3L, Map.of("partner_name", "숭실카페"));
+        Notification order = notificationCommandService.createAndQueue(
+                RECEIVER_ID, NotificationType.ORDER, 0L, Map.of("table_num", "1", "paper_content", "음료 1잔"));
+
+        // 3. Then
+        assertEquals("/home", proposal.getDeeplink());
+        assertEquals("/home", order.getDeeplink());
     }
 
     // ===== markRead =====
