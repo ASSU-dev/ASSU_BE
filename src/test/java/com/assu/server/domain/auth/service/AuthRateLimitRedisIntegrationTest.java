@@ -19,6 +19,7 @@ import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.repository.CommonAuthRepository;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
 import com.assu.server.domain.common.enums.UserRole;
+import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
@@ -217,6 +218,7 @@ class AuthRateLimitRedisIntegrationTest {
                         authenticationManager,
                         mock(JwtUtil.class),
                         mock(StudentRepository.class),
+                        mock(MemberRepository.class),
                         mock(UserBasicInfoReader.class),
                         new SimpleMeterRegistry(),
                         loginAttemptLimiter,

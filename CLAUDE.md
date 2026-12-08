@@ -544,7 +544,7 @@ git worktree add -b hotfix/#390-fix-prod-token-expiry .claude/worktrees/hotfix-3
 | `sprint-closing.yml` | 화 10:07 KST | `[Deploy] v.N` PR 생성·갱신, 완료·미완료·미분류 카드 목록, Discord 종료 알림 |
 | `sprint-closing.yml` | 화 23:50 KST | rollover 직전 최종 상태로 Discord 최종 알림 (머지됐으면 배포 완료 표시) |
 | `sprint-closing.yml` | develop push | 열린 배포 PR 본문만 갱신 (Discord 없음) |
-| `sprint-rollover.yml` | 수 00:07 KST | 현재·다음 스프린트 생성, 지난 스프린트의 미완료 카드를 현재 스프린트로 이동 |
+| `sprint-rollover.yml` | 수 00:07 KST | 다음 스프린트가 없으면 4주치 일괄 생성, 지난 스프린트의 미완료 카드를 현재 스프린트로 이동 |
 | `cd-prod-argocd.yml` | main push | prod 배포 후 `v.N` 태그와 Release(자동 릴리스 노트) 생성 |
 
 ---

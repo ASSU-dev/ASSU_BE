@@ -103,6 +103,7 @@ public enum ErrorStatus implements BaseErrorCode {
     PAPER_STATUS_CHANGE_FORBIDDEN(HttpStatus.FORBIDDEN, "PAPER_4005", "해당 역할은 제휴를 이 상태로 변경할 수 없습니다."),
     PAPER_ALREADY_TERMINATED(HttpStatus.CONFLICT, "PAPER_4006", "종료된 제휴는 상태를 변경할 수 없습니다."),
     PAPER_WITHOUT_PARTNER(HttpStatus.BAD_REQUEST, "PAPER_4007", "제휴업체가 연결되지 않은 제휴는 상태를 변경할 수 없습니다."),
+    WITHDRAWN_ADMIN_PAPER(HttpStatus.BAD_REQUEST, "PAPER_4008", "탈퇴한 학생회의 제휴는 종료만 가능합니다."),
 
     // session 에러
     NO_SUCH_SESSION(HttpStatus.NOT_FOUND, "SESSION4001", "존재하지 않는 session ID입니다."),
@@ -170,7 +171,11 @@ public enum ErrorStatus implements BaseErrorCode {
     SUGGESTION_REPORT_SELF_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "REPORT_4004", "자신의 건의글을 신고할 수 없습니다."),
     INVALID_REPORT_TYPE(HttpStatus.BAD_REQUEST, "REPORT_4005", "유효하지 않은 신고 타입입니다."),
     NO_USAGE_DATA(HttpStatus.NOT_FOUND, "ADMIN4001", "해당 관리자의 제휴 이용 내역이 없습니다."),
-    NO_SUCH_REPORT(HttpStatus.NOT_FOUND, "REPORT_4006", "존재하지 않는 신고 ID입니다.");
+    NO_SUCH_REPORT(HttpStatus.NOT_FOUND, "REPORT_4006", "존재하지 않는 신고 ID입니다."),
+
+    // 추천 알림 일정 관련 에러
+    NO_SUCH_RECOMMENDATION_SCHEDULE(HttpStatus.NOT_FOUND, "RECOMMENDATION_4001", "존재하지 않는 추천 알림 일정입니다."),
+    INVALID_RECOMMENDATION_SCHEDULE_PERIOD(HttpStatus.BAD_REQUEST, "RECOMMENDATION_4002", "종료일은 시작일보다 빠를 수 없습니다.");
 
     private final HttpStatus httpStatus;
     private final String code;

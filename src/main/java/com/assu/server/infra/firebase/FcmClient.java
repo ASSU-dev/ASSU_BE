@@ -205,7 +205,7 @@ public class FcmClient {
             }
             return switch (notificationType) {
                 case CHAT, ORDER -> URGENT;
-                case BACKOFFICE -> MARKETING;
+                case BACKOFFICE, RECOMMENDATION -> MARKETING;
                 default -> NORMAL;
             };
         }

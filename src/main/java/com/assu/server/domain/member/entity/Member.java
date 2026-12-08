@@ -59,9 +59,16 @@ public class Member extends BaseEntity {
     // 소프트 삭제를 위한 삭제 시점
     private LocalDateTime deletedAt;
 
+    // 로그인·토큰 갱신 시점. 앱을 쓰는 동안 액세스 토큰 만료 주기마다 갱신된다
+    private LocalDateTime lastActiveAt;
+
     @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
     @Builder.Default
     private Boolean chatBlocked = false;
+
+    public void recordActivity(LocalDateTime activeAt) {
+        this.lastActiveAt = activeAt;
+    }
 
     public boolean isWithdrawn() {
         return deletedAt != null;

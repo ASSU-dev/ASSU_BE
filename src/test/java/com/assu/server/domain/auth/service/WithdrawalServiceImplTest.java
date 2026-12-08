@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -25,6 +26,7 @@ import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import io.jsonwebtoken.Claims;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -186,8 +188,8 @@ class WithdrawalServiceImplTest {
     }
 
     @Test
-    @DisplayName("제휴업체가 아닌 회원이 탈퇴하면 제휴 상태를 변경하지 않는다")
-    void withdrawMember_NonPartner_DoesNotTouchPapers() {
+    @DisplayName("학생회가 탈퇴하면 학생회 명의의 ACTIVE/SUSPEND/BLANK 제휴를 INACTIVE로 전환한다")
+    void withdrawMember_Admin_DeactivatesAdminPapers() {
         // 1. Given
         Member member = mock(Member.class);
         when(member.getId()).thenReturn(MEMBER_ID);
@@ -198,7 +200,51 @@ class WithdrawalServiceImplTest {
         withdrawalService.withdrawMember(member);
 
         // 3. Then
+        verify(paperRepository, times(1))
+                .deactivateByAdminWithdrawal(
+                        MEMBER_ID,
+                        List.of(ActivationStatus.ACTIVE, ActivationStatus.SUSPEND, ActivationStatus.BLANK),
+                        ActivationStatus.INACTIVE);
         verify(paperRepository, never()).deactivateByPartnerWithdrawal(anyLong(), any(), any());
+    }
+
+    @Test
+    @DisplayName("학생이 탈퇴하면 제휴 상태를 변경하지 않는다")
+    void withdrawMember_Student_DoesNotTouchPapers() {
+        // 1. Given
+        Member member = mock(Member.class);
+        when(member.getId()).thenReturn(MEMBER_ID);
+        when(member.isWithdrawn()).thenReturn(false);
+        when(member.getRole()).thenReturn(UserRole.STUDENT);
+
+        // 2. When
+        withdrawalService.withdrawMember(member);
+
+        // 3. Then
+        verify(paperRepository, never()).deactivateByPartnerWithdrawal(anyLong(), any(), any());
+        verify(paperRepository, never()).deactivateByAdminWithdrawal(anyLong(), any(), any());
+    }
+
+    @Test
+    @DisplayName("학생회를 복구하면 탈퇴 시 비활성화된 학생회 제휴를 원래 상태로 되돌린다")
+    void restoreMember_Admin_RestoresAdminPapers() {
+        // 1. Given
+        Member member = mock(Member.class);
+        when(member.getId()).thenReturn(MEMBER_ID);
+        when(member.getRole()).thenReturn(UserRole.ADMIN);
+
+        // 2. When
+        withdrawalService.restoreMember(member);
+
+        // 3. Then
+        verify(member, times(1)).restore();
+        verify(paperRepository, times(1))
+                .restoreByAdminRestoration(
+                        eq(MEMBER_ID),
+                        any(LocalDate.class),
+                        eq(ActivationStatus.ACTIVE),
+                        eq(ActivationStatus.INACTIVE));
+        verify(paperRepository, never()).restoreByPartnerRestoration(anyLong(), any(), any(), any());
     }
 
     @Test
@@ -215,7 +261,12 @@ class WithdrawalServiceImplTest {
         // 3. Then
         verify(member, times(1)).restore();
         verify(memberRepository, times(1)).save(member);
-        verify(paperRepository, times(1)).restoreByPartnerRestoration(MEMBER_ID);
+        verify(paperRepository, times(1))
+                .restoreByPartnerRestoration(
+                        eq(MEMBER_ID),
+                        any(LocalDate.class),
+                        eq(ActivationStatus.ACTIVE),
+                        eq(ActivationStatus.INACTIVE));
     }
 
     @Test
@@ -238,7 +289,7 @@ class WithdrawalServiceImplTest {
         // 3. Then
         assertEquals(ErrorStatus.EXISTED_PHONE, exception.getCode());
         verify(member, never()).restore();
-        verify(paperRepository, never()).restoreByPartnerRestoration(anyLong());
+        verify(paperRepository, never()).restoreByPartnerRestoration(anyLong(), any(), any(), any());
     }
 
     @Test
@@ -253,6 +304,7 @@ class WithdrawalServiceImplTest {
 
         // 3. Then
         verify(member, times(1)).restore();
-        verify(paperRepository, never()).restoreByPartnerRestoration(anyLong());
+        verify(paperRepository, never()).restoreByPartnerRestoration(anyLong(), any(), any(), any());
+        verify(paperRepository, never()).restoreByAdminRestoration(anyLong(), any(), any(), any());
     }
 }

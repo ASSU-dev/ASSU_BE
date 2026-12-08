@@ -89,4 +89,8 @@ public class Partner {
         this.isLicenseVerified = true;
         this.licenseVerifiedAt = verifiedAt;
     }
+
+    public boolean isWithdrawn() {
+        return member != null && member.isWithdrawn();
+    }
 }

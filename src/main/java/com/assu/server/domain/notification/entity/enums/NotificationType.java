@@ -8,6 +8,7 @@ public enum NotificationType {
     PARTNER_ALL("partner_all"), // 채팅, 주문 안내
     ADMIN_ALL("admin_all"), // 채팅, 제휴 건의, 제휴 제안
     STAMP("stamp"),
+    RECOMMENDATION("recommendation"),
     BACKOFFICE("backoffice");
 
     private final String code;

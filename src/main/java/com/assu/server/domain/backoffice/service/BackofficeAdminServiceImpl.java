@@ -4,6 +4,8 @@ import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.entity.CommonAuth;
 import com.assu.server.domain.auth.repository.CommonAuthRepository;
+import com.assu.server.domain.auth.service.MemberHardDeleteService;
+import com.assu.server.domain.auth.service.WithdrawalService;
 import com.assu.server.domain.backoffice.dto.BackofficeAdminCreateRequestDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeAdminCreateResponseDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeAdminFetchResponseDTO;
@@ -39,6 +41,8 @@ public class BackofficeAdminServiceImpl implements BackofficeAdminService {
     private final PartnerRepository partnerRepository;
     private final PasswordEncoder passwordEncoder;
     private final GeometryFactory geometryFactory;
+    private final WithdrawalService withdrawalService;
+    private final MemberHardDeleteService memberHardDeleteService;
 
     @Override
     @Transactional(readOnly = true)
@@ -189,7 +193,14 @@ public class BackofficeAdminServiceImpl implements BackofficeAdminService {
     public void deleteAdmin(Long adminId) {
         Member member =
                 memberRepository.findById(adminId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_MEMBER));
-        memberRepository.delete(member);
+        if (member.getRole() != UserRole.ADMIN) {
+            throw new GeneralException(ErrorStatus.NO_SUCH_ADMIN);
+        }
+        // 이미 탈퇴 유예 중인 학생회는 탈퇴 처리가 끝났으므로 바로 영구 삭제한다
+        if (!member.isWithdrawn()) {
+            withdrawalService.withdrawMember(member);
+        }
+        memberHardDeleteService.hardDeleteImmediately(member.getId());
     }
 
     private Point toPoint(Double lat, Double lng) {

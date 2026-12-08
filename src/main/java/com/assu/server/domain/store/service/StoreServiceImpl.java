@@ -41,7 +41,8 @@ public class StoreServiceImpl implements StoreService {
                 .findById(storeId)
                 .orElseThrow(() -> new CustomStoreException(ErrorStatus.NO_SUCH_STORE));
 
-        Partner partner = store.getPartner();
+        // 탈퇴한 업체의 연락처·프로필은 노출하지 않도록 연결된 업체가 없는 것처럼 응답한다
+        Partner partner = (store.getPartner() != null && !store.getPartner().isWithdrawn()) ? store.getPartner() : null;
         String profileUrl = (partner != null && partner.getMember() != null)
                 ? imageCdnManager.generateUrl(partner.getMember().getProfileUrl(), ImageSize.LARGE)
                 : null;

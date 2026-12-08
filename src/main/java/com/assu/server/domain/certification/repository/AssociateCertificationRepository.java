@@ -14,6 +14,10 @@ public interface AssociateCertificationRepository extends JpaRepository<Associat
     @Query("UPDATE AssociateCertification a SET a.student = null WHERE a.student.id = :studentId")
     void anonymizeStudentByStudentId(@Param("studentId") Long studentId);
 
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE AssociateCertification a SET a.partner = null WHERE a.partner.id = :partnerId")
+    void anonymizePartnerByPartnerId(@Param("partnerId") Long partnerId);
+
     @Query("SELECT a FROM AssociateCertification a " + "WHERE a.student.id = :studentId AND a.store.id = :storeId "
             + "AND a.isCertified = true AND a.createdAt >= :since "
             + "ORDER BY a.createdAt DESC, a.id DESC")

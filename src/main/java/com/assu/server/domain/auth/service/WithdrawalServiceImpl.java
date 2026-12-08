@@ -14,6 +14,7 @@ import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import io.jsonwebtoken.Claims;
+import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional
 public class WithdrawalServiceImpl implements WithdrawalService {
+
+    private static final List<ActivationStatus> DEACTIVATION_TARGETS =
+            List.of(ActivationStatus.ACTIVE, ActivationStatus.SUSPEND, ActivationStatus.BLANK);
 
     private final MemberRepository memberRepository;
     private final DeviceTokenRepository deviceTokenRepository;
@@ -65,9 +69,10 @@ public class WithdrawalServiceImpl implements WithdrawalService {
 
         if (member.getRole() == UserRole.PARTNER) {
             paperRepository.deactivateByPartnerWithdrawal(
-                    member.getId(),
-                    List.of(ActivationStatus.ACTIVE, ActivationStatus.SUSPEND, ActivationStatus.BLANK),
-                    ActivationStatus.INACTIVE);
+                    member.getId(), DEACTIVATION_TARGETS, ActivationStatus.INACTIVE);
+        } else if (member.getRole() == UserRole.ADMIN) {
+            paperRepository.deactivateByAdminWithdrawal(
+                    member.getId(), DEACTIVATION_TARGETS, ActivationStatus.INACTIVE);
         }
 
         deviceTokenRepository.deleteAllByMemberId(member.getId());
@@ -87,7 +92,11 @@ public class WithdrawalServiceImpl implements WithdrawalService {
         memberRepository.save(member);
 
         if (member.getRole() == UserRole.PARTNER) {
-            paperRepository.restoreByPartnerRestoration(member.getId());
+            paperRepository.restoreByPartnerRestoration(
+                    member.getId(), LocalDate.now(), ActivationStatus.ACTIVE, ActivationStatus.INACTIVE);
+        } else if (member.getRole() == UserRole.ADMIN) {
+            paperRepository.restoreByAdminRestoration(
+                    member.getId(), LocalDate.now(), ActivationStatus.ACTIVE, ActivationStatus.INACTIVE);
         }
     }
 
