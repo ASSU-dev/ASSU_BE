@@ -24,11 +24,22 @@ spring:
 #    import:
 #      - optional:classpath:application-secret.yml
 #      - optional:file:/app/config/application-secret.yml
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # Flyway 도입 전부터 존재하던 DB(이력 테이블 없음)는 baseline-version 이하 마이그레이션을 건너뛴다. 값은 baseline 파일의 버전과 같아야 한다
+    baseline-on-migrate: true
+    baseline-version: "202612072316"
+    baseline-description: prod schema snapshot before flyway
+    validate-on-migrate: true
+    out-of-order: false
+    clean-disabled: true
+    fail-on-missing-locations: true
   jpa:
     # 요청이 끝날 때까지 DB 커넥션을 잡지 않도록 트랜잭션 밖 지연 로딩을 허용하지 않는다
     open-in-view: false
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     properties:
       hibernate:
         jdbc:

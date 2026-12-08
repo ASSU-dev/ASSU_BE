@@ -563,6 +563,20 @@ git worktree add -b hotfix/#390-fix-prod-token-expiry .claude/worktrees/hotfix-3
 
 ---
 
+## DB 마이그레이션 (Flyway)
+
+스키마 변경은 `ddl-auto: validate`라서 엔티티만 고치면 기동이 실패한다. 반드시 마이그레이션 SQL을 함께 추가한다. 상세는 `docs/guide/DB마이그레이션가이드.md`.
+
+- 위치: `src/main/resources/db/migration/`
+- 이름: `V<yyyyMMddHHmm>__<snake_case_설명>.sql` (예: `V202612081530__add_store_phone_column.sql`). 버전은 파일을 만드는 시각(KST)이며 develop의 마지막 버전보다 커야 한다.
+- 베이스라인은 `V202612072316__baseline.sql`. `application.yml`의 `baseline-version`과 같아야 한다.
+- 머지된 마이그레이션 파일은 수정하지 않는다. 고치려면 새 파일을 추가한다.
+- DDL은 `IF [NOT] EXISTS`로 작성하고, 한 파일에는 문장을 가능한 한 하나만 둔다 (MariaDB는 DDL 롤백 불가).
+- `flyway_schema_history`는 직접 수정하지 않는다. 실패 복구 등 예외는 가이드의 "이력 테이블 직접 수정 규칙"을 따른다.
+- PR을 오래 열어 둔 경우 머지 전에 develop을 반영하고 버전이 가장 큰지 확인한다.
+
+---
+
 ## 테스트 가이드
 
 - 테스트 메서드명은 **영어**로 작성.
