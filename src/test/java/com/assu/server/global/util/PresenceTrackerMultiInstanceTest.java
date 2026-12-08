@@ -1,6 +1,19 @@
 package com.assu.server.global.util;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.security.Principal;
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,20 +26,6 @@ import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import org.springframework.web.socket.messaging.SessionSubscribeEvent;
-
-import java.security.Principal;
-import java.time.Duration;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BooleanSupplier;
-import java.util.stream.Collectors;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 class PresenceTrackerMultiInstanceTest {
 
@@ -87,8 +86,8 @@ class PresenceTrackerMultiInstanceTest {
     @Test
     void isInRoom_whenOtherPodCrashedAndEntryExpired_thenFalse() {
         String key = "chat:presence:" + ROOM_ID + ":" + MEMBER_ID;
-        sharedZSets.computeIfAbsent(key, k -> new ConcurrentHashMap<>())
-                .put("dead-pod:s1:sub-0", (double) (System.currentTimeMillis() - 1));
+        sharedZSets.computeIfAbsent(key, k -> new ConcurrentHashMap<>()).put("dead-pod:s1:sub-0", (double)
+                (System.currentTimeMillis() - 1));
 
         assertThat(podB.isInRoom(MEMBER_ID, ROOM_ID)).isFalse();
     }
@@ -99,7 +98,8 @@ class PresenceTrackerMultiInstanceTest {
         ZSetOperations<String, String> zSet = mock(ZSetOperations.class);
         when(redis.opsForZSet()).thenReturn(zSet);
         when(zSet.add(anyString(), anyString(), anyDouble())).thenAnswer(inv -> {
-            sharedZSets.computeIfAbsent(inv.getArgument(0), k -> new ConcurrentHashMap<>())
+            sharedZSets
+                    .computeIfAbsent(inv.getArgument(0), k -> new ConcurrentHashMap<>())
                     .put(inv.getArgument(1), inv.getArgument(2));
             return true;
         });

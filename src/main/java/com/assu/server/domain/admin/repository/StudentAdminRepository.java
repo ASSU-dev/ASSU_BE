@@ -1,14 +1,13 @@
 package com.assu.server.domain.admin.repository;
 
-import com.assu.server.domain.admin.dto.StoreUsageWithPaper;
+import com.assu.server.domain.admin.dto.StoreUsageWithPaperDTO;
 import com.assu.server.domain.admin.entity.StudentAdmin;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import java.time.LocalDateTime;
-import java.util.List;
 
 public interface StudentAdminRepository extends JpaRepository<StudentAdmin, Long> {
 
@@ -23,8 +22,10 @@ public interface StudentAdminRepository extends JpaRepository<StudentAdmin, Long
     @Query("DELETE FROM StudentAdmin sa WHERE sa.admin.id = :adminId")
     void deleteAllByAdminId(@Param("adminId") Long adminId);
 
-    @Query("select count(sa) from StudentAdmin sa where sa.admin.id = :adminId and sa.createdAt >= :from and sa.createdAt < :to")
-    Long countByAdminIdBetween(@Param("adminId") Long adminId, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+    @Query(
+            "select count(sa) from StudentAdmin sa where sa.admin.id = :adminId and sa.createdAt >= :from and sa.createdAt < :to")
+    Long countByAdminIdBetween(
+            @Param("adminId") Long adminId, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     @Query("""
 
@@ -36,13 +37,10 @@ public interface StudentAdminRepository extends JpaRepository<StudentAdmin, Long
           AND pu.createdAt < :end
         """)
     Long countTodayUsersByAdmin(
-            @Param("adminId") Long adminId,
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end
-    );
+            @Param("adminId") Long adminId, @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     @Query("""
-    SELECT new com.assu.server.domain.admin.dto.StoreUsageWithPaper(
+    SELECT new com.assu.server.domain.admin.dto.StoreUsageWithPaperDTO(
       p.id, p.store.id, p.store.name, COUNT(pu.id)
     )
     FROM PartnershipUsage pu
@@ -51,5 +49,5 @@ public interface StudentAdminRepository extends JpaRepository<StudentAdmin, Long
     GROUP BY p.id, p.store.id, p.store.name
     ORDER BY COUNT(pu.id) DESC, p.id ASC
 """)
-    List<StoreUsageWithPaper> findUsageByStoreWithPaper(@Param("adminId") Long adminId);
-    }
+    List<StoreUsageWithPaperDTO> findUsageByStoreWithPaper(@Param("adminId") Long adminId);
+}

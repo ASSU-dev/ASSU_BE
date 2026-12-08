@@ -23,10 +23,11 @@ public class AppReviewServiceImpl implements AppReviewService {
 
     @Override
     public void create(AppReviewRequestDTO request, Long memberId) {
-        duplicateRequestGuard.acquire("app-review-create", memberId, DuplicateRequestGuard.DEFAULT_TTL,
-                request.rate(), request.content());
+        duplicateRequestGuard.acquire(
+                "app-review-create", memberId, DuplicateRequestGuard.DEFAULT_TTL, request.rate(), request.content());
 
-        Member member = memberRepository.findById(memberId)
+        Member member = memberRepository
+                .findById(memberId)
                 .orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_MEMBER));
 
         AppReview appReview = AppReview.builder()

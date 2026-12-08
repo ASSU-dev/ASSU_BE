@@ -8,22 +8,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record PartnershipOptionRequestDTO(
-        @Schema(description = "혜택 조건", example = "30,000원 이상 주문 시")
-        @Size(max = 255)
+        @Schema(description = "혜택 조건", example = "30,000원 이상 주문 시") @Size(max = 255)
         String benefitCondition,
 
-        @Schema(description = "혜택 내용", example = "음료 1캔 제공")
-        @NotBlank
+        @Schema(description = "혜택 내용", example = "음료 1캔 제공") @NotBlank
         String benefit,
 
-        @Schema(description = "유의사항", example = "학생증 지참")
-        @Size(max = 255)
+        @Schema(description = "유의사항", example = "학생증 지참") @Size(max = 255)
         String caution,
 
-        @Schema(description = "그룹 인증 최소 인원", example = "4")
-        @Min(1)
-        Integer minPeople
-) {
+        @Schema(description = "그룹 인증 최소 인원", example = "4") @Min(1)
+        Integer minPeople) {
     public PaperContent toPaperContent(Paper paper) {
         return PaperContent.builder()
                 .paper(paper)

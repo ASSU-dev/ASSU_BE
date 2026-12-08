@@ -15,11 +15,6 @@ import com.assu.server.domain.student.repository.HomeCurationItemRepository;
 import com.assu.server.domain.student.repository.HomeCurationRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -29,6 +24,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -47,8 +46,7 @@ public class BackofficeHomeCurationServiceImpl implements BackofficeHomeCuration
     @Override
     @Transactional(readOnly = true)
     public BackofficeHomeCurationResponseDTO getHomeCuration() {
-        HomeCuration curation = homeCurationRepository.findLatest()
-                .orElse(null);
+        HomeCuration curation = homeCurationRepository.findLatest().orElse(null);
 
         if (curation == null) {
             return BackofficeHomeCurationResponseDTO.of(
@@ -57,28 +55,26 @@ public class BackofficeHomeCurationServiceImpl implements BackofficeHomeCuration
                     null,
                     List.of(
                             BackofficeHomeCurationResponseDTO.GroupDTO.of(1, "추천 제휴 1", List.of()),
-                            BackofficeHomeCurationResponseDTO.GroupDTO.of(2, "추천 제휴 2", List.of())
-                    )
-            );
+                            BackofficeHomeCurationResponseDTO.GroupDTO.of(2, "추천 제휴 2", List.of())));
         }
 
-        List<HomeCurationItem> items = homeCurationItemRepository.findByHomeCurationIdWithStoreAndPartner(curation.getId());
+        List<HomeCurationItem> items =
+                homeCurationItemRepository.findByHomeCurationIdWithStoreAndPartner(curation.getId());
         return mapToBackofficeResponseDTO(curation, items);
     }
 
     @Override
     public BackofficeHomeCurationResponseDTO updateCurationTitle(BackofficeCurationTitleUpdateRequestDTO request) {
-        HomeCuration curation = homeCurationRepository.findTopByOrderByIdDesc()
+        HomeCuration curation = homeCurationRepository
+                .findTopByOrderByIdDesc()
                 .orElseGet(() -> homeCurationRepository.save(
-                        HomeCuration.builder()
-                                .title(request.title())
-                                .build()
-                ));
+                        HomeCuration.builder().title(request.title()).build()));
 
         curation.updateTitle(request.title());
         homeCurationRepository.save(curation);
 
-        List<HomeCurationItem> items = homeCurationItemRepository.findByHomeCurationIdWithStoreAndPartner(curation.getId());
+        List<HomeCurationItem> items =
+                homeCurationItemRepository.findByHomeCurationIdWithStoreAndPartner(curation.getId());
         return mapToBackofficeResponseDTO(curation, items);
     }
 
@@ -86,14 +82,13 @@ public class BackofficeHomeCurationServiceImpl implements BackofficeHomeCuration
     public BackofficeHomeCurationResponseDTO updateHomeCuration(BackofficeHomeCurationUpdateRequestDTO request) {
         validateCurationGroups(request.curationLists());
 
-        Store featuredStore = storeRepository.findById(request.featuredStoreId())
+        Store featuredStore = storeRepository
+                .findById(request.featuredStoreId())
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_STORE));
 
-        HomeCuration curation = homeCurationRepository.findTopByOrderByIdDesc()
-                .orElseGet(() -> HomeCuration.builder()
-                        .title(request.title())
-                        .build()
-                );
+        HomeCuration curation = homeCurationRepository
+                .findTopByOrderByIdDesc()
+                .orElseGet(() -> HomeCuration.builder().title(request.title()).build());
 
         curation.updateTitle(request.title());
         curation.updateFeatured(featuredStore, request.featuredDiscountContent());
@@ -102,13 +97,17 @@ public class BackofficeHomeCurationServiceImpl implements BackofficeHomeCuration
 
         for (BackofficeHomeCurationUpdateRequestDTO.GroupUpdateRequestDTO groupReq : request.curationLists()) {
             for (BackofficeHomeCurationUpdateRequestDTO.StoreItemRequestDTO storeReq : groupReq.stores()) {
-                Store store = storeRepository.findById(storeReq.storeId())
+                Store store = storeRepository
+                        .findById(storeReq.storeId())
                         .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_STORE));
 
                 HomeCurationItem item = HomeCurationItem.builder()
                         .homeCuration(curation)
                         .groupIndex(groupReq.groupIndex())
-                        .groupTitle(groupReq.groupTitle() != null ? groupReq.groupTitle() : "추천 제휴 " + groupReq.groupIndex())
+                        .groupTitle(
+                                groupReq.groupTitle() != null
+                                        ? groupReq.groupTitle()
+                                        : "추천 제휴 " + groupReq.groupIndex())
                         .store(store)
                         .customDiscountContent(storeReq.customDiscountContent())
                         .sortOrder(storeReq.sortOrder())
@@ -119,11 +118,13 @@ public class BackofficeHomeCurationServiceImpl implements BackofficeHomeCuration
         }
 
         HomeCuration savedCuration = homeCurationRepository.save(curation);
-        List<HomeCurationItem> items = homeCurationItemRepository.findByHomeCurationIdWithStoreAndPartner(savedCuration.getId());
+        List<HomeCurationItem> items =
+                homeCurationItemRepository.findByHomeCurationIdWithStoreAndPartner(savedCuration.getId());
         return mapToBackofficeResponseDTO(savedCuration, items);
     }
 
-    private void validateCurationGroups(List<BackofficeHomeCurationUpdateRequestDTO.GroupUpdateRequestDTO> curationLists) {
+    private void validateCurationGroups(
+            List<BackofficeHomeCurationUpdateRequestDTO.GroupUpdateRequestDTO> curationLists) {
         if (curationLists == null || curationLists.size() != 2) {
             throw new GeneralException(ErrorStatus._BAD_REQUEST);
         }
@@ -150,7 +151,8 @@ public class BackofficeHomeCurationServiceImpl implements BackofficeHomeCuration
     @Override
     @Transactional(readOnly = true)
     public BackofficeHomeAutoRecommendResponseDTO getAutoRecommendedCuration() {
-        List<Store> candidateStores = storeRepository.findTopRated(PageRequest.of(0, AUTO_RECOMMEND_STORE_COUNT));
+        List<Store> candidateStores = storeRepository.findTopRatedActiveExcludingWithdrawnPartner(
+                PageRequest.of(0, AUTO_RECOMMEND_STORE_COUNT));
 
         if (candidateStores.isEmpty()) {
             return BackofficeHomeAutoRecommendResponseDTO.of(
@@ -158,21 +160,21 @@ public class BackofficeHomeCurationServiceImpl implements BackofficeHomeCuration
                     null,
                     List.of(
                             BackofficeHomeAutoRecommendResponseDTO.AutoGroupDTO.of(1, "추천 제휴 1", List.of()),
-                            BackofficeHomeAutoRecommendResponseDTO.AutoGroupDTO.of(2, "추천 제휴 2", List.of())
-                    )
-            );
+                            BackofficeHomeAutoRecommendResponseDTO.AutoGroupDTO.of(2, "추천 제휴 2", List.of())));
         }
 
         Map<Long, String> discountByStoreId = resolveStoreDiscountDescriptions(
                 candidateStores.stream().map(Store::getId).toList());
         Store featuredStore = candidateStores.get(0);
         String featuredDiscount = discountByStoreId.get(featuredStore.getId());
-        BackofficeHomeAutoRecommendResponseDTO.AutoFeaturedDTO featuredDTO = BackofficeHomeAutoRecommendResponseDTO.AutoFeaturedDTO.of(
-                featuredStore.getId(),
-                featuredStore.getName(),
-                featuredDiscount,
-                featuredStore.getStoreCategory() != null ? featuredStore.getStoreCategory().name() : null
-        );
+        BackofficeHomeAutoRecommendResponseDTO.AutoFeaturedDTO featuredDTO =
+                BackofficeHomeAutoRecommendResponseDTO.AutoFeaturedDTO.of(
+                        featuredStore.getId(),
+                        featuredStore.getName(),
+                        featuredDiscount,
+                        featuredStore.getStoreCategory() != null
+                                ? featuredStore.getStoreCategory().name()
+                                : null);
 
         List<Store> remainingStores = candidateStores.subList(1, candidateStores.size());
         List<BackofficeHomeAutoRecommendResponseDTO.AutoStoreDTO> group1Stores = new ArrayList<>();
@@ -181,38 +183,29 @@ public class BackofficeHomeCurationServiceImpl implements BackofficeHomeCuration
         for (int i = 0; i < remainingStores.size(); i++) {
             Store store = remainingStores.get(i);
             String discount = discountByStoreId.get(store.getId());
-            String category = store.getStoreCategory() != null ? store.getStoreCategory().name() : null;
+            String category =
+                    store.getStoreCategory() != null ? store.getStoreCategory().name() : null;
 
             if (i < 2) {
                 group1Stores.add(BackofficeHomeAutoRecommendResponseDTO.AutoStoreDTO.of(
-                        store.getId(),
-                        store.getName(),
-                        discount,
-                        category,
-                        i + 1
-                ));
+                        store.getId(), store.getName(), discount, category, i + 1));
             } else if (i < 4) {
                 group2Stores.add(BackofficeHomeAutoRecommendResponseDTO.AutoStoreDTO.of(
-                        store.getId(),
-                        store.getName(),
-                        discount,
-                        category,
-                        i - 1
-                ));
+                        store.getId(), store.getName(), discount, category, i - 1));
             }
         }
 
         List<BackofficeHomeAutoRecommendResponseDTO.AutoGroupDTO> groups = List.of(
                 BackofficeHomeAutoRecommendResponseDTO.AutoGroupDTO.of(1, "추천 제휴 1", group1Stores),
-                BackofficeHomeAutoRecommendResponseDTO.AutoGroupDTO.of(2, "추천 제휴 2", group2Stores)
-        );
+                BackofficeHomeAutoRecommendResponseDTO.AutoGroupDTO.of(2, "추천 제휴 2", group2Stores));
 
         return BackofficeHomeAutoRecommendResponseDTO.of(DEFAULT_TITLE, featuredDTO, groups);
     }
 
-    private BackofficeHomeCurationResponseDTO mapToBackofficeResponseDTO(HomeCuration curation, List<HomeCurationItem> items) {
-        Map<Long, String> discountByStoreId = resolveStoreDiscountDescriptions(
-                collectStoreIdsWithoutCustomDiscount(curation, items));
+    private BackofficeHomeCurationResponseDTO mapToBackofficeResponseDTO(
+            HomeCuration curation, List<HomeCurationItem> items) {
+        Map<Long, String> discountByStoreId =
+                resolveStoreDiscountDescriptions(collectStoreIdsWithoutCustomDiscount(curation, items));
 
         BackofficeHomeCurationResponseDTO.FeaturedDTO featuredDTO = null;
         if (curation.getFeaturedStore() != null) {
@@ -225,17 +218,18 @@ public class BackofficeHomeCurationServiceImpl implements BackofficeHomeCuration
                     fs.getId(),
                     fs.getName(),
                     discount,
-                    fs.getStoreCategory() != null ? fs.getStoreCategory().name() : null
-            );
+                    fs.getStoreCategory() != null ? fs.getStoreCategory().name() : null);
         }
 
-        Map<Integer, List<HomeCurationItem>> itemsByGroup = items.stream()
-                .collect(Collectors.groupingBy(HomeCurationItem::getGroupIndex));
+        Map<Integer, List<HomeCurationItem>> itemsByGroup =
+                items.stream().collect(Collectors.groupingBy(HomeCurationItem::getGroupIndex));
 
         List<BackofficeHomeCurationResponseDTO.GroupDTO> groupDTOList = new ArrayList<>();
         for (int groupIdx = 1; groupIdx <= 2; groupIdx++) {
             List<HomeCurationItem> groupItems = itemsByGroup.getOrDefault(groupIdx, List.of());
-            String groupTitle = groupItems.isEmpty() ? "추천 제휴 " + groupIdx : groupItems.get(0).getGroupTitle();
+            String groupTitle = groupItems.isEmpty()
+                    ? "추천 제휴 " + groupIdx
+                    : groupItems.get(0).getGroupTitle();
 
             List<BackofficeHomeCurationResponseDTO.StoreItemDTO> storeList = groupItems.stream()
                     .map(item -> {
@@ -248,21 +242,17 @@ public class BackofficeHomeCurationServiceImpl implements BackofficeHomeCuration
                                 s.getId(),
                                 s.getName(),
                                 discount,
-                                s.getStoreCategory() != null ? s.getStoreCategory().name() : null,
-                                item.getSortOrder()
-                        );
+                                s.getStoreCategory() != null
+                                        ? s.getStoreCategory().name()
+                                        : null,
+                                item.getSortOrder());
                     })
                     .toList();
 
             groupDTOList.add(BackofficeHomeCurationResponseDTO.GroupDTO.of(groupIdx, groupTitle, storeList));
         }
 
-        return BackofficeHomeCurationResponseDTO.of(
-                curation.getId(),
-                curation.getTitle(),
-                featuredDTO,
-                groupDTOList
-        );
+        return BackofficeHomeCurationResponseDTO.of(curation.getId(), curation.getTitle(), featuredDTO, groupDTOList);
     }
 
     private Set<Long> collectStoreIdsWithoutCustomDiscount(HomeCuration curation, List<HomeCurationItem> items) {
@@ -291,14 +281,15 @@ public class BackofficeHomeCurationServiceImpl implements BackofficeHomeCuration
                 .collect(Collectors.toMap(
                         content -> content.getPaper().getStore().getId(),
                         Function.identity(),
-                        (first, ignored) -> first
-                ));
+                        (first, ignored) -> first));
         Map<Long, String> descriptions = new HashMap<>();
         for (Long storeId : storeIds) {
             PaperContent content = contentByStoreId.get(storeId);
-            descriptions.put(storeId, content != null
-                    ? PaperContentResponseDTO.toContentResponse(content).paperContent()
-                    : DEFAULT_DISCOUNT_DESCRIPTION);
+            descriptions.put(
+                    storeId,
+                    content != null
+                            ? PaperContentResponseDTO.toContentResponse(content).paperContent()
+                            : DEFAULT_DISCOUNT_DESCRIPTION);
         }
         return descriptions;
     }

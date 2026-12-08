@@ -1,5 +1,14 @@
 package com.assu.server.domain.certification.config;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
 import com.assu.server.domain.chat.repository.ChatRepository;
@@ -9,6 +18,7 @@ import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import com.assu.server.global.util.PrincipalDetails;
 import io.jsonwebtoken.Claims;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,17 +33,6 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class StompAuthChannelInterceptorTest {
@@ -63,8 +62,8 @@ class StompAuthChannelInterceptorTest {
 
         // when & then
         assertThatThrownBy(() -> interceptor.preSend(message, channel))
-                .isInstanceOf(CustomAuthException.class)
-                .extracting(ex -> ((CustomAuthException) ex).getCode())
+                .isInstanceOf(GeneralException.class)
+                .extracting(ex -> ((GeneralException) ex).getCode())
                 .isEqualTo(ErrorStatus.JWT_TOKEN_NOT_RECEIVED);
     }
 
@@ -75,12 +74,13 @@ class StompAuthChannelInterceptorTest {
         when(jwtUtil.getTokenFromHeader(BEARER)).thenReturn(TOKEN);
         when(jwtUtil.validateToken(TOKEN)).thenReturn(claims);
         doThrow(new CustomAuthException(ErrorStatus.JWT_ACCESS_TOKEN_REVOKED))
-                .when(jwtUtil).assertNotRevoked(claims);
+                .when(jwtUtil)
+                .assertNotRevoked(claims);
 
         // when & then
         assertThatThrownBy(() -> interceptor.preSend(connectMessage(BEARER), channel))
-                .isInstanceOf(CustomAuthException.class)
-                .extracting(ex -> ((CustomAuthException) ex).getCode())
+                .isInstanceOf(GeneralException.class)
+                .extracting(ex -> ((GeneralException) ex).getCode())
                 .isEqualTo(ErrorStatus.JWT_ACCESS_TOKEN_REVOKED);
         verify(jwtUtil, never()).getAuthentication(TOKEN);
     }
@@ -182,8 +182,18 @@ class StompAuthChannelInterceptorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/sub/chat/*", "/sub/**", "/sub/chat/list/*", "/sub/chat/7/extra", "/sub/other/7",
-            "/queue/chat/7", "/certification/chat/7", "/certification/progress/*", "/user/queue/other"})
+    @ValueSource(
+            strings = {
+                "/sub/chat/*",
+                "/sub/**",
+                "/sub/chat/list/*",
+                "/sub/chat/7/extra",
+                "/sub/other/7",
+                "/queue/chat/7",
+                "/certification/chat/7",
+                "/certification/progress/*",
+                "/user/queue/other"
+            })
     void preSend_whenSubscribesToPatternOrUnknownDestination_thenRejects(String destination) {
         // given
         Message<byte[]> message = subscribeMessage(destination, authenticationOf(UserRole.STUDENT));
@@ -200,8 +210,8 @@ class StompAuthChannelInterceptorTest {
 
         // when & then
         assertThatThrownBy(() -> interceptor.preSend(message, channel))
-                .isInstanceOf(CustomAuthException.class)
-                .extracting(ex -> ((CustomAuthException) ex).getCode())
+                .isInstanceOf(GeneralException.class)
+                .extracting(ex -> ((GeneralException) ex).getCode())
                 .isEqualTo(ErrorStatus._UNAUTHORIZED);
         verifyNoInteractions(chatRepository);
     }

@@ -11,13 +11,10 @@ public record StudentTokenAuthPayloadDTO(
         @NotNull(message = "sToken은 필수입니다.")
         @JsonProperty(value = "sToken")
         String sToken,
-        
+
         @Schema(description = "유세인트 sIdno", example = "20211438")
         @NotNull(message = "sIdno는 필수입니다.")
         @JsonProperty(value = "sIdno")
         String sIdno,
-        
-        @Schema(description = "대학교", example = "SSU")
-        University university
-) {
-}
+
+        @Schema(description = "대학교", example = "SSU") University university) {}

@@ -1,5 +1,7 @@
 package com.assu.server.domain.student.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.common.entity.enums.Department;
 import com.assu.server.domain.common.entity.enums.University;
@@ -16,6 +18,7 @@ import com.assu.server.domain.student.entity.Student;
 import com.assu.server.domain.student.entity.UserPaper;
 import com.assu.server.support.CommonMockConfig;
 import jakarta.persistence.EntityManager;
+import java.util.List;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,10 +28,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @ActiveProfiles("test")
@@ -78,10 +77,8 @@ class StudentPartnershipQueryCountTest {
                         .isActivated(ActivationStatus.ACTIVE)
                         .build();
                 em.persist(paper);
-                PaperContent content = PaperContent.builder()
-                        .paper(paper)
-                        .benefit("혜택")
-                        .build();
+                PaperContent content =
+                        PaperContent.builder().paper(paper).benefit("혜택").build();
                 em.persist(content);
                 em.persist(UserPaper.builder()
                         .student(student)
@@ -96,15 +93,14 @@ class StudentPartnershipQueryCountTest {
     }
 
     @Test
-    void findWithProfilesById_loadsMemberAndProfilesInSingleQuery() {
+    void findById_loadsMemberWithoutProfileQueries() {
         // when
-        Member member = memberRepository.findWithProfilesById(studentId).orElseThrow();
+        Member member = memberRepository.findById(studentId).orElseThrow();
 
         // then
-        assertThat(executedQueries("findWithProfilesById")).isEqualTo(1);
-        em.clear();
-        assertThat(member.getStudentProfile().getName()).isEqualTo("학생");
-        assertThat(executedQueries("afterProfileAccess")).isEqualTo(1);
+        assertThat(executedQueries("findById")).isEqualTo(1);
+        assertThat(member.getRole()).isEqualTo(UserRole.STUDENT);
+        assertThat(executedQueries("afterMemberAccess")).isEqualTo(1);
     }
 
     @Test
@@ -128,11 +124,13 @@ class StudentPartnershipQueryCountTest {
     @Test
     void getUsablePartnership_whenNotAll_thenReturnsFirstTwoOfAll() {
         // given
-        List<StudentResponseDTO.UsablePartnershipDTO> all = studentService.getUsablePartnership(studentId, true, null, null);
+        List<StudentResponseDTO.UsablePartnershipDTO> all =
+                studentService.getUsablePartnership(studentId, true, null, null);
         em.clear();
 
         // when
-        List<StudentResponseDTO.UsablePartnershipDTO> preview = studentService.getUsablePartnership(studentId, false, null, null);
+        List<StudentResponseDTO.UsablePartnershipDTO> preview =
+                studentService.getUsablePartnership(studentId, false, null, null);
 
         // then
         assertThat(preview).usingRecursiveComparison().isEqualTo(all.subList(0, 2));
@@ -141,12 +139,17 @@ class StudentPartnershipQueryCountTest {
     @Test
     void getRecommendCarouselPartnership_returnsEachActiveStoreOnceWithLatestBenefit() {
         // when
-        List<StudentResponseDTO.RecommendCarouselDTO> result = studentService.getRecommendCarouselPartnership(studentId);
+        List<StudentResponseDTO.RecommendCarouselDTO> result =
+                studentService.getRecommendCarouselPartnership(studentId);
 
         // then
         assertThat(result).hasSize(PARTNER_COUNT);
-        assertThat(result).extracting(StudentResponseDTO.RecommendCarouselDTO::storeId).doesNotHaveDuplicates();
-        assertThat(result).extracting(StudentResponseDTO.RecommendCarouselDTO::benefit).containsOnly("혜택");
+        assertThat(result)
+                .extracting(StudentResponseDTO.RecommendCarouselDTO::storeId)
+                .doesNotHaveDuplicates();
+        assertThat(result)
+                .extracting(StudentResponseDTO.RecommendCarouselDTO::benefit)
+                .containsOnly("혜택");
     }
 
     private long executedQueries(String label) {

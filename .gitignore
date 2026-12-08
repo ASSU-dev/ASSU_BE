@@ -64,3 +64,9 @@ node_modules/
 
 /loadtest
 .claude/worktrees/
+
+### Redis ###
+*.rdb
+
+### oh-my-claudecode ###
+.omc/

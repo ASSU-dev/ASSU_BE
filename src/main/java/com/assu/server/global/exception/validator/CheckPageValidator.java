@@ -1,6 +1,5 @@
 package com.assu.server.global.exception.validator;
 
-
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.annotation.CheckPage;
 import jakarta.validation.ConstraintValidator;
@@ -23,10 +22,10 @@ public class CheckPageValidator implements ConstraintValidator<CheckPage, Intege
 
         if (!isValid) {
             context.disableDefaultConstraintViolation();
-            context.buildConstraintViolationWithTemplate(ErrorStatus.PAGE_UNDER_ONE.toString()).addConstraintViolation();
+            context.buildConstraintViolationWithTemplate(ErrorStatus.PAGE_UNDER_ONE.toString())
+                    .addConstraintViolation();
         }
 
         return isValid;
-
     }
 }

@@ -1,23 +1,17 @@
 package com.assu.server.domain.notification.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.notification.entity.Notification;
 import com.assu.server.domain.notification.entity.NotificationOutbox;
-import com.assu.server.domain.notification.entity.NotificationType;
+import com.assu.server.domain.notification.entity.enums.NotificationType;
 import com.assu.server.domain.notification.repository.NotificationOutboxRepository;
 import com.assu.server.domain.notification.repository.NotificationRepository;
 import com.assu.server.support.CommonMockConfig;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.support.TransactionTemplate;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,8 +20,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -62,23 +61,29 @@ class OutboxMultiInstanceTest {
 
     @Test
     void claimForRetry_whenTwoPodsRaceOnSameOutbox_thenExactlyOneRepublishes() throws Exception {
-        Long outboxId = saveOutbox(NotificationOutbox.Status.PENDING, 0, LocalDateTime.now().minusSeconds(1));
+        Long outboxId = saveOutbox(
+                NotificationOutbox.Status.PENDING, 0, LocalDateTime.now().minusSeconds(1));
 
-        List<Boolean> results = raceOnPods(() -> outboxStatusService.claimForRetry(outboxId).isPresent());
+        List<Boolean> results =
+                raceOnPods(() -> outboxStatusService.claimForRetry(outboxId).isPresent());
 
         assertThat(results).containsExactlyInAnyOrder(true, false);
-        assertThat(outboxRepository.findById(outboxId).orElseThrow().getRetryCount()).isEqualTo(1);
+        assertThat(outboxRepository.findById(outboxId).orElseThrow().getRetryCount())
+                .isEqualTo(1);
     }
 
     @Test
     void claimForRetry_whenOtherPodClaimedWithStaleRetryCount_thenRejected() {
         // given: 두 파드가 retryCount=0을 읽고, 한 파드가 먼저 선점
-        Long outboxId = saveOutbox(NotificationOutbox.Status.PENDING, 0, LocalDateTime.now().minusSeconds(1));
+        Long outboxId = saveOutbox(
+                NotificationOutbox.Status.PENDING, 0, LocalDateTime.now().minusSeconds(1));
         LocalDateTime now = LocalDateTime.now();
-        int first = inTx(() -> outboxRepository.claimForRetry(outboxId, 0, now, now.minusSeconds(1), now.minusHours(1)));
+        int first =
+                inTx(() -> outboxRepository.claimForRetry(outboxId, 0, now, now.minusSeconds(1), now.minusHours(1)));
 
         // when: 다른 파드가 읽어둔 retryCount=0으로 선점 시도 (next_attempt_at 조건은 통과하도록 과거 시각)
-        int second = inTx(() -> outboxRepository.claimForRetry(outboxId, 0, LocalDateTime.now(), now.minusSeconds(1), now.minusHours(1)));
+        int second = inTx(() -> outboxRepository.claimForRetry(
+                outboxId, 0, LocalDateTime.now(), now.minusSeconds(1), now.minusHours(1)));
 
         // then
         assertThat(first).isEqualTo(1);
@@ -119,10 +124,13 @@ class OutboxMultiInstanceTest {
 
     @Test
     void findRetryTargetIds_whenDispatchedMessageNeverConsumed_thenRetriedAfterTimeout() {
-        Long stuck = saveOutbox(NotificationOutbox.Status.DISPATCHED, 0, LocalDateTime.now().minusSeconds(1));
-        Long inFlight = saveOutbox(NotificationOutbox.Status.DISPATCHED, 0, LocalDateTime.now().plusMinutes(5));
+        Long stuck = saveOutbox(
+                NotificationOutbox.Status.DISPATCHED, 0, LocalDateTime.now().minusSeconds(1));
+        Long inFlight = saveOutbox(
+                NotificationOutbox.Status.DISPATCHED, 0, LocalDateTime.now().plusMinutes(5));
         Long legacy = saveOutbox(NotificationOutbox.Status.DISPATCHED, 0, null);
-        Long staleSinceLongAgo = saveOutbox(NotificationOutbox.Status.DISPATCHED, 0, LocalDateTime.now().minusDays(3));
+        Long staleSinceLongAgo = saveOutbox(
+                NotificationOutbox.Status.DISPATCHED, 0, LocalDateTime.now().minusDays(3));
 
         List<Long> targets = outboxStatusService.findRetryTargetIds(100);
 
@@ -147,7 +155,8 @@ class OutboxMultiInstanceTest {
 
     @Test
     void claimForRetry_whenDispatchedExhaustedRetries_thenGivesUp() {
-        Long outboxId = saveOutbox(NotificationOutbox.Status.DISPATCHED, 3, LocalDateTime.now().minusSeconds(1));
+        Long outboxId = saveOutbox(
+                NotificationOutbox.Status.DISPATCHED, 3, LocalDateTime.now().minusSeconds(1));
 
         assertThat(outboxStatusService.claimForRetry(outboxId)).isEmpty();
 
@@ -202,11 +211,13 @@ class OutboxMultiInstanceTest {
                 .messagePreview("body")
                 .deeplink("/chat/rooms/1")
                 .build());
-        return outboxRepository.save(NotificationOutbox.builder()
-                .notification(notification)
-                .status(status)
-                .retryCount(retryCount)
-                .nextAttemptAt(nextAttemptAt)
-                .build()).getId();
+        return outboxRepository
+                .save(NotificationOutbox.builder()
+                        .notification(notification)
+                        .status(status)
+                        .retryCount(retryCount)
+                        .nextAttemptAt(nextAttemptAt)
+                        .build())
+                .getId();
     }
 }

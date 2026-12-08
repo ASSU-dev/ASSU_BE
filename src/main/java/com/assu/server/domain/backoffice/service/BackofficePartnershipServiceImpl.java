@@ -1,24 +1,21 @@
 package com.assu.server.domain.backoffice.service;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.partnership.dto.WritePartnershipResponseDTO;
 import com.assu.server.domain.partnership.entity.Paper;
 import com.assu.server.domain.partnership.entity.PaperContent;
 import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
-
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -30,14 +27,16 @@ public class BackofficePartnershipServiceImpl implements BackofficePartnershipSe
 
     @Override
     public Page<WritePartnershipResponseDTO> getPartnershipsByAdmin(Long adminId, Pageable pageable) {
-        Page<Paper> paperPage = paperRepository.findWithStoreByAdminIdAndStatus(adminId, ActivationStatus.ACTIVE, pageable);
+        Page<Paper> paperPage =
+                paperRepository.findWithStoreByAdminIdAndStatus(adminId, ActivationStatus.ACTIVE, pageable);
         List<WritePartnershipResponseDTO> dtos = buildPartnershipDTOs(paperPage.getContent());
         return new PageImpl<>(dtos, pageable, paperPage.getTotalElements());
     }
 
     @Override
     public Page<WritePartnershipResponseDTO> getPartnershipsByStore(Long storeId, Pageable pageable) {
-        Page<Paper> paperPage = paperRepository.findWithAdminByStoreIdAndStatus(storeId, ActivationStatus.ACTIVE, pageable);
+        Page<Paper> paperPage =
+                paperRepository.findWithAdminByStoreIdAndStatus(storeId, ActivationStatus.ACTIVE, pageable);
         List<WritePartnershipResponseDTO> dtos = buildPartnershipDTOs(paperPage.getContent());
         return new PageImpl<>(dtos, pageable, paperPage.getTotalElements());
     }
@@ -53,7 +52,9 @@ public class BackofficePartnershipServiceImpl implements BackofficePartnershipSe
         if (papers == null || papers.isEmpty()) return List.of();
 
         List<Long> paperIds = papers.stream().map(Paper::getId).toList();
-        List<PaperContent> allContents = paperContentRepository.findAllByPaperIdIn(paperIds, Pageable.unpaged()).getContent();
+        List<PaperContent> allContents = paperContentRepository
+                .findAllByPaperIdIn(paperIds, Pageable.unpaged())
+                .getContent();
 
         Map<Long, List<PaperContent>> byPaperId = allContents.stream()
                 .collect(Collectors.groupingBy(pc -> pc.getPaper().getId()));

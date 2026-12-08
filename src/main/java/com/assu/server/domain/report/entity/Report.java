@@ -25,9 +25,10 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_report_reporter_target",
-                columnNames = {"reporter_id", "target_type", "target_id"}),
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_report_reporter_target",
+                        columnNames = {"reporter_id", "target_type", "target_id"}),
         indexes = @Index(name = "idx_report_target", columnList = "target_type, target_id"))
 @Getter
 @NoArgsConstructor

@@ -3,13 +3,13 @@ package com.assu.server.domain.chat.repository;
 import com.assu.server.domain.chat.dto.ChatRoomListResultDTO;
 import com.assu.server.domain.chat.entity.ChattingRoom;
 import jakarta.persistence.LockModeType;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface ChatRepository extends JpaRepository<ChattingRoom, Long> {
     @Query("""
@@ -78,9 +78,7 @@ public interface ChatRepository extends JpaRepository<ChattingRoom, Long> {
         WHERE c.admin.id = :adminId AND c.partner.id = :partnerId
     """)
     ChattingRoom findChattingRoomByAdminIdAndPartnerId(
-            @Param("adminId") Long adminId,
-            @Param("partnerId")Long partnerId
-    );
+            @Param("adminId") Long adminId, @Param("partnerId") Long partnerId);
 
     @Query("""
         SELECT COUNT(c) > 0
@@ -91,8 +89,13 @@ public interface ChatRepository extends JpaRepository<ChattingRoom, Long> {
     """)
     boolean existsByIdAndParticipantId(@Param("roomId") Long roomId, @Param("memberId") Long memberId);
 
-    boolean existsByAdmin_Id(Long adminId);
-    boolean existsByPartner_Id(Long partnerId);
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM ChattingRoom r WHERE r.admin.id = :adminId")
+    void deleteAllByAdminId(@Param("adminId") Long adminId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM ChattingRoom r WHERE r.partner.id = :partnerId")
+    void deleteAllByPartnerId(@Param("partnerId") Long partnerId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM ChattingRoom c WHERE c.id = :roomId")

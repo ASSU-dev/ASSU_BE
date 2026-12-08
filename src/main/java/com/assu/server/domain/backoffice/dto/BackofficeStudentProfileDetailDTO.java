@@ -5,7 +5,6 @@ import com.assu.server.domain.common.entity.enums.EnrollmentStatus;
 import com.assu.server.domain.common.entity.enums.Major;
 import com.assu.server.domain.common.entity.enums.ReportedStatus;
 import com.assu.server.domain.common.entity.enums.University;
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.student.entity.Student;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -19,15 +18,11 @@ public record BackofficeStudentProfileDetailDTO(
         @Schema(description = "재학 상태") EnrollmentStatus enrollmentStatus,
         @Schema(description = "학년/학기") String yearSemester,
         @Schema(description = "신고 상태") ReportedStatus reportedStatus,
-        @Schema(description = "스탬프") Integer stamp
-) {
-    public static BackofficeStudentProfileDetailDTO from(Member member) {
-        Student student = member.getStudentProfile();
+        @Schema(description = "스탬프") Integer stamp) {
+    public static BackofficeStudentProfileDetailDTO from(Student student, String studentNumber) {
         if (student == null) {
             return null;
         }
-
-        String studentNumber = member.getSsuAuth() != null ? member.getSsuAuth().getStudentNumber() : null;
 
         return new BackofficeStudentProfileDetailDTO(
                 student.getName(),
@@ -38,7 +33,6 @@ public record BackofficeStudentProfileDetailDTO(
                 student.getEnrollmentStatus(),
                 student.getYearSemester(),
                 student.getStatus(),
-                student.getStamp()
-        );
+                student.getStamp());
     }
 }

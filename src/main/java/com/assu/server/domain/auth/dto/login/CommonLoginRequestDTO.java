@@ -12,10 +12,8 @@ public record CommonLoginRequestDTO(
         @Email(message = "올바른 이메일 형식이 아닙니다.")
         @Size(max = 255, message = "이메일은 255자를 넘을 수 없습니다.")
         String email,
-        
+
         @Schema(description = "로그인 비밀번호(평문)", example = "P@ssw0rd!")
         @NotBlank(message = "비밀번호는 필수입니다.")
         @Size(min = 8, max = 64, message = "비밀번호는 8~64자여야 합니다.")
-        String password
-) {
-}
+        String password) {}

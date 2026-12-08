@@ -1,7 +1,10 @@
 package com.assu.server.global.logging;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Arrays;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,10 +16,6 @@ import org.springframework.boot.logging.LoggingSystem;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mock.env.MockEnvironment;
-
-import java.util.Arrays;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(OutputCaptureExtension.class)
 class StructuredLoggingConfigTest {
@@ -63,7 +62,8 @@ class StructuredLoggingConfigTest {
         // given
         initializeLogging("dev");
         Logger logger = LoggerFactory.getLogger("com.assu.server.LoggingTest");
-        IllegalStateException exception = new IllegalStateException("wrapper", new IllegalArgumentException("root-cause"));
+        IllegalStateException exception =
+                new IllegalStateException("wrapper", new IllegalArgumentException("root-cause"));
 
         // when
         logger.error("unexpected {}", MARKER, exception);

@@ -1,14 +1,17 @@
 package com.assu.server.domain.auth.service;
 
 import com.assu.server.domain.admin.repository.AdminRepository;
+import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.util.LogMaskUtil;
 import com.assu.server.global.util.RandomNumberUtil;
-import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.infra.aligo.client.AligoSmsClient;
 import com.assu.server.infra.aligo.dto.AligoSendResponse;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,10 +19,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Duration;
-import java.util.List;
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -112,7 +111,9 @@ public class PhoneAuthServiceImpl implements PhoneAuthService {
 
         String authNumber = RandomNumberUtil.generateSixDigit();
         String reservationId = UUID.randomUUID().toString();
-        String reservation = redisTemplate.execute(RESERVE_SEND_SCRIPT, sendKeys(phoneNumber),
+        String reservation = redisTemplate.execute(
+                RESERVE_SEND_SCRIPT,
+                sendKeys(phoneNumber),
                 String.valueOf(MAX_SENDS_PER_WINDOW),
                 String.valueOf(SEND_COOLDOWN.toSeconds()),
                 String.valueOf(SEND_COUNT_WINDOW.toSeconds()),
@@ -140,18 +141,26 @@ public class PhoneAuthServiceImpl implements PhoneAuthService {
 
         if (!"1".equals(response.getResult_code())) {
             releaseFailedSend(phoneNumber, authNumber, reservationId, windowId);
-            throw new CustomAuthException(ErrorStatus.FAILED_TO_SEND_SMS);
+            throw new CustomAuthException(
+                    ErrorStatus.FAILED_TO_SEND_SMS, "Aligo 발송 실패 result_code=" + response.getResult_code());
         }
     }
 
     private List<String> sendKeys(String phoneNumber) {
-        return List.of(SEND_COUNT_KEY_PREFIX + phoneNumber, SEND_COOLDOWN_KEY_PREFIX + phoneNumber,
-                phoneNumber, VERIFY_FAILURE_KEY_PREFIX + phoneNumber, SEND_WINDOW_KEY_PREFIX + phoneNumber);
+        return List.of(
+                SEND_COUNT_KEY_PREFIX + phoneNumber,
+                SEND_COOLDOWN_KEY_PREFIX + phoneNumber,
+                phoneNumber,
+                VERIFY_FAILURE_KEY_PREFIX + phoneNumber,
+                SEND_WINDOW_KEY_PREFIX + phoneNumber);
     }
 
     private List<String> releaseKeys(String phoneNumber) {
-        return List.of(SEND_COUNT_KEY_PREFIX + phoneNumber, SEND_COOLDOWN_KEY_PREFIX + phoneNumber,
-                phoneNumber, SEND_WINDOW_KEY_PREFIX + phoneNumber);
+        return List.of(
+                SEND_COUNT_KEY_PREFIX + phoneNumber,
+                SEND_COOLDOWN_KEY_PREFIX + phoneNumber,
+                phoneNumber,
+                SEND_WINDOW_KEY_PREFIX + phoneNumber);
     }
 
     private void rejectSend(String reason, ErrorStatus errorStatus) {
@@ -175,7 +184,8 @@ public class PhoneAuthServiceImpl implements PhoneAuthService {
             return;
         }
 
-        String result = redisTemplate.execute(VERIFY_SCRIPT,
+        String result = redisTemplate.execute(
+                VERIFY_SCRIPT,
                 List.of(phoneNumber, VERIFY_FAILURE_KEY_PREFIX + phoneNumber, VERIFIED_KEY_PREFIX + phoneNumber),
                 authNumber,
                 String.valueOf(MAX_VERIFY_FAILURES),
@@ -186,7 +196,9 @@ public class PhoneAuthServiceImpl implements PhoneAuthService {
             return;
         }
         if ("EXHAUSTED".equals(result)) {
-            meterRegistry.counter("auth.phone.blocked", "reason", "verify-attempts").increment();
+            meterRegistry
+                    .counter("auth.phone.blocked", "reason", "verify-attempts")
+                    .increment();
             throw new CustomAuthException(ErrorStatus.PHONE_AUTH_ATTEMPTS_EXCEEDED);
         }
         throw new CustomAuthException(ErrorStatus.NOT_VERIFIED_PHONE_NUMBER);

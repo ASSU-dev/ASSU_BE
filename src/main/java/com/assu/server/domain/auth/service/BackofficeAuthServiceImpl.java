@@ -1,26 +1,25 @@
 package com.assu.server.domain.auth.service;
 
+import com.assu.server.domain.auth.dto.backoffice.BackofficeLoginResponseDTO;
+import com.assu.server.domain.auth.dto.common.TokensDTO;
 import com.assu.server.domain.auth.dto.login.CommonLoginRequestDTO;
 import com.assu.server.domain.auth.dto.login.RefreshResponseDTO;
-import com.assu.server.domain.auth.dto.common.TokensDTO;
 import com.assu.server.domain.auth.entity.enums.AuthRealm;
 import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.security.adapter.RealmAuthAdapter;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
 import com.assu.server.domain.auth.security.token.LoginUsernamePasswordAuthenticationToken;
-import com.assu.server.domain.auth.dto.backoffice.BackofficeLoginResponseDTO;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -31,18 +30,14 @@ public class BackofficeAuthServiceImpl implements BackofficeAuthService {
     private final JwtUtil jwtUtil;
     private final LoginAttemptLimiter loginAttemptLimiter;
     private final List<RealmAuthAdapter> realmAuthAdapters;
+    private final UserBasicInfoReader userBasicInfoReader;
 
     @Override
     public BackofficeLoginResponseDTO login(CommonLoginRequestDTO request) {
         loginAttemptLimiter.checkAttempt(request.email());
 
         Authentication authentication = authenticationManager.authenticate(
-                new LoginUsernamePasswordAuthenticationToken(
-                        AuthRealm.COMMON,
-                        request.email(),
-                        request.password()
-                )
-        );
+                new LoginUsernamePasswordAuthenticationToken(AuthRealm.COMMON, request.email(), request.password()));
 
         RealmAuthAdapter adapter = pickAdapter(AuthRealm.COMMON);
         Member member = adapter.loadMember(authentication.getName());
@@ -54,13 +49,9 @@ public class BackofficeAuthServiceImpl implements BackofficeAuthService {
         loginAttemptLimiter.reset(request.email());
 
         TokensDTO tokens = jwtUtil.issueBackofficeTokens(
-                member.getId(),
-                authentication.getName(),
-                member.getRole(),
-                adapter.authRealmValue()
-        );
+                member.getId(), authentication.getName(), member.getRole(), adapter.authRealmValue());
 
-        return BackofficeLoginResponseDTO.from(member, tokens);
+        return BackofficeLoginResponseDTO.from(member, tokens, userBasicInfoReader.read(member));
     }
 
     @Override
@@ -72,7 +63,9 @@ public class BackofficeAuthServiceImpl implements BackofficeAuthService {
         }
 
         TokensDTO rotated = jwtUtil.rotateRefreshToken(refreshToken);
-        Long memberId = ((Number) jwtUtil.validateTokenOnlySignature(rotated.accessToken()).get("userId")).longValue();
+        Long memberId = ((Number) jwtUtil.validateTokenOnlySignature(rotated.accessToken())
+                        .get("userId"))
+                .longValue();
         return RefreshResponseDTO.from(memberId, rotated);
     }
 

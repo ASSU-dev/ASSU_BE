@@ -3,17 +3,16 @@ package com.assu.server.global.util;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
-
-import java.util.UUID;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Component
@@ -29,19 +28,20 @@ public class WebSocketBroadcaster implements MessageListener {
     private final String instanceId = UUID.randomUUID().toString();
     // Redis가 멈춰도 요청 스레드가 묶이지 않도록 발행은 전용 스레드 하나에서만 처리하고, 밀리면 버린다.
     private final ThreadPoolExecutor publishExecutor = new ThreadPoolExecutor(
-            1, 1, 0, TimeUnit.MILLISECONDS,
+            1,
+            1,
+            0,
+            TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(1000),
             r -> {
                 Thread t = new Thread(r, "ws-broadcast-publish");
                 t.setDaemon(true);
                 return t;
             },
-            new ThreadPoolExecutor.DiscardPolicy()
-    );
+            new ThreadPoolExecutor.DiscardPolicy());
 
-    public WebSocketBroadcaster(SimpMessagingTemplate messagingTemplate,
-                                StringRedisTemplate redisTemplate,
-                                ObjectMapper objectMapper) {
+    public WebSocketBroadcaster(
+            SimpMessagingTemplate messagingTemplate, StringRedisTemplate redisTemplate, ObjectMapper objectMapper) {
         this.messagingTemplate = messagingTemplate;
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;

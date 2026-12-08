@@ -3,6 +3,7 @@ plugins {
 	id 'org.springframework.boot' version '3.5.16'
 	id 'io.spring.dependency-management' version '1.1.7'
 	id 'org.hibernate.orm' version '6.6.58.Final'
+	id 'com.diffplug.spotless' version '8.12.0'
     id 'org.jetbrains.kotlin.jvm'
 }
 
@@ -83,7 +84,7 @@ dependencies {
 	implementation 'com.google.code.gson:gson:2.15.0'
 
 	// S3
-	implementation platform('software.amazon.awssdk:bom:2.59.10')
+	implementation platform('software.amazon.awssdk:bom:2.59.16')
 	implementation 'software.amazon.awssdk:s3'
 	implementation 'software.amazon.awssdk:cloudfront'
 
@@ -101,14 +102,24 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
 
 	// maria db
-	implementation 'org.mariadb.jdbc:mariadb-java-client:3.4.5'
+	implementation 'org.mariadb.jdbc:mariadb-java-client:4.0.0'
+
+	// flyway (DB schema migration)
+	implementation 'org.flywaydb:flyway-core'
+	implementation 'org.flywaydb:flyway-mysql'
 
 	// spring test
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testImplementation 'org.testcontainers:junit-jupiter'
+	testImplementation 'org.testcontainers:mariadb'
 
 	// junit
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+	// architecture test
+	testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
+	testImplementation 'org.springframework.modulith:spring-modulith-core'
+	testImplementation 'org.springframework.modulith:spring-modulith-docs'
 
 	// h2 db (test)
 	runtimeOnly 'com.h2database:h2'
@@ -123,7 +134,7 @@ dependencies {
 	implementation("org.locationtech.jts:jts-core:1.20.0")
 
 	// fcm
-	implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+	implementation 'com.squareup.okhttp3:okhttp:5.5.1'
 	//implementation 'com.fasterxml.jackson.core:jackson-databind'
 	implementation 'com.google.auth:google-auth-library-oauth2-http:1.58.0'
 	implementation('com.google.firebase:firebase-admin:9.12.0') {
@@ -139,7 +150,7 @@ dependencies {
 	implementation 'io.micrometer:micrometer-registry-prometheus'
 
 	// structured logging (dev/prod JSON)
-	implementation 'net.logstash.logback:logstash-logback-encoder:8.1'
+	implementation 'net.logstash.logback:logstash-logback-encoder:9.0'
 
 	// tracing (OTLP → Alloy → Grafana Cloud Tempo)
 	implementation 'io.micrometer:micrometer-tracing-bridge-otel'
@@ -147,21 +158,33 @@ dependencies {
 	implementation 'net.ttddyy.observation:datasource-micrometer-spring-boot:1.5.1'
 
 	// scheduler lock
-	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.11.0'
-	implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.11.0'
+	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.12.0'
+	implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.12.0'
 
 	//redirect
 	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
 }
 
+dependencyManagement {
+	imports {
+		mavenBom 'org.springframework.modulith:spring-modulith-bom:1.4.14'
+	}
+}
+
 tasks.named('test') {
 	useJUnitPlatform()
+	systemProperties System.getProperties().findAll { it.key.toString().startsWith('archunit.') }
 }
 
 tasks.register('copyPrivateConfig', Copy) {
-	from './config/local'
-	from './config/dev'
-	from './config/prod'
+	def configProfile = project.findProperty('configProfile')
+	if (configProfile) {
+		from "./config/${configProfile}"
+	} else {
+		from './config/local'
+		from './config/dev'
+		from './config/prod'
+	}
 
 	into 'src/main/resources'
 
@@ -171,4 +194,13 @@ tasks.register('copyPrivateConfig', Copy) {
 
 tasks.named('processResources') {
 	dependsOn 'copyPrivateConfig'
+}
+
+spotless {
+	java {
+		target 'src/*/java/**/*.java'
+		palantirJavaFormat('2.103.0')
+		removeUnusedImports()
+		forbidWildcardImports()
+	}
 }

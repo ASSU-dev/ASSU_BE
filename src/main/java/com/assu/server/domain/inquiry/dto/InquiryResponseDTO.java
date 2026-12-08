@@ -1,12 +1,11 @@
 package com.assu.server.domain.inquiry.dto;
+
 import com.assu.server.domain.inquiry.entity.Inquiry;
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
 
 public record InquiryResponseDTO(
-        @Schema(description = "문의 ID", example = "12")
-        Long id,
+        @Schema(description = "문의 ID", example = "12") Long id,
 
         @Schema(description = "문의 제목", example = "상호명 변경 요청드립니다.")
         String title,
@@ -24,8 +23,7 @@ public record InquiryResponseDTO(
         String answer,
 
         @Schema(description = "문의 생성 일시", example = "2026-01-20T14:30:00")
-        LocalDateTime createdAt
-) {
+        LocalDateTime createdAt) {
     public static InquiryResponseDTO from(Inquiry inquiry) {
         return new InquiryResponseDTO(
                 inquiry.getId(),
@@ -34,7 +32,6 @@ public record InquiryResponseDTO(
                 inquiry.getEmail(),
                 inquiry.getStatus().name(),
                 inquiry.getAnswer(),
-                inquiry.getCreatedAt()
-        );
+                inquiry.getCreatedAt());
     }
 }

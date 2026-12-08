@@ -1,6 +1,19 @@
 package com.assu.server.global.config;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.assu.server.support.CommonMockConfig;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.sql.DataSource;
 import net.javacrumbs.shedlock.core.DefaultLockingTaskExecutor;
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor;
@@ -12,20 +25,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-
-import javax.sql.DataSource;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -56,10 +55,12 @@ class SchedulerLockMultiInstanceTest {
             for (LockingTaskExecutor pod : pods) {
                 futures.add(threads.submit(() -> {
                     start.await();
-                    pod.executeWithLock((Runnable) () -> {
-                        executions.incrementAndGet();
-                        sleep(300);
-                    }, lockConfiguration());
+                    pod.executeWithLock(
+                            (Runnable) () -> {
+                                executions.incrementAndGet();
+                                sleep(300);
+                            },
+                            lockConfiguration());
                     return null;
                 }));
             }
@@ -91,8 +92,8 @@ class SchedulerLockMultiInstanceTest {
     }
 
     private LockingTaskExecutor newPod() {
-        return new DefaultLockingTaskExecutor(new JdbcTemplateLockProvider(
-                JdbcTemplateLockProvider.Configuration.builder()
+        return new DefaultLockingTaskExecutor(
+                new JdbcTemplateLockProvider(JdbcTemplateLockProvider.Configuration.builder()
                         .withJdbcTemplate(new JdbcTemplate(dataSource))
                         .usingDbTime()
                         .build()));

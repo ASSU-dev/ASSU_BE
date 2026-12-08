@@ -1,13 +1,23 @@
 package com.assu.server.domain.inquiry.entity;
 
 import com.assu.server.domain.common.entity.BaseEntity;
-import com.assu.server.domain.inquiry.dto.InquiryCreateRequestDTO;
 import com.assu.server.domain.member.entity.Member;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.validation.constraints.NotNull;
-import lombok.*;
-
 import java.time.LocalDateTime;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Getter
@@ -46,9 +56,16 @@ public class Inquiry extends BaseEntity {
 
     private LocalDateTime answeredAt;
 
-    public enum Status { WAITING, ANSWERED }
-    
-    public enum StatusFilter { WAITING, ANSWERED, ALL }
+    public enum Status {
+        WAITING,
+        ANSWERED
+    }
+
+    public enum StatusFilter {
+        WAITING,
+        ANSWERED,
+        ALL
+    }
 
     public void answer(String answerText) {
         this.answer = answerText;
@@ -56,12 +73,12 @@ public class Inquiry extends BaseEntity {
         this.answeredAt = LocalDateTime.now();
     }
 
-    public static Inquiry create(Member member, InquiryCreateRequestDTO inquiryCreateRequestDTO) {
+    public static Inquiry create(Member member, String title, String content, String email) {
         return Inquiry.builder()
                 .member(member)
-                .title(inquiryCreateRequestDTO.title())
-                .content(inquiryCreateRequestDTO.content())
-                .email(inquiryCreateRequestDTO.email())
+                .title(title)
+                .content(content)
+                .email(email)
                 .status(Status.WAITING)
                 .build();
     }

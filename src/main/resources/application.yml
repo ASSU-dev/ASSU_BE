@@ -24,11 +24,22 @@ spring:
 #    import:
 #      - optional:classpath:application-secret.yml
 #      - optional:file:/app/config/application-secret.yml
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # Flyway 도입 전부터 존재하던 DB(이력 테이블 없음)는 baseline-version 이하 마이그레이션을 건너뛴다. 값은 baseline 파일의 버전과 같아야 한다
+    baseline-on-migrate: true
+    baseline-version: "202612072316"
+    baseline-description: prod schema snapshot before flyway
+    validate-on-migrate: true
+    out-of-order: false
+    clean-disabled: true
+    fail-on-missing-locations: true
   jpa:
     # 요청이 끝날 때까지 DB 커넥션을 잡지 않도록 트랜잭션 밖 지연 로딩을 허용하지 않는다
     open-in-view: false
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     properties:
       hibernate:
         jdbc:
@@ -37,6 +48,8 @@ spring:
         default_batch_fetch_size: 100
         highlight_sql: false
         log_slow_query: 1000
+        session_factory:
+          statement_inspector: com.assu.server.global.config.ApiStatementInspector
         query:
           in_clause_parameter_padding: true
           fail_on_pagination_over_collection_fetch: true
@@ -51,6 +64,17 @@ spring:
         concurrency: 1
         max-concurrency: 4
         default-requeue-rejected: false
+
+assu:
+  recommendation:
+    # 프론트가 RECOMMENDATION 알림 유형을 처리할 수 있게 된 뒤에 환경별로 켠다
+    enabled: ${RECOMMENDATION_ENABLED:false}
+    # 학생 한 명이 하루에 받는 추천 알림 최대 건수
+    daily-limit: ${RECOMMENDATION_DAILY_LIMIT:1}
+    # 학생 한 명이 최근 7일 동안 받는 추천 알림 최대 건수. 회차마다 이 건수에 맞춰 일부 학생만 추첨해 보낸다
+    weekly-limit: ${RECOMMENDATION_WEEKLY_LIMIT:2}
+    # 최근 N일 안에 앱에 접속(로그인·토큰 갱신)한 학생에게만 발송
+    active-within-days: ${RECOMMENDATION_ACTIVE_WITHIN_DAYS:14}
 
 server:
   shutdown: graceful

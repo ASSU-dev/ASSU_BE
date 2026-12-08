@@ -1,21 +1,5 @@
 package com.assu.server.global.util;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.springframework.data.redis.connection.DefaultMessage;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
-
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -26,6 +10,21 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.redis.connection.DefaultMessage;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 class WebSocketBroadcasterMultiInstanceTest {
 
@@ -46,12 +45,14 @@ class WebSocketBroadcasterMultiInstanceTest {
     void setUp() {
         sharedRedis = mock(StringRedisTemplate.class);
         doAnswer(inv -> {
-            DefaultMessage message = new DefaultMessage(
-                    inv.<String>getArgument(0).getBytes(StandardCharsets.UTF_8),
-                    inv.<String>getArgument(1).getBytes(StandardCharsets.UTF_8));
-            subscribers.forEach(s -> s.onMessage(message, null));
-            return 1L;
-        }).when(sharedRedis).convertAndSend(eq(WebSocketBroadcaster.CHANNEL), anyString());
+                    DefaultMessage message = new DefaultMessage(
+                            inv.<String>getArgument(0).getBytes(StandardCharsets.UTF_8),
+                            inv.<String>getArgument(1).getBytes(StandardCharsets.UTF_8));
+                    subscribers.forEach(s -> s.onMessage(message, null));
+                    return 1L;
+                })
+                .when(sharedRedis)
+                .convertAndSend(eq(WebSocketBroadcaster.CHANNEL), anyString());
 
         podABroker = mock(SimpMessagingTemplate.class);
         podBBroker = mock(SimpMessagingTemplate.class);
@@ -93,7 +94,8 @@ class WebSocketBroadcasterMultiInstanceTest {
         podA.send("/certification/progress/7", new ChatPayload(7L, "progress", null, null));
 
         // then
-        verify(podABroker, times(1)).convertAndSend(eq("/certification/progress/7"), org.mockito.ArgumentMatchers.<Object>any());
+        verify(podABroker, times(1))
+                .convertAndSend(eq("/certification/progress/7"), org.mockito.ArgumentMatchers.<Object>any());
         verify(sharedRedis, timeout(2000)).convertAndSend(eq(WebSocketBroadcaster.CHANNEL), anyString());
         verify(podBBroker, never()).convertAndSend(anyString(), org.mockito.ArgumentMatchers.<Object>any());
     }
@@ -111,7 +113,9 @@ class WebSocketBroadcasterMultiInstanceTest {
         List<String> messages = relayed.getAllValues().stream()
                 .map(v -> objectMapper.convertValue(v, ChatPayload.class).message())
                 .toList();
-        assertThat(messages).containsExactlyElementsOf(
-                java.util.stream.IntStream.range(0, 50).mapToObj(i -> "m" + i).toList());
+        assertThat(messages)
+                .containsExactlyElementsOf(java.util.stream.IntStream.range(0, 50)
+                        .mapToObj(i -> "m" + i)
+                        .toList());
     }
 }

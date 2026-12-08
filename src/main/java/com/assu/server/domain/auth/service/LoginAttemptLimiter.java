@@ -6,15 +6,14 @@ import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.util.LogMaskUtil;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Duration;
+import java.util.List;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
-
-import java.time.Duration;
-import java.util.List;
-import java.util.Locale;
 
 @Slf4j
 @Component
@@ -76,7 +75,8 @@ public class LoginAttemptLimiter {
     // 차단 시간을 요청 경로가 아니라 계정 역할로 정해, 공통 로그인 경로로 백오피스 계정을 대입해도 30분 차단이 적용되게 한다
     // 카운터 키와 같은 정규화 값으로 조회한다. email 컬럼은 대소문자를 구분하지 않는 콜레이션이라 저장된 표기와 무관하게 찾는다
     private Policy resolvePolicy(String account) {
-        return commonAuthRepository.findRoleByEmail(account)
+        return commonAuthRepository
+                .findRoleByEmail(account)
                 .filter(role -> role == UserRole.BACKOFFICE)
                 .map(role -> Policy.BACKOFFICE)
                 .orElse(Policy.COMMON);
@@ -84,7 +84,9 @@ public class LoginAttemptLimiter {
 
     private boolean exceedsLimit(Policy policy, String account) {
         try {
-            Long attempts = redisTemplate.execute(COUNT_ATTEMPT_SCRIPT, List.of(KEY_PREFIX + account),
+            Long attempts = redisTemplate.execute(
+                    COUNT_ATTEMPT_SCRIPT,
+                    List.of(KEY_PREFIX + account),
                     String.valueOf(policy.failureWindow.toSeconds()),
                     String.valueOf(policy.maxFailures),
                     String.valueOf(policy.blockDuration.toSeconds()));

@@ -1,5 +1,7 @@
 package com.assu.server.domain.student.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.common.entity.enums.Department;
 import com.assu.server.domain.common.entity.enums.University;
@@ -18,6 +20,10 @@ import com.assu.server.domain.student.entity.Student;
 import com.assu.server.domain.student.repository.HomeCurationRepository;
 import com.assu.server.support.CommonMockConfig;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,13 +35,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Supplier;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @ActiveProfiles("test")
@@ -90,6 +89,12 @@ class StudentHomeAndUsageQueryCountTest {
         Store tiedSecond = persistStore(9_000, false);
         Store low = persistStore(1, false);
         Store lowest = persistStore(0, false);
+        Store suspended = persistStore(20_000, false, ActivationStatus.SUSPEND);
+        Store paperless = persistStore(20_000, false);
+        Store inactivePaper = persistStore(20_000, false);
+        List.of(nullRate, tiedFirst, withdrawn, tiedSecond, low, lowest, suspended)
+                .forEach(store -> persistPaper(store, ActivationStatus.ACTIVE));
+        persistPaper(inactivePaper, ActivationStatus.INACTIVE);
         Paper olderPaper = persistPaper(best);
         persistContent(olderPaper, "1만원 이상", "음료", null);
         Paper newerPaper = persistPaper(best);
@@ -114,6 +119,10 @@ class StudentHomeAndUsageQueryCountTest {
                 .containsOnly("제휴 혜택 제공");
         assertThat(List.of(nullRate.getId(), withdrawn.getId()))
                 .doesNotContain(home.featuredRecommendation().storeId());
+        assertThat(home.curationLists())
+                .flatExtracting(StudentHomeResponseDTO.CurationGroupDTO::stores)
+                .extracting(StudentHomeResponseDTO.CurationStoreDTO::storeId)
+                .doesNotContain(suspended.getId(), paperless.getId(), inactivePaper.getId());
     }
 
     @Test
@@ -121,12 +130,14 @@ class StudentHomeAndUsageQueryCountTest {
         // given
         LocalDate today = LocalDate.now();
         persistUsages(2, today, false);
-        long small = countQueries("getMyPartnership(k=2)",
+        long small = countQueries(
+                "getMyPartnership(k=2)",
                 () -> studentService.getMyPartnership(student.getId(), today.getYear(), today.getMonthValue()));
         persistUsages(2, today, false);
 
         // when
-        long large = countQueries("getMyPartnership(k=4)",
+        long large = countQueries(
+                "getMyPartnership(k=4)",
                 () -> studentService.getMyPartnership(student.getId(), today.getYear(), today.getMonthValue()));
 
         // then
@@ -154,11 +165,15 @@ class StudentHomeAndUsageQueryCountTest {
         assertThat(result.serviceCount()).isEqualTo(3);
         assertThat(result.details())
                 .extracting(StudentResponseDTO.UsageDetail::partnershipUsageId)
-                .containsExactly(inMonth.get(1).getId(), missingContent.getId(), inMonth.get(0).getId());
+                .containsExactly(
+                        inMonth.get(1).getId(),
+                        missingContent.getId(),
+                        inMonth.get(0).getId());
         StudentResponseDTO.UsageDetail last = result.details().get(0);
         PaperContent content = em.find(PaperContent.class, inMonth.get(1).getContentId());
         assertThat(last.storeId()).isEqualTo(content.getPaper().getStore().getId());
-        assertThat(last.partnerId()).isEqualTo(content.getPaper().getStore().getPartner().getId());
+        assertThat(last.partnerId())
+                .isEqualTo(content.getPaper().getStore().getPartner().getId());
         assertThat(result.details().get(1).storeId()).isNull();
         assertThat(result.details().get(1).partnerId()).isNull();
     }
@@ -177,12 +192,14 @@ class StudentHomeAndUsageQueryCountTest {
     void getUnreviewedUsage_queryCountDoesNotGrowWithUsages() {
         // given
         persistUsages(2, LocalDate.now(), false);
-        long small = countQueries("getUnreviewedUsage(k=2)",
+        long small = countQueries(
+                "getUnreviewedUsage(k=2)",
                 () -> studentService.getUnreviewedUsage(student.getId(), PageRequest.of(1, 10)));
         persistUsages(2, LocalDate.now(), false);
 
         // when
-        long large = countQueries("getUnreviewedUsage(k=4)",
+        long large = countQueries(
+                "getUnreviewedUsage(k=4)",
                 () -> studentService.getUnreviewedUsage(student.getId(), PageRequest.of(1, 10)));
 
         // then
@@ -210,7 +227,8 @@ class StudentHomeAndUsageQueryCountTest {
                     .filter(u -> u.getId().equals(detail.partnershipUsageId()))
                     .findFirst()
                     .orElseThrow();
-            Store store = em.find(PaperContent.class, usage.getContentId()).getPaper().getStore();
+            Store store =
+                    em.find(PaperContent.class, usage.getContentId()).getPaper().getStore();
             assertThat(detail.storeId()).isEqualTo(store.getId());
             assertThat(detail.partnerId()).isEqualTo(store.getPartner().getId());
             assertThat(detail.isReviewed()).isFalse();
@@ -262,6 +280,10 @@ class StudentHomeAndUsageQueryCountTest {
     }
 
     private Store persistStore(Integer rate, boolean partnerWithdrawn) {
+        return persistStore(rate, partnerWithdrawn, ActivationStatus.ACTIVE);
+    }
+
+    private Store persistStore(Integer rate, boolean partnerWithdrawn, ActivationStatus storeStatus) {
         sequence++;
         Partner partner = persistPartner("업체" + sequence, partnerWithdrawn);
         Store store = Store.builder()
@@ -269,18 +291,22 @@ class StudentHomeAndUsageQueryCountTest {
                 .name("가게" + sequence)
                 .rate(rate)
                 .storeCategory(StoreCategory.CAFE)
-                .isActivate(ActivationStatus.ACTIVE)
+                .isActivate(storeStatus)
                 .build();
         em.persist(store);
         return store;
     }
 
     private Paper persistPaper(Store store) {
+        return persistPaper(store, ActivationStatus.ACTIVE);
+    }
+
+    private Paper persistPaper(Store store, ActivationStatus paperStatus) {
         Paper paper = Paper.builder()
                 .admin(admin)
                 .partner(store.getPartner())
                 .store(store)
-                .isActivated(ActivationStatus.ACTIVE)
+                .isActivated(paperStatus)
                 .build();
         em.persist(paper);
         return paper;

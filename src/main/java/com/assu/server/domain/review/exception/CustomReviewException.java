@@ -8,4 +8,8 @@ public class CustomReviewException extends GeneralException {
     public CustomReviewException(BaseErrorCode errorCode) {
         super(errorCode);
     }
+
+    public CustomReviewException(BaseErrorCode errorCode, Throwable cause) {
+        super(errorCode, cause);
+    }
 }

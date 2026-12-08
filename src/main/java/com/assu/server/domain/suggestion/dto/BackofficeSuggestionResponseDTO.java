@@ -4,19 +4,15 @@ import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.student.entity.Student;
 import com.assu.server.domain.suggestion.entity.Suggestion;
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
 
 @Schema(description = "백오피스 제휴 건의 응답")
 public record BackofficeSuggestionResponseDTO(
-        @Schema(description = "건의 ID", example = "12")
-        Long suggestionId,
+        @Schema(description = "건의 ID", example = "12") Long suggestionId,
 
-        @Schema(description = "작성 학생 ID", example = "3")
-        Long studentId,
+        @Schema(description = "작성 학생 ID", example = "3") Long studentId,
 
-        @Schema(description = "작성 학생 이름", example = "홍길동")
-        String studentName,
+        @Schema(description = "작성 학생 이름", example = "홍길동") String studentName,
 
         @Schema(description = "건의 대상 학생회 ID", example = "10")
         Long adminId,
@@ -40,8 +36,7 @@ public record BackofficeSuggestionResponseDTO(
         LocalDateTime checkedAt,
 
         @Schema(description = "건의 작성 일시", example = "2026-11-21T14:30:00")
-        LocalDateTime createdAt
-) {
+        LocalDateTime createdAt) {
     public static BackofficeSuggestionResponseDTO from(Suggestion suggestion) {
         Student student = suggestion.getStudent();
         Admin admin = suggestion.getAdmin();
@@ -56,7 +51,6 @@ public record BackofficeSuggestionResponseDTO(
                 suggestion.getStatus().name(),
                 suggestion.getCheckedAt() != null,
                 suggestion.getCheckedAt(),
-                suggestion.getCreatedAt()
-        );
+                suggestion.getCreatedAt());
     }
 }

@@ -1,19 +1,23 @@
 package com.assu.server.domain.partnership.repository;
 
 import com.assu.server.domain.partnership.entity.PaperContent;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface PaperContentRepository extends JpaRepository<PaperContent, Long> {
 
-	List<PaperContent> findByPaperIdOrderByIdAsc(Long paperId);
+    List<PaperContent> findByPaperIdOrderByIdAsc(Long paperId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM PaperContent pc WHERE pc.paper.id IN :paperIds")
+    void deleteAllByPaperIdIn(@Param("paperIds") Collection<Long> paperIds);
 
     Optional<PaperContent> findById(Long id);
 
@@ -49,8 +53,7 @@ public interface PaperContentRepository extends JpaRepository<PaperContent, Long
            join pc.paper p
            where p.id in :paperIds
            order by pc.id
-           """,
-           countQuery = """
+           """, countQuery = """
            select count(pc)
            from PaperContent pc
            join pc.paper p
@@ -70,5 +73,4 @@ public interface PaperContentRepository extends JpaRepository<PaperContent, Long
     List<PaperContent> findLatestByPaperIds(@Param("paperIds") List<Long> paperIds);
 
     List<PaperContent> findByPaperIdInOrderByIdAsc(List<Long> paperIds);
-
 }

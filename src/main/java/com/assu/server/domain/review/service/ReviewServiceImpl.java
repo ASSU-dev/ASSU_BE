@@ -1,5 +1,6 @@
 package com.assu.server.domain.review.service;
 
+import com.assu.server.domain.common.entity.enums.ReportedStatus;
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.review.dto.ReviewRequestDTO;
@@ -9,17 +10,19 @@ import com.assu.server.domain.review.entity.ReviewPhoto;
 import com.assu.server.domain.review.exception.CustomReviewException;
 import com.assu.server.domain.review.repository.ReviewRepository;
 import com.assu.server.domain.store.entity.Store;
+import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.domain.student.entity.PartnershipUsage;
 import com.assu.server.domain.student.entity.Student;
-import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.domain.student.repository.PartnershipUsageRepository;
 import com.assu.server.domain.student.repository.StudentRepository;
-import com.assu.server.domain.common.entity.enums.ReportedStatus;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import com.assu.server.infra.s3.AmazonS3Manager;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -28,11 +31,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
@@ -49,7 +47,8 @@ public class ReviewServiceImpl implements ReviewService {
     // 이미지 업로드 동안 DB 커넥션을 잡지 않도록 업로드를 먼저 하고, 저장이 실패하면 올린 파일을 지운다
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public ReviewResponseDTO.WriteReviewResponseDTO writeReview(ReviewRequestDTO.WriteReviewRequestDTO request, Long memberId, List<MultipartFile> reviewImages) {
+    public ReviewResponseDTO.WriteReviewResponseDTO writeReview(
+            ReviewRequestDTO.WriteReviewRequestDTO request, Long memberId, List<MultipartFile> reviewImages) {
         List<String> uploadedKeys = uploadReviewImages(memberId, reviewImages);
         try {
             return transactionTemplate.execute(status -> saveReview(request, memberId, uploadedKeys));
@@ -59,11 +58,12 @@ public class ReviewServiceImpl implements ReviewService {
         }
     }
 
-    private ReviewResponseDTO.WriteReviewResponseDTO saveReview(ReviewRequestDTO.WriteReviewRequestDTO request, Long memberId, List<String> imageKeys) {
-        Store store = findStoreOfPartner(request.getStoreId(), request.getPartnerId());
-        claimUsageForReview(request.getPartnershipUsageId(), memberId, store.getId());
+    private ReviewResponseDTO.WriteReviewResponseDTO saveReview(
+            ReviewRequestDTO.WriteReviewRequestDTO request, Long memberId, List<String> imageKeys) {
+        Store store = findStoreOfPartner(request.storeId(), request.partnerId());
+        claimUsageForReview(request.partnershipUsageId(), memberId, store.getId());
 
-        String affiliation = adminNameToAffliation(request.getAdminName());
+        String affiliation = adminNameToAffliation(request.adminName());
 
         Review review = createReview(memberId, store, request, imageKeys, affiliation);
 
@@ -85,14 +85,15 @@ public class ReviewServiceImpl implements ReviewService {
             }
         } catch (Exception e) {
             uploadedKeys.forEach(amazonS3Manager::deleteFileQuietly);
-            throw new CustomReviewException(ErrorStatus.IMAGE_UPLOAD_FAILED);
+            throw new CustomReviewException(ErrorStatus.IMAGE_UPLOAD_FAILED, e);
         }
         return uploadedKeys;
     }
 
     // 다른 가게의 평점을 바꾸지 못하도록 요청한 가게와 업체가 실제로 연결돼 있는지 먼저 확인한다
     private Store findStoreOfPartner(Long storeId, Long partnerId) {
-        Store store = storeRepository.findById(storeId)
+        Store store = storeRepository
+                .findById(storeId)
                 .orElseThrow(() -> new CustomReviewException(ErrorStatus.NO_SUCH_STORE));
         if (store.getPartner() == null || !store.getPartner().getId().equals(partnerId)) {
             throw new CustomReviewException(ErrorStatus.NO_SUCH_STORE_WITH_THAT_PARTNER);
@@ -108,7 +109,8 @@ public class ReviewServiceImpl implements ReviewService {
             return;
         }
 
-        PartnershipUsage usage = partnershipUsageRepository.findById(partnershipUsageId)
+        PartnershipUsage usage = partnershipUsageRepository
+                .findById(partnershipUsageId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_USAGE));
         if (usage.getStudent() == null || !usage.getStudent().getId().equals(memberId)) {
             throw new GeneralException(ErrorStatus.FORBIDDEN_USAGE);
@@ -120,25 +122,31 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     private String adminNameToAffliation(String adminName) {
-        if(adminName.equals("총학생회")|| adminName.equals("숭실대학교 총학생회"))
-            return "숭실대학교 재학생";
-        else
-            return adminName.replace(" 학생회"," 재학생");
+        if (adminName.equals("총학생회") || adminName.equals("숭실대학교 총학생회")) return "숭실대학교 재학생";
+        else return adminName.replace(" 학생회", " 재학생");
     }
 
-    private Review createReview(Long memberId, Store store, ReviewRequestDTO.WriteReviewRequestDTO request, List<String> imageKeys, String affiliation) {
-        Partner partner = partnerRepository.findByIdAndMember_DeletedAtIsNull(request.getPartnerId())
+    private Review createReview(
+            Long memberId,
+            Store store,
+            ReviewRequestDTO.WriteReviewRequestDTO request,
+            List<String> imageKeys,
+            String affiliation) {
+        Partner partner = partnerRepository
+                .findByIdAndMember_DeletedAtIsNull(request.partnerId())
                 .orElseThrow(() -> new CustomReviewException(ErrorStatus.NO_SUCH_PARTNER));
-        Student student = studentRepository.findById(memberId)
+        Student student = studentRepository
+                .findById(memberId)
                 .orElseThrow(() -> new CustomReviewException(ErrorStatus.NO_SUCH_STUDENT));
 
         Review review = request.toEntity(store, partner, student, affiliation);
         for (String keyName : imageKeys) {
-            review.getImageList().add(ReviewPhoto.builder()
-                    .review(review)
-                    .photoUrl(amazonS3Manager.generatePresignedUrl(keyName))
-                    .keyName(keyName)
-                    .build());
+            review.getImageList()
+                    .add(ReviewPhoto.builder()
+                            .review(review)
+                            .photoUrl(amazonS3Manager.generatePresignedUrl(keyName))
+                            .keyName(keyName)
+                            .build());
         }
 
         return reviewRepository.save(review);
@@ -149,8 +157,8 @@ public class ReviewServiceImpl implements ReviewService {
         String year = String.valueOf(now.getYear());
         String month = String.format("%02d", now.getMonthValue());
 
-        return String.format("reviews/images/%s/%s/user%d/img%d_%s",
-                year, month, memberId, imageIndex, UUID.randomUUID());
+        return String.format(
+                "reviews/images/%s/%s/user%d/img%d_%s", year, month, memberId, imageIndex, UUID.randomUUID());
     }
 
     @Override
@@ -164,9 +172,11 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public Page<ReviewResponseDTO.CheckReviewResponseDTO> checkPartnerReview(Long memberId, Pageable pageable) {
         pageable = toZeroIndexed(pageable);
-        Partner partner = partnerRepository.findById(memberId)
+        Partner partner = partnerRepository
+                .findById(memberId)
                 .orElseThrow(() -> new CustomReviewException(ErrorStatus.NO_SUCH_PARTNER));
-        Store store = storeRepository.findByPartner(partner)
+        Store store = storeRepository
+                .findByPartner(partner)
                 .orElseThrow(() -> new CustomReviewException(ErrorStatus.NO_SUCH_STORE));
 
         Page<Review> reviews = reviewRepository.findByStoreIdAndStatusAndStudentStatus(
@@ -178,7 +188,8 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional
     public ReviewResponseDTO.DeleteReviewResponseDTO deleteReview(Long reviewId, Long memberId) {
-        Review review = reviewRepository.findById(reviewId)
+        Review review = reviewRepository
+                .findById(reviewId)
                 .orElseThrow(() -> new CustomReviewException(ErrorStatus.NO_SUCH_REVIEW));
         if (review.getStudent() == null || !review.getStudent().getId().equals(memberId)) {
             throw new CustomReviewException(ErrorStatus.FORBIDDEN_REVIEW);
@@ -205,8 +216,9 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public Page<ReviewResponseDTO.CheckReviewResponseDTO> checkStoreReview(Long storeId, Pageable pageable) {
         pageable = toZeroIndexed(pageable);
-        Store store = storeRepository.findById(storeId).orElseThrow(
-                () -> new CustomReviewException(ErrorStatus.NO_SUCH_STORE));
+        Store store = storeRepository
+                .findById(storeId)
+                .orElseThrow(() -> new CustomReviewException(ErrorStatus.NO_SUCH_STORE));
 
         Page<Review> reviews = reviewRepository.findByStoreIdAndStatusAndStudentStatus(
                 store.getId(), ReportedStatus.NORMAL, ReportedStatus.NORMAL, pageable);
@@ -222,12 +234,15 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     public ReviewResponseDTO.StandardScoreResponseDTO myStoreAverage(Long memberId) {
-        Partner partner = partnerRepository.findById(memberId)
+        Partner partner = partnerRepository
+                .findById(memberId)
                 .orElseThrow(() -> new CustomReviewException(ErrorStatus.NO_SUCH_PARTNER));
-        Store store = storeRepository.findByPartner(partner)
+        Store store = storeRepository
+                .findByPartner(partner)
                 .orElseThrow(() -> new CustomReviewException(ErrorStatus.NO_SUCH_STORE));
 
-        Float score = reviewRepository.standardScoreWithStatus(store.getId(), ReportedStatus.NORMAL, ReportedStatus.NORMAL);
+        Float score =
+                reviewRepository.standardScoreWithStatus(store.getId(), ReportedStatus.NORMAL, ReportedStatus.NORMAL);
         return new ReviewResponseDTO.StandardScoreResponseDTO(score == null ? 0f : score);
     }
 
@@ -237,7 +252,7 @@ public class ReviewServiceImpl implements ReviewService {
         int rounded = (avg == null) ? 0 : (int) (Math.round(avg * 10f) / 10f);
 
         storeRepository.findById(storeId).ifPresent(s -> {
-            s.setRate(rounded);
+            s.updateRate(rounded);
             storeRepository.save(s);
         });
     }
@@ -247,10 +262,6 @@ public class ReviewServiceImpl implements ReviewService {
      * page 를 생략하면 Pageable 기본값 0 이 들어오므로 음수가 되지 않도록 보정한다.
      */
     private Pageable toZeroIndexed(Pageable pageable) {
-        return PageRequest.of(
-                Math.max(pageable.getPageNumber() - 1, 0),
-                pageable.getPageSize(),
-                pageable.getSort()
-        );
+        return PageRequest.of(Math.max(pageable.getPageNumber() - 1, 0), pageable.getPageSize(), pageable.getSort());
     }
 }

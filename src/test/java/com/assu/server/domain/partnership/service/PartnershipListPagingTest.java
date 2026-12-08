@@ -1,5 +1,7 @@
 package com.assu.server.domain.partnership.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.backoffice.service.BackofficePartnershipService;
 import com.assu.server.domain.common.entity.enums.University;
@@ -13,6 +15,7 @@ import com.assu.server.domain.partnership.entity.PaperContent;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.support.CommonMockConfig;
 import jakarta.persistence.EntityManager;
+import java.util.function.Function;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,10 +29,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.function.Function;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @ActiveProfiles("test")
@@ -93,7 +92,8 @@ class PartnershipListPagingTest {
         persistPapers(admin, null, 2);
 
         // when / then
-        assertConsistentPaging(pageable -> backofficePartnershipService.getPartnershipsByAdmin(admin.getId(), pageable), 3);
+        assertConsistentPaging(
+                pageable -> backofficePartnershipService.getPartnershipsByAdmin(admin.getId(), pageable), 3);
     }
 
     @Test
@@ -103,13 +103,16 @@ class PartnershipListPagingTest {
         persistPapers(null, store, 2);
 
         // when / then
-        assertConsistentPaging(pageable -> backofficePartnershipService.getPartnershipsByStore(store.getId(), pageable), 3);
+        assertConsistentPaging(
+                pageable -> backofficePartnershipService.getPartnershipsByStore(store.getId(), pageable), 3);
     }
 
     @Test
     void getPartnerships_whenSomePapersHaveNoAdminOrStore_thenPageAndTotalExcludeThem() {
         // given
-        long baseline = backofficePartnershipService.getPartnerships(PageRequest.of(0, 1)).getTotalElements();
+        long baseline = backofficePartnershipService
+                .getPartnerships(PageRequest.of(0, 1))
+                .getTotalElements();
         persistPapers(admin, store, 3);
         persistPapers(null, store, 1);
         persistPapers(admin, null, 1);
@@ -133,11 +136,13 @@ class PartnershipListPagingTest {
     void listPartnershipsForAdmin_queryCountDoesNotGrowWithPapers() {
         // given
         persistPapers(admin, store, 2);
-        long small = countQueries(() -> partnershipService.listPartnershipsForAdmin(PageRequest.of(0, 10), admin.getId()));
+        long small =
+                countQueries(() -> partnershipService.listPartnershipsForAdmin(PageRequest.of(0, 10), admin.getId()));
         persistPapers(admin, store, 2);
 
         // when
-        long large = countQueries(() -> partnershipService.listPartnershipsForAdmin(PageRequest.of(0, 10), admin.getId()));
+        long large =
+                countQueries(() -> partnershipService.listPartnershipsForAdmin(PageRequest.of(0, 10), admin.getId()));
 
         // then
         assertThat(large).isEqualTo(small);
@@ -182,10 +187,7 @@ class PartnershipListPagingTest {
                     .isActivated(ActivationStatus.ACTIVE)
                     .build();
             em.persist(paper);
-            em.persist(PaperContent.builder()
-                    .paper(paper)
-                    .benefit("혜택")
-                    .build());
+            em.persist(PaperContent.builder().paper(paper).benefit("혜택").build());
         }
     }
 
