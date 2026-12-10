@@ -13,10 +13,27 @@ jobs:
       contents: read
 
     steps:
+      - name: Deploy bot token (submodules, read)
+        id: submodule-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.DEPLOY_BOT_APP_ID }}
+          private-key: ${{ secrets.DEPLOY_BOT_PRIVATE_KEY }}
+          owner: ASSU-dev
+          repositories: ASSU_BE_config,ASSU_BE_manifest
+          permission-contents: read
+
       - uses: actions/checkout@v7
         with:
-          submodules: true # 서브모듈 활성화
-          token: ${{ secrets.ACTION_TOKEN }} # Private 서브모듈 접근용 토큰
+          persist-credentials: false
+
+      - name: Checkout submodules
+        env:
+          TOKEN: ${{ steps.submodule-token.outputs.token }}
+        run: |
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${AUTH}"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}" submodule update --init
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6
