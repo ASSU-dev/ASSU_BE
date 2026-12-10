@@ -37,6 +37,6 @@ GitHub Actions 는 **`.github/workflows/` 직속 yml 파일만** 워크플로우
 |---|---|---|
 | 흐름 | DockerHub push → SSH 로 EC2 에 접속해 `docker compose pull && up` | DockerHub push → manifest repo `*/deployment.yml` 의 image 태그 갱신 커밋 → ArgoCD 가 K3S 로 자동 sync |
 | 이미지 태그 | `:latest` 를 EC2 가 pull (변경점 식별은 SHA 태그로 별도 push) | `:{sha}` 로 deployment.yml 을 고정 (rollback 용이) |
-| 필요 secret | `EC2_HOST` / `EC2_SSH_KEY` 또는 `TEST_EC2_HOST` / `TEST_EC2_SSH_KEY`, `SERVICE_ACCOUNT_B64`, DockerHub | `ACTION_TOKEN` (manifest repo write 권한), DockerHub |
+| 필요 secret | `EC2_HOST` / `EC2_SSH_KEY` 또는 `TEST_EC2_HOST` / `TEST_EC2_SSH_KEY`, `SERVICE_ACCOUNT_B64`, DockerHub | `DEPLOY_BOT_APP_ID` / `DEPLOY_BOT_PRIVATE_KEY` (조직 GitHub App `assu-deploy-bot`, config·manifest 접근), DockerHub |
 | 배포 검증 | `/actuator/health` 폴링 + Discord 알림 | ArgoCD 가 sync / 헬스체크. 결과는 클러스터 / ArgoCD UI 에서 확인 |
 | 언제 사용 | K3S 전환 전, 또는 ArgoCD 장애 시 rollback 경로 | K3S 전환 완료 후 표준 경로 |

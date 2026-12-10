@@ -20,11 +20,28 @@ jobs:
 
     steps:
       # --- 소스 코드 체크아웃 ---
+      - name: Deploy bot token (submodules, read)
+        id: submodule-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.DEPLOY_BOT_APP_ID }}
+          private-key: ${{ secrets.DEPLOY_BOT_PRIVATE_KEY }}
+          owner: ASSU-dev
+          repositories: ASSU_BE_config,ASSU_BE_manifest
+          permission-contents: read
+
       - name: Checkout source
         uses: actions/checkout@v7
         with:
-          submodules: true
-          token: ${{ secrets.ACTION_TOKEN }}
+          persist-credentials: false
+
+      - name: Checkout submodules
+        env:
+          TOKEN: ${{ steps.submodule-token.outputs.token }}
+        run: |
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${AUTH}"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}" submodule update --init
 
       # --- 이미지 빌드 / 푸시 ---
       - name: Set up Docker Buildx
@@ -51,12 +68,22 @@ jobs:
             .
 
       # --- manifest repo 갱신 (dev) ---
+      - name: Deploy bot token (manifest, write)
+        id: manifest-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.DEPLOY_BOT_APP_ID }}
+          private-key: ${{ secrets.DEPLOY_BOT_PRIVATE_KEY }}
+          owner: ASSU-dev
+          repositories: ASSU_BE_manifest
+          permission-contents: write
+
       - name: Checkout manifest repo
         uses: actions/checkout@v7
         with:
           repository: ASSU-dev/ASSU_BE_manifest
           ref: main
-          token: ${{ secrets.ACTION_TOKEN }}
+          token: ${{ steps.manifest-token.outputs.token }}
           path: manifest-repo
 
       - name: Update dev image tag in manifest
