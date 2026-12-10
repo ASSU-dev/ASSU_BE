@@ -70,11 +70,44 @@ route() {
   local rule=$1 input=$2
   local rule_arn
   rule_arn=$(aws events describe-rule --name "$rule" --query Arn --output text)
-  aws lambda add-permission --function-name "$FUNCTION" --statement-id "events-${rule}" \
+  local sid="events-${rule}" err
+  if ! err=$(aws lambda add-permission --function-name "$FUNCTION" --statement-id "$sid" \
     --action lambda:InvokeFunction --principal events.amazonaws.com \
-    --source-arn "$rule_arn" --source-account "$ACCOUNT" >/dev/null 2>&1 || true
-  aws events put-targets --rule "$rule" --targets "$(python3 -c 'import json,sys; print(json.dumps([{"Id":"github","Arn":sys.argv[1],"Input":sys.argv[2]}]))' "$FUNCTION_ARN" "$input")" >/dev/null
-  echo "$rule -> $(aws events list-targets-by-rule --rule "$rule" --query 'Targets[0].[Arn,Input]' --output text)"
+    --source-arn "$rule_arn" --source-account "$ACCOUNT" 2>&1 >/dev/null); then
+    if [[ "$err" != *ResourceConflictException* ]]; then
+      echo "$err" >&2
+      exit 1
+    fi
+  fi
+  aws lambda get-policy --function-name "$FUNCTION" --query Policy --output text \
+    | python3 -c '
+import json, sys
+sid, rule_arn, account = sys.argv[1:]
+stmt = next((s for s in json.load(sys.stdin)["Statement"] if s["Sid"] == sid), None)
+ok = stmt is not None \
+  and stmt["Principal"] == {"Service": "events.amazonaws.com"} \
+  and stmt["Action"] == "lambda:InvokeFunction" \
+  and stmt["Condition"]["ArnLike"]["AWS:SourceArn"] == rule_arn \
+  and stmt["Condition"]["StringEquals"]["AWS:SourceAccount"] == account
+sys.exit(0 if ok else f"invoke permission {sid} does not match {rule_arn}")
+' "$sid" "$rule_arn" "$ACCOUNT"
+
+  local targets result
+  targets=$(python3 -c 'import json,sys; print(json.dumps([{"Id":"github","Arn":sys.argv[1],"Input":sys.argv[2]}]))' "$FUNCTION_ARN" "$input")
+  result=$(aws events put-targets --rule "$rule" --targets "$targets" --output json)
+  if [[ "$(python3 -c 'import json,sys; print(json.load(sys.stdin)["FailedEntryCount"])' <<<"$result")" != 0 ]]; then
+    echo "$result" >&2
+    exit 1
+  fi
+  aws events list-targets-by-rule --rule "$rule" --output json \
+    | python3 -c '
+import json, sys
+rule, arn, expected = sys.argv[1:]
+targets = json.load(sys.stdin)["Targets"]
+ok = len(targets) == 1 and targets[0]["Arn"] == arn and json.loads(targets[0]["Input"]) == json.loads(expected)
+sys.exit(0 if ok else f"{rule} targets mismatch: {targets}")
+' "$rule" "$FUNCTION_ARN" "$input"
+  echo "$rule -> $FUNCTION_ARN $input"
 }
 
 route sprint-closing '{"workflow":"sprint-closing.yml","ref":"develop","inputs":{"mode":"closing","once":"true"}}'
