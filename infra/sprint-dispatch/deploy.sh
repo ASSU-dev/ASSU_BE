@@ -48,15 +48,22 @@ ZIP=$(mktemp -d)/function.zip
 
 if aws lambda get-function --function-name "$FUNCTION" >/dev/null 2>&1; then
   aws lambda update-function-code --function-name "$FUNCTION" --zip-file "fileb://$ZIP" >/dev/null
+  aws lambda wait function-updated-v2 --function-name "$FUNCTION"
+  aws lambda update-function-configuration --function-name "$FUNCTION" --memory-size 256 --timeout 20 >/dev/null
 else
   aws lambda create-function --function-name "$FUNCTION" \
     --runtime nodejs24.x --handler index.handler --architectures arm64 \
-    --memory-size 128 --timeout 20 \
+    --memory-size 256 --timeout 20 \
     --role "arn:aws:iam::${ACCOUNT}:role/${ROLE}" \
     --description "Sprint schedule -> ASSU_BE workflow_dispatch via GitHub App assu-sprint-bot (#782)" \
     --zip-file "fileb://$ZIP" >/dev/null
 fi
 aws lambda wait function-updated-v2 --function-name "$FUNCTION"
+
+LOG_GROUP="/aws/lambda/${FUNCTION}"
+aws logs create-log-group --log-group-name "$LOG_GROUP" >/dev/null 2>&1 || true
+aws logs put-retention-policy --log-group-name "$LOG_GROUP" --retention-in-days 90
+
 FUNCTION_ARN=$(aws lambda get-function --function-name "$FUNCTION" --query Configuration.FunctionArn --output text)
 
 route() {

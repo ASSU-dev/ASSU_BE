@@ -12,10 +12,10 @@ EventBridge 규칙 sprint-rollover (수 00:07 KST) ┴▶ Lambda assu-sprint-dis
 |---|---|
 | GitHub App | `assu-sprint-bot` (ASSU_BE에만 설치) |
 | Parameter Store | `/assu/shared/github/SPRINT_BOT_APP_ID`, `/assu/shared/github/SPRINT_BOT_PRIVATE_KEY` |
-| Lambda | `assu-sprint-dispatch` (nodejs24.x, arm64, 외부 의존성 없음) |
+| Lambda | `assu-sprint-dispatch` (nodejs24.x, arm64, 256MB, 외부 의존성 없음) |
 | IAM 역할 | `assu-sprint-dispatch-lambda` (위 파라미터 2개 읽기 + 로그) |
 | 허용 워크플로 | `sprint-closing.yml`, `sprint-rollover.yml` |
-| 로그 | CloudWatch `/aws/lambda/assu-sprint-dispatch` |
+| 로그 | CloudWatch `/aws/lambda/assu-sprint-dispatch` (90일 보관) |
 
 ## 배포
 
