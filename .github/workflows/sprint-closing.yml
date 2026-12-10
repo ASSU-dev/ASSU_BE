@@ -45,13 +45,27 @@ jobs:
         with:
           sparse-checkout: .github/scripts
 
+      - name: Sprint bot token
+        id: sprint-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.SPRINT_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.SPRINT_BOT_PRIVATE_KEY }}
+          owner: ASSU-dev
+          repositories: ASSU_BE
+          permission-organization-projects: write
+          permission-pull-requests: write
+          permission-issues: write
+          permission-contents: read
+          permission-actions: read
+
       - name: Run sprint closing
         uses: actions/github-script@v9
         env:
           SPRINT_DISCORD_WEBHOOK_URL: ${{ secrets.SPRINT_DISCORD_WEBHOOK_URL }}
           SPRINT_MEMBERS: ${{ secrets.SPRINT_MEMBERS }}
         with:
-          github-token: ${{ secrets.PROJECT_TOKEN }}
+          github-token: ${{ steps.sprint-token.outputs.token }}
           script: |
             const closing = require('./.github/scripts/sprint-closing.js');
             await closing({

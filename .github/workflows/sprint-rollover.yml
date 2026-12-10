@@ -34,6 +34,20 @@ jobs:
         with:
           sparse-checkout: .github/scripts
 
+      - name: Sprint bot token
+        id: sprint-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.SPRINT_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.SPRINT_BOT_PRIVATE_KEY }}
+          owner: ASSU-dev
+          repositories: ASSU_BE
+          permission-organization-projects: write
+          permission-issues: read
+          permission-pull-requests: read
+          permission-contents: read
+          permission-actions: read
+
       - name: Create sprints, carry over unfinished cards and notify
         uses: actions/github-script@v9
         env:
@@ -41,7 +55,7 @@ jobs:
           SPRINT_MEMBERS: ${{ secrets.SPRINT_MEMBERS }}
           ROLLOVER_TODAY: ${{ inputs.today }}
         with:
-          github-token: ${{ secrets.PROJECT_TOKEN }}
+          github-token: ${{ steps.sprint-token.outputs.token }}
           script: |
             const rollover = require('./.github/scripts/sprint-rollover.js');
             await rollover({
