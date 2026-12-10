@@ -49,7 +49,7 @@ jobs:
         id: sprint-token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ secrets.SPRINT_BOT_APP_ID }}
+          client-id: ${{ secrets.SPRINT_BOT_CLIENT_ID }}
           private-key: ${{ secrets.SPRINT_BOT_PRIVATE_KEY }}
           owner: ASSU-dev
           repositories: ASSU_BE

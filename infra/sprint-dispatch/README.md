@@ -35,5 +35,5 @@ aws --profile assu-admin lambda invoke --function-name assu-sprint-dispatch --cl
 
 1. App 설정 → Private keys → Generate
 2. Parameter Store `SPRINT_BOT_PRIVATE_KEY` 갱신 (`--overwrite --value file://<pem>`)
-3. ASSU_BE Actions Secret `SPRINT_BOT_PRIVATE_KEY` 갱신
+3. ASSU_BE Actions Secret `SPRINT_BOT_PRIVATE_KEY` 갱신 (워크플로는 `SPRINT_BOT_CLIENT_ID`·`SPRINT_BOT_PRIVATE_KEY`를 씀)
 4. 위 dry run 호출과 Actions에서 sprint 워크플로 dry run 확인 후 옛 키 삭제, 로컬 pem 삭제
