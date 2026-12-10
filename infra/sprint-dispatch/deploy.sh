@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROFILE="${AWS_PROFILE:-assu-admin}"
+REGION=ap-northeast-2
+FUNCTION=assu-sprint-dispatch
+ROLE=assu-sprint-dispatch-lambda
+PARAM_PREFIX=/assu/shared/github/SPRINT_BOT_
+DIR="$(cd "$(dirname "$0")" && pwd)"
+
+aws() { command aws --profile "$PROFILE" --region "$REGION" "$@"; }
+
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+PARAM_ARN="arn:aws:ssm:${REGION}:${ACCOUNT}:parameter${PARAM_PREFIX}"
+
+if ! aws iam get-role --role-name "$ROLE" >/dev/null 2>&1; then
+  aws iam create-role --role-name "$ROLE" \
+    --description "EventBridge sprint schedule -> GitHub workflow_dispatch (#782)" \
+    --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}' >/dev/null
+  aws iam attach-role-policy --role-name "$ROLE" \
+    --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+  echo "role created, waiting for IAM propagation"
+  sleep 10
+fi
+
+aws iam put-role-policy --role-name "$ROLE" --policy-name read-sprint-bot-key --policy-document "$(cat <<JSON
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "ssm:GetParameters",
+      "Resource": ["${PARAM_ARN}APP_ID", "${PARAM_ARN}PRIVATE_KEY"]
+    },
+    {
+      "Effect": "Allow",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"kms:ViaService": "ssm.${REGION}.amazonaws.com"}}
+    }
+  ]
+}
+JSON
+)"
+
+ZIP=$(mktemp -d)/function.zip
+(cd "$DIR" && zip -q "$ZIP" index.mjs)
+
+if aws lambda get-function --function-name "$FUNCTION" >/dev/null 2>&1; then
+  aws lambda update-function-code --function-name "$FUNCTION" --zip-file "fileb://$ZIP" >/dev/null
+else
+  aws lambda create-function --function-name "$FUNCTION" \
+    --runtime nodejs24.x --handler index.handler --architectures arm64 \
+    --memory-size 128 --timeout 20 \
+    --role "arn:aws:iam::${ACCOUNT}:role/${ROLE}" \
+    --description "Sprint schedule -> ASSU_BE workflow_dispatch via GitHub App assu-sprint-bot (#782)" \
+    --zip-file "fileb://$ZIP" >/dev/null
+fi
+aws lambda wait function-updated-v2 --function-name "$FUNCTION"
+FUNCTION_ARN=$(aws lambda get-function --function-name "$FUNCTION" --query Configuration.FunctionArn --output text)
+
+route() {
+  local rule=$1 input=$2
+  local rule_arn
+  rule_arn=$(aws events describe-rule --name "$rule" --query Arn --output text)
+  aws lambda add-permission --function-name "$FUNCTION" --statement-id "events-${rule}" \
+    --action lambda:InvokeFunction --principal events.amazonaws.com \
+    --source-arn "$rule_arn" --source-account "$ACCOUNT" >/dev/null 2>&1 || true
+  aws events put-targets --rule "$rule" --targets "$(python3 -c 'import json,sys; print(json.dumps([{"Id":"github","Arn":sys.argv[1],"Input":sys.argv[2]}]))' "$FUNCTION_ARN" "$input")" >/dev/null
+  echo "$rule -> $(aws events list-targets-by-rule --rule "$rule" --query 'Targets[0].[Arn,Input]' --output text)"
+}
+
+route sprint-closing '{"workflow":"sprint-closing.yml","ref":"develop","inputs":{"mode":"closing","once":"true"}}'
+route sprint-rollover '{"workflow":"sprint-rollover.yml","ref":"develop","inputs":{"once":"true"}}'
