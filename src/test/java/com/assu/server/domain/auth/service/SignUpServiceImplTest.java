@@ -394,7 +394,7 @@ class SignUpServiceImplTest {
     void signupPartner_WithdrawnPartner_RestoresAccountKeepingActivationStatus() {
         // 1. Given
         Member member = stubWithdrawnCommonAccount(UserRole.PARTNER);
-        when(partnerPhoneReader.findPhoneNum(1L)).thenReturn(Optional.of(PHONE));
+        when(partnerPhoneReader.getRegisteredPhoneNum(1L)).thenReturn(PHONE);
         when(realmAuthAdapter.supports(AuthRealm.COMMON)).thenReturn(true);
         when(realmAuthAdapter.passwordEncoder()).thenReturn(passwordEncoder);
         when(passwordEncoder.encode("P@ssw0rd!")).thenReturn("hashed");
@@ -429,7 +429,7 @@ class SignUpServiceImplTest {
         when(member.getId()).thenReturn(1L);
         when(member.getRole()).thenReturn(UserRole.PARTNER);
         when(member.isWithdrawn()).thenReturn(true);
-        when(partnerPhoneReader.findPhoneNum(1L)).thenReturn(Optional.of("01099999999"));
+        when(partnerPhoneReader.getRegisteredPhoneNum(1L)).thenReturn("01099999999");
         stubCommonAuthLookup(member);
 
         // 2. When
@@ -441,6 +441,29 @@ class SignUpServiceImplTest {
         assertEquals(ErrorStatus.RESTORE_PHONE_MISMATCH, exception.getCode());
         verify(withdrawalService, never()).restoreMember(any());
         verify(commonAuth, never()).updatePassword(anyString());
+        verify(partnerProfileWriter, never()).restore(any(), any());
+    }
+
+    @Test
+    @DisplayName("탈퇴 파트너 재가입 시 업체 프로필이 없으면 NO_SUCH_MEMBER 예외가 발생하고 복구하지 않는다")
+    void signupPartner_WithdrawnPartnerWithoutProfile_ThrowsNoSuchMember() {
+        // 1. Given
+        Member member = mock(Member.class);
+        when(member.getId()).thenReturn(1L);
+        when(member.getRole()).thenReturn(UserRole.PARTNER);
+        when(member.isWithdrawn()).thenReturn(true);
+        when(partnerPhoneReader.getRegisteredPhoneNum(1L))
+                .thenThrow(new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
+        stubCommonAuthLookup(member);
+
+        // 2. When
+        CustomAuthException exception = assertThrows(
+                CustomAuthException.class,
+                () -> signUpService.signupPartner(partnerSignUpRequest(PHONE), licenseImage()));
+
+        // 3. Then
+        assertEquals(ErrorStatus.NO_SUCH_MEMBER, exception.getCode());
+        verify(withdrawalService, never()).restoreMember(any());
         verify(partnerProfileWriter, never()).restore(any(), any());
     }
 

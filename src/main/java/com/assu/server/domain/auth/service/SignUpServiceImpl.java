@@ -193,8 +193,8 @@ public class SignUpServiceImpl implements SignUpService {
         String registeredPhone = memberPhoneReaders.stream()
                 .filter(reader -> reader.role() == member.getRole())
                 .findFirst()
-                .flatMap(reader -> reader.findPhoneNum(member.getId()))
-                .orElse(null);
+                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER))
+                .getRegisteredPhoneNum(member.getId());
         if (!verifiedPhone.equals(registeredPhone)) {
             throw new CustomAuthException(ErrorStatus.RESTORE_PHONE_MISMATCH);
         }

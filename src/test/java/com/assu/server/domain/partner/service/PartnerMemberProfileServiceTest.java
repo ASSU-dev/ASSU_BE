@@ -66,4 +66,20 @@ class PartnerMemberProfileServiceTest {
         // then
         assertEquals(ErrorStatus.NO_SUCH_MEMBER, exception.getCode());
     }
+
+    @Test
+    @DisplayName("복구 본인 확인용 번호 조회는 프로필이 없으면 NO_SUCH_MEMBER, 번호가 없으면 null을 돌려준다")
+    void getRegisteredPhoneNum_whenProfileMissingOrPhoneNull_thenThrowsOrReturnsNull() {
+        // given
+        Partner batchPartner = mock(Partner.class);
+        when(batchPartner.getPhoneNum()).thenReturn(null);
+        when(partnerRepository.findById(1L)).thenReturn(Optional.of(batchPartner));
+        when(partnerRepository.findById(2L)).thenReturn(Optional.empty());
+
+        // when & then
+        assertEquals(null, partnerMemberProfileService.getRegisteredPhoneNum(1L));
+        CustomAuthException exception =
+                assertThrows(CustomAuthException.class, () -> partnerMemberProfileService.getRegisteredPhoneNum(2L));
+        assertEquals(ErrorStatus.NO_SUCH_MEMBER, exception.getCode());
+    }
 }

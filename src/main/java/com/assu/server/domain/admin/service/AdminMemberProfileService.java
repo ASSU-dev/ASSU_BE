@@ -44,6 +44,14 @@ public class AdminMemberProfileService implements MemberProfileReader, MemberPho
     }
 
     @Override
+    public String getRegisteredPhoneNum(Long memberId) {
+        return adminRepository
+                .findById(memberId)
+                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER))
+                .getPhoneNum();
+    }
+
+    @Override
     @Transactional
     public UserBasicInfoDTO register(Member member, AdminProfileDTO profile) {
         Admin admin = adminRepository.save(Admin.builder()

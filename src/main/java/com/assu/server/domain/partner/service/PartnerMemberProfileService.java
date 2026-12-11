@@ -44,6 +44,14 @@ public class PartnerMemberProfileService implements MemberProfileReader, MemberP
     }
 
     @Override
+    public String getRegisteredPhoneNum(Long memberId) {
+        return partnerRepository
+                .findById(memberId)
+                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER))
+                .getPhoneNum();
+    }
+
+    @Override
     @Transactional
     public UserBasicInfoDTO register(Member member, PartnerProfileDTO profile) {
         Partner partner = partnerRepository.save(Partner.builder()
