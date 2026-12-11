@@ -1,39 +1,31 @@
 package com.assu.server.domain.auth.service;
 
-import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.dto.common.UserBasicInfoDTO;
-import com.assu.server.domain.backoffice.repository.BackofficeUserRepository;
+import com.assu.server.domain.auth.service.profile.MemberProfileReader;
+import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
-import com.assu.server.domain.partner.repository.PartnerRepository;
-import com.assu.server.domain.student.repository.StudentRepository;
-import lombok.RequiredArgsConstructor;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 @Component
-@RequiredArgsConstructor
 public class UserBasicInfoReader {
 
     private static final UserBasicInfoDTO EMPTY = UserBasicInfoDTO.nameOnly(null);
 
-    private final StudentRepository studentRepository;
-    private final AdminRepository adminRepository;
-    private final PartnerRepository partnerRepository;
-    private final BackofficeUserRepository backofficeUserRepository;
+    private final Map<UserRole, MemberProfileReader> readers;
+
+    public UserBasicInfoReader(List<MemberProfileReader> readers) {
+        this.readers = readers.stream().collect(Collectors.toMap(MemberProfileReader::role, Function.identity()));
+    }
 
     public UserBasicInfoDTO read(Member member) {
-        Long id = member.getId();
-        return switch (member.getRole()) {
-            case STUDENT ->
-                studentRepository.findById(id).map(UserBasicInfoDTO::from).orElse(EMPTY);
-            case ADMIN ->
-                adminRepository.findById(id).map(UserBasicInfoDTO::from).orElse(EMPTY);
-            case PARTNER ->
-                partnerRepository.findById(id).map(UserBasicInfoDTO::from).orElse(EMPTY);
-            case BACKOFFICE ->
-                backofficeUserRepository
-                        .findById(id)
-                        .map(UserBasicInfoDTO::from)
-                        .orElse(EMPTY);
-        };
+        MemberProfileReader reader = readers.get(member.getRole());
+        if (reader == null) {
+            return EMPTY;
+        }
+        return reader.readBasicInfo(member.getId()).orElse(EMPTY);
     }
 }
