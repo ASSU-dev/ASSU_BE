@@ -104,7 +104,7 @@ class WithdrawalServiceImplTest {
         verify(member, never()).withdraw();
         verify(memberRepository, never()).save(any());
         verify(jwtUtil, never()).removeAllRefreshTokens(any());
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
@@ -200,6 +200,6 @@ class WithdrawalServiceImplTest {
         // 3. Then
         assertEquals(ErrorStatus.EXISTED_PHONE, exception.getCode());
         verify(member, never()).restore();
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 }

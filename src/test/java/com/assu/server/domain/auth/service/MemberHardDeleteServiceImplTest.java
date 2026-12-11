@@ -64,7 +64,7 @@ class MemberHardDeleteServiceImplTest {
         // then
         assertThat(deleted).isFalse();
         verify(memberRepository, never()).delete(any());
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
@@ -91,7 +91,7 @@ class MemberHardDeleteServiceImplTest {
         assertThatThrownBy(() -> memberHardDeleteService.hardDeleteImmediately(MEMBER_ID))
                 .isInstanceOf(GeneralException.class);
         verify(memberRepository, never()).delete(any());
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
@@ -106,7 +106,7 @@ class MemberHardDeleteServiceImplTest {
         assertThatThrownBy(() -> memberHardDeleteService.hardDeleteImmediately(MEMBER_ID))
                 .isInstanceOf(GeneralException.class);
         verify(memberRepository, never()).delete(any());
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
