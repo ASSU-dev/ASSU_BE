@@ -1,9 +1,8 @@
 package com.assu.server.domain.auth.dto.common;
 
-import com.assu.server.domain.admin.entity.Admin;
-import com.assu.server.domain.backoffice.entity.BackofficeUser;
-import com.assu.server.domain.partner.entity.Partner;
-import com.assu.server.domain.student.entity.Student;
+import com.assu.server.domain.common.entity.enums.Department;
+import com.assu.server.domain.common.entity.enums.Major;
+import com.assu.server.domain.common.entity.enums.University;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -17,28 +16,13 @@ public record UserBasicInfoDTO(
         @Schema(description = "단과대", example = "IT공과대학") String department,
 
         @Schema(description = "전공/학과", example = "소프트웨어학부") String major) {
-    public static UserBasicInfoDTO from(Student student) {
+
+    public static UserBasicInfoDTO of(String name, University university, Department department, Major major) {
         return new UserBasicInfoDTO(
-                student.getName(),
-                student.getUniversity() != null ? student.getUniversity().getDisplayName() : null,
-                student.getDepartment() != null ? student.getDepartment().getDisplayName() : null,
-                student.getMajor() != null ? student.getMajor().getDisplayName() : null);
-    }
-
-    public static UserBasicInfoDTO from(Admin admin) {
-        return new UserBasicInfoDTO(
-                admin.getName(),
-                admin.getUniversity() != null ? admin.getUniversity().getDisplayName() : null,
-                admin.getDepartment() != null ? admin.getDepartment().getDisplayName() : null,
-                admin.getMajor() != null ? admin.getMajor().getDisplayName() : null);
-    }
-
-    public static UserBasicInfoDTO from(Partner partner) {
-        return nameOnly(partner.getName());
-    }
-
-    public static UserBasicInfoDTO from(BackofficeUser backofficeUser) {
-        return nameOnly(backofficeUser.getName());
+                name,
+                university != null ? university.getDisplayName() : null,
+                department != null ? department.getDisplayName() : null,
+                major != null ? major.getDisplayName() : null);
     }
 
     public static UserBasicInfoDTO nameOnly(String name) {

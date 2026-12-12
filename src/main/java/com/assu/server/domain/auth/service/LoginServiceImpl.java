@@ -5,6 +5,7 @@ import com.assu.server.domain.auth.dto.common.UserBasicInfoDTO;
 import com.assu.server.domain.auth.dto.login.CommonLoginRequestDTO;
 import com.assu.server.domain.auth.dto.login.LoginResponseDTO;
 import com.assu.server.domain.auth.dto.login.RefreshResponseDTO;
+import com.assu.server.domain.auth.dto.profile.StudentProfileDTO;
 import com.assu.server.domain.auth.dto.ssu.USaintAuthResponseDTO;
 import com.assu.server.domain.auth.entity.enums.AuthRealm;
 import com.assu.server.domain.auth.exception.CustomAuthException;
@@ -12,14 +13,11 @@ import com.assu.server.domain.auth.security.adapter.RealmAuthAdapter;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
 import com.assu.server.domain.auth.security.token.LoginUsernamePasswordAuthenticationToken;
 import com.assu.server.domain.auth.security.userdetails.CommonUserDetails;
-import com.assu.server.domain.common.entity.enums.EnrollmentStatus;
-import com.assu.server.domain.common.entity.enums.Major;
+import com.assu.server.domain.auth.service.profile.StudentProfileWriter;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
-import com.assu.server.domain.student.entity.Student;
-import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -42,7 +40,7 @@ public class LoginServiceImpl implements LoginService {
 
     private final AuthenticationManager authenticationManager;
     private final JwtUtil jwtUtil;
-    private final StudentRepository studentRepository;
+    private final StudentProfileWriter studentProfileWriter;
     private final MemberRepository memberRepository;
     private final UserBasicInfoReader userBasicInfoReader;
     private final MeterRegistry meterRegistry;
@@ -121,21 +119,8 @@ public class LoginServiceImpl implements LoginService {
             throw exception;
         }
 
-        // 2) Student 정보 업데이트
-        Student student = studentRepository
-                .findById(member.getId())
-                .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
-
-        Major major = Major.fromDisplayName(authResponse.majorStr());
-
-        student.updateStudentInfo(
-                authResponse.name(),
-                major,
-                major.getDepartment(),
-                parseEnrollmentStatus(authResponse.enrollmentStatus()),
-                authResponse.yearSemester());
-
-        studentRepository.save(student);
+        // 2) Student 정보 업데이트 (유세인트에서 크롤링한 최신 정보로)
+        UserBasicInfoDTO basicInfo = studentProfileWriter.refresh(member.getId(), StudentProfileDTO.from(authResponse));
         member.recordActivity(LocalDateTime.now());
 
         // 3) 토큰 발급
@@ -144,7 +129,7 @@ public class LoginServiceImpl implements LoginService {
 
         meterRegistry.counter("auth.login.result", "result", "success").increment();
 
-        return LoginResponseDTO.from(member, tokens, UserBasicInfoDTO.from(student));
+        return LoginResponseDTO.from(member, tokens, basicInfo);
     }
 
     /**
@@ -193,22 +178,6 @@ public class LoginServiceImpl implements LoginService {
                     status -> memberRepository.updateLastActiveAt(memberId, LocalDateTime.now()));
         } catch (RuntimeException e) {
             log.warn("[Auth] 접속 시각 기록 실패 memberId={}", memberId, e);
-        }
-    }
-
-    private EnrollmentStatus parseEnrollmentStatus(String status) {
-        if (status == null || status.isBlank()) {
-            return EnrollmentStatus.ENROLLED;
-        }
-        if (status.contains("재학")) {
-            return EnrollmentStatus.ENROLLED;
-        } else if (status.contains("휴학")) {
-            return EnrollmentStatus.LEAVE;
-        } else if (status.contains("졸업")) {
-            return EnrollmentStatus.GRADUATED;
-        } else {
-            // 기본값은 재학으로 설정
-            return EnrollmentStatus.ENROLLED;
         }
     }
 }

@@ -1,8 +1,8 @@
 package com.assu.server.domain.partnership.dto;
 
 import com.assu.server.domain.admin.entity.Admin;
+import com.assu.server.domain.common.dto.SelectedPlacePayloadDTO;
 import com.assu.server.domain.common.enums.ActivationStatus;
-import com.assu.server.domain.map.dto.SelectedPlacePayloadDTO;
 import com.assu.server.domain.partnership.entity.Paper;
 import com.assu.server.domain.partnership.entity.PaperContent;
 import com.assu.server.domain.store.entity.Store;
