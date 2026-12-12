@@ -14,6 +14,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.dto.common.TokensDTO;
 import com.assu.server.domain.auth.dto.signup.AdminSignUpRequestDTO;
@@ -513,6 +514,47 @@ class SignUpServiceImplTest {
 
         assertEquals(1L, response.memberId());
         assertEquals(ActivationStatus.ACTIVE, response.status());
+    }
+
+    @Test
+    @DisplayName("탈퇴한 학생회가 동일 이메일로 재가입하면 탈퇴 복구 절차로 계정과 제휴를 복구한다")
+    void signupAdmin_WithdrawnAdmin_RestoresThroughWithdrawalService() {
+        // 1. Given
+        SelectedPlacePayloadDTO place = SelectedPlacePayloadDTO.builder()
+                .address("서울특별시 동작구 상도로 369")
+                .roadAddress("서울특별시 동작구 상도로 369")
+                .latitude(37.5)
+                .longitude(126.96)
+                .build();
+        AdminSignUpRequestDTO request = new AdminSignUpRequestDTO(
+                PHONE,
+                true,
+                true,
+                new CommonAuthPayloadDTO(EMAIL, "P@ssw0rd!", null, null, null),
+                new CommonInfoPayloadDTO("숭실대 학생회", "101호", place));
+
+        Admin admin = mock(Admin.class);
+        when(admin.getPhoneNum()).thenReturn(PHONE);
+        Member member = stubWithdrawnCommonAccount(UserRole.ADMIN);
+        when(adminRepository.findById(member.getId())).thenReturn(Optional.of(admin));
+        when(realmAuthAdapter.supports(AuthRealm.COMMON)).thenReturn(true);
+        when(realmAuthAdapter.passwordEncoder()).thenReturn(passwordEncoder);
+        when(passwordEncoder.encode("P@ssw0rd!")).thenReturn("hashed");
+        when(amazonS3Manager.generateKeyName(anyString(), eq("png"))).thenReturn("key");
+        when(amazonS3Manager.uploadFile(anyString(), any())).thenReturn("sign-url");
+
+        MockMultipartFile signImage = new MockMultipartFile("signImage", "sign.png", "image/png", new byte[] {1});
+
+        // 2. When
+        SignUpResponseDTO response = signUpService.signupAdmin(request, signImage);
+
+        // 3. Then
+        verify(withdrawalService, times(1)).restoreMember(member);
+        verify(member, never()).restore();
+        verify(member, never()).changeActivationStatus(any());
+        verify(commonAuth, times(1)).updatePassword("hashed");
+        verify(realmAuthAdapter, never()).registerCredentials(any(), anyString(), anyString());
+        assertEquals(1L, response.memberId());
     }
 
     private Partner stubRestorablePartner() {
