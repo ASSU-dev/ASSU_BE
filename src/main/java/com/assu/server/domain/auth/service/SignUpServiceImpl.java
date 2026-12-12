@@ -332,7 +332,7 @@ public class SignUpServiceImpl implements SignUpService {
         requireSelectedPlace(req.commonInfo());
 
         // isActivated는 유지한다 — 승인받았던 학생회는 재승인 없이 바로 로그인 가능
-        member.restore();
+        withdrawalService.restoreMember(member);
         member.updateTermAgreements(req.locationAgree(), req.marketingAgree());
         memberRepository.save(member);
 

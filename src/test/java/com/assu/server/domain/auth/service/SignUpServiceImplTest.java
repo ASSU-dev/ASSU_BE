@@ -90,6 +90,9 @@ class SignUpServiceImplTest {
     private MemberPhoneReader partnerPhoneReader;
 
     @Mock
+    private MemberPhoneReader adminPhoneReader;
+
+    @Mock
     private RealmAuthAdapter realmAuthAdapter;
 
     @Mock
@@ -130,13 +133,14 @@ class SignUpServiceImplTest {
     @BeforeEach
     void setUp() {
         lenient().when(partnerPhoneReader.role()).thenReturn(UserRole.PARTNER);
+        lenient().when(adminPhoneReader.role()).thenReturn(UserRole.ADMIN);
         signUpService = new SignUpServiceImpl(
                 memberRepository,
                 studentProfileWriter,
                 partnerProfileWriter,
                 partnerStoreLinker,
                 adminProfileWriter,
-                List.of(partnerPhoneReader),
+                List.of(partnerPhoneReader, adminPhoneReader),
                 List.of(realmAuthAdapter),
                 amazonS3Manager,
                 jwtUtil,
@@ -500,6 +504,40 @@ class SignUpServiceImplTest {
         // 3. Then
         assertEquals(ErrorStatus.EXISTED_EMAIL, exception.getCode());
         verify(memberRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("탈퇴한 학생회가 동일 이메일로 재가입하면 탈퇴 복구 절차로 계정과 제휴를 복구한다")
+    void signupAdmin_WithdrawnAdmin_RestoresThroughWithdrawalService() {
+        // 1. Given
+        AdminSignUpRequestDTO request = new AdminSignUpRequestDTO(
+                PHONE,
+                true,
+                true,
+                new CommonAuthPayloadDTO(EMAIL, "P@ssw0rd!", null, null, null),
+                new CommonInfoPayloadDTO("숭실대 학생회", "101호", selectedPlace()));
+        Member member = stubWithdrawnCommonAccount(UserRole.ADMIN);
+        when(adminPhoneReader.getRegisteredPhoneNum(1L)).thenReturn(PHONE);
+        when(realmAuthAdapter.supports(AuthRealm.COMMON)).thenReturn(true);
+        when(realmAuthAdapter.passwordEncoder()).thenReturn(passwordEncoder);
+        when(passwordEncoder.encode("P@ssw0rd!")).thenReturn("hashed");
+        when(amazonS3Manager.generateKeyName(anyString(), eq("png"))).thenReturn("key");
+        when(amazonS3Manager.uploadFile(anyString(), any())).thenReturn("sign-url");
+        when(adminProfileWriter.restore(eq(1L), any())).thenReturn(UserBasicInfoDTO.nameOnly("숭실대 학생회"));
+        MockMultipartFile signImage = new MockMultipartFile("signImage", "sign.png", "image/png", new byte[] {1});
+
+        // 2. When
+        SignUpResponseDTO response = signUpService.signupAdmin(request, signImage);
+
+        // 3. Then
+        verify(withdrawalService, times(1)).restoreMember(member);
+        verify(member, never()).restore();
+        verify(member, never()).changeActivationStatus(any());
+        verify(commonAuth, times(1)).updatePassword("hashed");
+        verify(adminProfileWriter).restore(eq(1L), any());
+        verify(adminProfileWriter, never()).register(any(), any());
+        verify(realmAuthAdapter, never()).registerCredentials(any(), anyString(), anyString());
+        assertEquals(1L, response.memberId());
     }
 
     private void assertStudentProfileFromUSaint(StudentProfileDTO profile) {
