@@ -13,15 +13,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.dto.login.CommonLoginRequestDTO;
 import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.repository.CommonAuthRepository;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
+import com.assu.server.domain.auth.service.profile.StudentProfileWriter;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.repository.MemberRepository;
-import com.assu.server.domain.partner.repository.PartnerRepository;
-import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.config.IpRateLimitInterceptor;
 import com.assu.server.infra.aligo.client.AligoSmsClient;
@@ -114,12 +112,8 @@ class AuthRateLimitRedisIntegrationTest {
         commonAuthRepository = mock(CommonAuthRepository.class);
         aligoSmsClient = mock(AligoSmsClient.class);
         loginAttemptLimiter = new LoginAttemptLimiter(redisTemplate, new SimpleMeterRegistry(), commonAuthRepository);
-        phoneAuthService = new PhoneAuthServiceImpl(
-                redisTemplate,
-                aligoSmsClient,
-                mock(PartnerRepository.class),
-                mock(AdminRepository.class),
-                new SimpleMeterRegistry());
+        phoneAuthService =
+                new PhoneAuthServiceImpl(redisTemplate, aligoSmsClient, List.of(), new SimpleMeterRegistry());
     }
 
     private static AligoSendResponse aligoResponse(String resultCode) {
@@ -217,7 +211,7 @@ class AuthRateLimitRedisIntegrationTest {
                 LoginServiceImpl commonLogin = new LoginServiceImpl(
                         authenticationManager,
                         mock(JwtUtil.class),
-                        mock(StudentRepository.class),
+                        mock(StudentProfileWriter.class),
                         mock(MemberRepository.class),
                         mock(UserBasicInfoReader.class),
                         new SimpleMeterRegistry(),

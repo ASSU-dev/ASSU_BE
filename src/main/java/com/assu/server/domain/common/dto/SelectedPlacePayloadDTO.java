@@ -1,4 +1,4 @@
-package com.assu.server.domain.map.dto;
+package com.assu.server.domain.common.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;

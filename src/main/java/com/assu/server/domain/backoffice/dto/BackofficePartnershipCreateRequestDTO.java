@@ -1,6 +1,6 @@
 package com.assu.server.domain.backoffice.dto;
 
-import com.assu.server.domain.map.dto.SelectedPlacePayloadDTO;
+import com.assu.server.domain.common.dto.SelectedPlacePayloadDTO;
 import com.assu.server.domain.partnership.dto.PartnershipOptionRequestDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;

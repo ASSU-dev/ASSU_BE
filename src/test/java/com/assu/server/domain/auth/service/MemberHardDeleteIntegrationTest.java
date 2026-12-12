@@ -1,6 +1,10 @@
 package com.assu.server.domain.auth.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -33,6 +37,7 @@ import com.assu.server.domain.partnership.repository.GoodsRepository;
 import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.partnership.service.PaperQueryService;
+import com.assu.server.domain.report.service.ReportMemberEventListener;
 import com.assu.server.domain.review.entity.Review;
 import com.assu.server.domain.review.repository.ReviewRepository;
 import com.assu.server.domain.store.entity.Store;
@@ -45,6 +50,8 @@ import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.domain.student.repository.UserPaperRepository;
 import com.assu.server.domain.suggestion.entity.Suggestion;
 import com.assu.server.domain.suggestion.repository.SuggestionRepository;
+import com.assu.server.global.apiPayload.code.status.ErrorStatus;
+import com.assu.server.global.exception.GeneralException;
 import com.assu.server.infra.s3.AmazonS3Manager;
 import com.assu.server.infra.s3.ImageCdnManager;
 import com.assu.server.support.CommonMockConfig;
@@ -62,6 +69,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -139,6 +147,9 @@ class MemberHardDeleteIntegrationTest {
 
     @MockitoSpyBean
     private JwtUtil jwtUtil;
+
+    @MockitoSpyBean
+    private ReportMemberEventListener reportMemberEventListener;
 
     @MockitoBean
     private AmazonS3Manager amazonS3Manager;
@@ -532,6 +543,112 @@ class MemberHardDeleteIntegrationTest {
         assertThat(keptPaper.getIsActivated()).isEqualTo(ActivationStatus.INACTIVE);
         assertThat(partnershipUsageRepository.findByUnreviewedUsage(ids[2], PageRequest.of(0, 10)))
                 .isEmpty();
+    }
+
+    @Test
+    void hardDeleteMember_whenWithdrawnStudentOwnsRelatedData_thenAnonymizesHistoryAndDeletesProfile() {
+        // given
+        LocalDateTime withdrawnAt = LocalDateTime.now().minusMonths(2);
+        Fixture fixture = new TransactionTemplate(transactionManager).execute(status -> {
+            Member studentMember = createStudentMember(withdrawnAt);
+            Student student = studentOf(studentMember);
+            Admin admin = adminOf(createAdminMember(null));
+            Partner partner = partnerOf(createPartnerMember(null));
+            Store store = createStore(partner);
+
+            Paper paper = createPaper(admin, partner, store, null);
+            createUserPaper(student, paper, createContentWithGoods(paper));
+            Review review = createReview(student, partner, store);
+            AssociateCertification certification = createCertification(student, partner, store);
+            Suggestion suggestion = suggestionRepository.save(Suggestion.builder()
+                    .admin(admin)
+                    .student(student)
+                    .storeName("숭실카페")
+                    .content("제휴 요청")
+                    .build());
+
+            return new Fixture(
+                    studentMember.getId(),
+                    store.getId(),
+                    List.of(),
+                    paper.getId(),
+                    null,
+                    null,
+                    review.getId(),
+                    certification.getId(),
+                    suggestion.getId());
+        });
+
+        // when
+        boolean deleted = memberHardDeleteService.hardDeleteMember(
+                fixture.memberId(), LocalDateTime.now().minusMonths(1));
+
+        // then
+        assertThat(deleted).isTrue();
+        assertThat(memberRepository.findById(fixture.memberId())).isEmpty();
+        assertThat(studentRepository.findById(fixture.memberId())).isEmpty();
+        assertThat(userPaperRepository.findAllById(userPaperIds)).isEmpty();
+        assertThat(suggestionRepository.findById(fixture.suggestionId())).isEmpty();
+        assertThat(paperRepository.findById(fixture.keptPaperId())).isPresent();
+
+        Review keptReview = reviewRepository.findById(fixture.reviewId()).orElseThrow();
+        assertThat(keptReview.getStudent()).isNull();
+        assertThat(keptReview.getPartner()).isNotNull();
+
+        AssociateCertification keptCertification = associateCertificationRepository
+                .findById(fixture.certificationId())
+                .orElseThrow();
+        assertThat(keptCertification.getStudent()).isNull();
+    }
+
+    @Test
+    void hardDeleteMember_whenRelatedDomainListenerFails_thenRollsBackWholeDeletion() {
+        // given
+        LocalDateTime withdrawnAt = LocalDateTime.now().minusMonths(2);
+        Fixture fixture = new TransactionTemplate(transactionManager).execute(status -> {
+            Member partnerMember = createPartnerMember(withdrawnAt);
+            Partner partner = partnerOf(partnerMember);
+            Store store = createStore(partner);
+            Admin admin = adminOf(createAdminMember(null));
+            Paper paper = createPaper(admin, partner, store, "contracts/rollback-paper.pdf");
+            createContentWithGoods(paper);
+            ChattingRoom room = createRoomWithMessages(admin, partner);
+
+            return new Fixture(
+                    partnerMember.getId(),
+                    store.getId(),
+                    List.of(paper.getId()),
+                    null,
+                    null,
+                    room.getId(),
+                    null,
+                    null,
+                    null);
+        });
+        ReportMemberEventListener listenerSpy = AopTestUtils.getUltimateTargetObject(reportMemberEventListener);
+        doThrow(new GeneralException(ErrorStatus._INTERNAL_SERVER_ERROR))
+                .when(listenerSpy)
+                .anonymizeReports(any());
+
+        // when & then
+        assertThatThrownBy(() -> memberHardDeleteService.hardDeleteMember(
+                        fixture.memberId(), LocalDateTime.now().minusMonths(1)))
+                .isInstanceOf(GeneralException.class);
+
+        assertThat(memberRepository.findById(fixture.memberId())).isPresent();
+        assertThat(partnerRepository.findById(fixture.memberId())).isPresent();
+        assertThat(paperRepository.findAllById(fixture.deletedPaperIds())).hasSize(1);
+        assertThat(chatRepository.findById(fixture.roomId())).isPresent();
+        assertThat(messageRepository.findAllById(messageIds)).hasSize(2);
+        Store store = storeRepository.findById(fixture.storeId()).orElseThrow();
+        assertThat(store.getPartner()).isNotNull();
+        verify(amazonS3Manager, never()).deleteFile(anyString());
+    }
+
+    private Member createStudentMember(LocalDateTime deletedAt) {
+        Member member = saveMember(UserRole.STUDENT, deletedAt);
+        studentRepository.save(Student.builder().member(member).build());
+        return memberRepository.save(member);
     }
 
     private Member createStudentMember() {
