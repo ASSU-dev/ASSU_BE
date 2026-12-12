@@ -8,8 +8,6 @@ import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.partnership.repository.GoodsRepository;
 import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
-import com.assu.server.domain.student.repository.PartnershipUsageRepository;
-import com.assu.server.domain.student.repository.UserPaperRepository;
 import com.assu.server.infra.s3.S3FileCleaner;
 import java.time.LocalDate;
 import java.util.HashSet;
@@ -33,8 +31,7 @@ public class PartnershipMemberEventListener {
     private final PaperRepository paperRepository;
     private final PaperContentRepository paperContentRepository;
     private final GoodsRepository goodsRepository;
-    private final UserPaperRepository userPaperRepository;
-    private final PartnershipUsageRepository partnershipUsageRepository;
+    private final PaperStudentDataPort paperStudentDataPort;
     private final S3FileCleaner s3FileCleaner;
 
     @EventListener
@@ -83,9 +80,9 @@ public class PartnershipMemberEventListener {
             return;
         }
         List<String> contractImageKeys = paperRepository.findContractImageKeysByIdIn(paperIds);
-        userPaperRepository.deleteAllByPaperIdIn(paperIds);
+        paperStudentDataPort.deleteSavedPapers(paperIds);
 
-        Set<Long> keptIds = new HashSet<>(partnershipUsageRepository.findPaperIdsWithUsage(paperIds));
+        Set<Long> keptIds = new HashSet<>(paperStudentDataPort.findPaperIdsWithUsage(paperIds));
         List<Long> deletedIds =
                 paperIds.stream().filter(id -> !keptIds.contains(id)).toList();
 

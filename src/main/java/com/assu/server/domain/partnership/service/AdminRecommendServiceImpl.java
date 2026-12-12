@@ -1,10 +1,10 @@
-package com.assu.server.domain.partner.service;
+package com.assu.server.domain.partnership.service;
 
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
-import com.assu.server.domain.partner.dto.PartnerResponseDTO;
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.partner.repository.PartnerRepository;
+import com.assu.server.domain.partnership.dto.PartnerResponseDTO;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
 import java.util.List;
@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class PartnerServiceImpl implements PartnerService {
+public class AdminRecommendServiceImpl implements AdminRecommendService {
 
     private final PartnerRepository partnerRepository;
     private final AdminRepository adminRepository;

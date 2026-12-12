@@ -1,4 +1,4 @@
-package com.assu.server.domain.partner.dto;
+package com.assu.server.domain.partnership.dto;
 
 import com.assu.server.domain.admin.entity.Admin;
 import java.util.List;

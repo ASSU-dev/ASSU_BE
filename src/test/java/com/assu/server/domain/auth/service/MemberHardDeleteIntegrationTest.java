@@ -313,8 +313,10 @@ class MemberHardDeleteIntegrationTest {
                     createUserPaper(student, otherAdminPaper, createContentWithGoods(otherAdminPaper));
 
             ChattingRoom room = createRoomWithMessages(admin, partner);
-            studentAdminRepository.save(
-                    StudentAdmin.builder().student(student).admin(admin).build());
+            studentAdminRepository.save(StudentAdmin.builder()
+                    .studentId(student.getId())
+                    .admin(admin)
+                    .build());
             Suggestion suggestion = suggestionRepository.save(Suggestion.builder()
                     .admin(admin)
                     .student(student)
@@ -377,8 +379,10 @@ class MemberHardDeleteIntegrationTest {
             Paper adminPaper = createPaper(admin, partner, store, "contracts/backoffice-deleted.pdf");
             createUserPaper(student, adminPaper, createContentWithGoods(adminPaper));
             ChattingRoom room = createRoomWithMessages(admin, partner);
-            studentAdminRepository.save(
-                    StudentAdmin.builder().student(student).admin(admin).build());
+            studentAdminRepository.save(StudentAdmin.builder()
+                    .studentId(student.getId())
+                    .admin(admin)
+                    .build());
             Suggestion suggestion = suggestionRepository.save(Suggestion.builder()
                     .admin(admin)
                     .student(student)

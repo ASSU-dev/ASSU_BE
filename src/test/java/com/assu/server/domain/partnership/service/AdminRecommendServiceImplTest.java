@@ -1,4 +1,4 @@
-package com.assu.server.domain.partner.service;
+package com.assu.server.domain.partnership.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -14,9 +14,9 @@ import static org.mockito.Mockito.when;
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.member.entity.Member;
-import com.assu.server.domain.partner.dto.PartnerResponseDTO;
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.partner.repository.PartnerRepository;
+import com.assu.server.domain.partnership.dto.PartnerResponseDTO;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
 import java.util.List;
@@ -31,10 +31,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
-class PartnerServiceImplTest {
+class AdminRecommendServiceImplTest {
 
     @InjectMocks
-    private PartnerServiceImpl partnerService;
+    private AdminRecommendServiceImpl adminRecommendService;
 
     @Mock
     private PartnerRepository partnerRepository;
@@ -62,7 +62,7 @@ class PartnerServiceImplTest {
 
         // 2. When
         DatabaseException exception =
-                assertThrows(DatabaseException.class, () -> partnerService.getRandomAdmin(PARTNER_ID));
+                assertThrows(DatabaseException.class, () -> adminRecommendService.getRandomAdmin(PARTNER_ID));
 
         // 3. Then
         assertEquals(ErrorStatus.NO_SUCH_PARTNER, exception.getCode());
@@ -78,7 +78,7 @@ class PartnerServiceImplTest {
 
         // 2. When
         DatabaseException exception =
-                assertThrows(DatabaseException.class, () -> partnerService.getRandomAdmin(PARTNER_ID));
+                assertThrows(DatabaseException.class, () -> adminRecommendService.getRandomAdmin(PARTNER_ID));
 
         // 3. Then
         assertEquals(ErrorStatus.NO_SUCH_ADMIN, exception.getCode());
@@ -107,7 +107,7 @@ class PartnerServiceImplTest {
                 .thenReturn(List.of(admin));
 
         // 2. When
-        PartnerResponseDTO response = partnerService.getRandomAdmin(PARTNER_ID);
+        PartnerResponseDTO response = adminRecommendService.getRandomAdmin(PARTNER_ID);
 
         // 3. Then
         assertEquals(1, response.admins().size());
@@ -141,7 +141,7 @@ class PartnerServiceImplTest {
                 .thenReturn(List.of(admin1, admin2));
 
         // 2. When
-        PartnerResponseDTO response = partnerService.getRandomAdmin(PARTNER_ID);
+        PartnerResponseDTO response = adminRecommendService.getRandomAdmin(PARTNER_ID);
 
         // 3. Then (member가 없는 관리자는 adminUrl이 null)
         assertEquals(2, response.admins().size());

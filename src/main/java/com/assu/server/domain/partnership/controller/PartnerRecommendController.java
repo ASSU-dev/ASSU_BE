@@ -1,7 +1,7 @@
-package com.assu.server.domain.admin.controller;
+package com.assu.server.domain.partnership.controller;
 
-import com.assu.server.domain.admin.dto.AdminResponseDTO;
-import com.assu.server.domain.admin.service.AdminService;
+import com.assu.server.domain.partnership.dto.AdminResponseDTO;
+import com.assu.server.domain.partnership.service.PartnerRecommendService;
 import com.assu.server.global.apiPayload.BaseResponse;
 import com.assu.server.global.apiPayload.code.status.SuccessStatus;
 import com.assu.server.global.apiPayload.code.status.SwaggerErrorCodes;
@@ -21,9 +21,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 @RequestMapping("/admin")
 @PreAuthorize("hasRole('ADMIN')")
-public class AdminController {
+public class PartnerRecommendController {
 
-    private final AdminService adminService;
+    private final PartnerRecommendService partnerRecommendService;
 
     @Operation(
             summary = "제휴업체 추천 API",
@@ -41,6 +41,6 @@ public class AdminController {
     @ApiErrorCodeExamples(SwaggerErrorCodes.ADMIN_PARTNER_RECOMMEND)
     @GetMapping("/partner-recommend")
     public BaseResponse<AdminResponseDTO> randomPartnerRecommend(@AuthenticationPrincipal PrincipalDetails pd) {
-        return BaseResponse.onSuccess(SuccessStatus._OK, adminService.suggestRandomPartner(pd.getId()));
+        return BaseResponse.onSuccess(SuccessStatus._OK, partnerRecommendService.suggestRandomPartner(pd.getId()));
     }
 }
