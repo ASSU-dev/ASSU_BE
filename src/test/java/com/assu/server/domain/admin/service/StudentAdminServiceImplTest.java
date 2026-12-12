@@ -15,9 +15,6 @@ import com.assu.server.domain.admin.dto.StudentAdminResponseDTO;
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.admin.repository.StudentAdminRepository;
-import com.assu.server.domain.partnership.entity.Paper;
-import com.assu.server.domain.partnership.repository.PaperRepository;
-import com.assu.server.domain.store.entity.Store;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
 import java.time.LocalDate;
@@ -43,9 +40,6 @@ class StudentAdminServiceImplTest {
 
     @Mock
     private AdminRepository adminRepository;
-
-    @Mock
-    private PaperRepository paperRepository;
 
     private static final Long ADMIN_ID = 10L;
 
@@ -165,24 +159,6 @@ class StudentAdminServiceImplTest {
 
         // 3. Then
         assertEquals(ErrorStatus.NO_USAGE_DATA, exception.getCode());
-        verify(paperRepository, never()).findById(anyLong());
-    }
-
-    @Test
-    @DisplayName("1위 업체의 paper가 존재하지 않으면 NO_PAPER_FOR_STORE 예외가 발생한다")
-    void getCountUsage_PaperNotFound_ThrowsException() {
-        // 1. Given
-        givenAdmin();
-        StoreUsageWithPaperDTO top = new StoreUsageWithPaperDTO(500L, 200L, "역전할머니 맥주", 30L);
-        when(studentAdminRepository.findUsageByStoreWithPaper(ADMIN_ID)).thenReturn(List.of(top));
-        when(paperRepository.findById(500L)).thenReturn(Optional.empty());
-
-        // 2. When
-        DatabaseException exception =
-                assertThrows(DatabaseException.class, () -> studentAdminService.getCountUsage(ADMIN_ID));
-
-        // 3. Then
-        assertEquals(ErrorStatus.NO_PAPER_FOR_STORE, exception.getCode());
     }
 
     @Test
@@ -193,10 +169,6 @@ class StudentAdminServiceImplTest {
         StoreUsageWithPaperDTO top = new StoreUsageWithPaperDTO(500L, 200L, "역전할머니 맥주", 30L);
         StoreUsageWithPaperDTO second = new StoreUsageWithPaperDTO(501L, 201L, "숭실분식", 10L);
         when(studentAdminRepository.findUsageByStoreWithPaper(ADMIN_ID)).thenReturn(List.of(top, second));
-
-        Store store = Store.builder().id(200L).name("역전할머니 맥주").build();
-        Paper paper = Paper.builder().id(500L).store(store).build();
-        when(paperRepository.findById(500L)).thenReturn(Optional.of(paper));
 
         // 2. When
         StudentAdminResponseDTO.CountUsageResponseDTO response = studentAdminService.getCountUsage(ADMIN_ID);
@@ -223,28 +195,6 @@ class StudentAdminServiceImplTest {
 
         // 3. Then
         assertTrue(response.items().isEmpty());
-        verify(paperRepository, never()).findAllById(any());
-    }
-
-    @Test
-    @DisplayName("이용 내역의 paperId가 일괄 조회 결과에 없으면 NO_PAPER_FOR_STORE 예외가 발생한다")
-    void getCountUsageList_PaperMissingInBatch_ThrowsException() {
-        // 1. Given (500L은 조회되지만 501L은 조회되지 않는 상황)
-        givenAdmin();
-        StoreUsageWithPaperDTO first = new StoreUsageWithPaperDTO(500L, 200L, "역전할머니 맥주", 30L);
-        StoreUsageWithPaperDTO second = new StoreUsageWithPaperDTO(501L, 201L, "숭실분식", 10L);
-        when(studentAdminRepository.findUsageByStoreWithPaper(ADMIN_ID)).thenReturn(List.of(first, second));
-
-        Store store = Store.builder().id(200L).name("역전할머니 맥주").build();
-        Paper paper = Paper.builder().id(500L).store(store).build();
-        when(paperRepository.findAllById(List.of(500L, 501L))).thenReturn(List.of(paper));
-
-        // 2. When
-        DatabaseException exception =
-                assertThrows(DatabaseException.class, () -> studentAdminService.getCountUsageList(ADMIN_ID));
-
-        // 3. Then
-        assertEquals(ErrorStatus.NO_PAPER_FOR_STORE, exception.getCode());
     }
 
     @Test
@@ -255,12 +205,6 @@ class StudentAdminServiceImplTest {
         StoreUsageWithPaperDTO first = new StoreUsageWithPaperDTO(500L, 200L, "역전할머니 맥주", 30L);
         StoreUsageWithPaperDTO second = new StoreUsageWithPaperDTO(501L, 201L, "숭실분식", 10L);
         when(studentAdminRepository.findUsageByStoreWithPaper(ADMIN_ID)).thenReturn(List.of(first, second));
-
-        Store store1 = Store.builder().id(200L).name("역전할머니 맥주").build();
-        Store store2 = Store.builder().id(201L).name("숭실분식").build();
-        Paper paper1 = Paper.builder().id(500L).store(store1).build();
-        Paper paper2 = Paper.builder().id(501L).store(store2).build();
-        when(paperRepository.findAllById(List.of(500L, 501L))).thenReturn(List.of(paper1, paper2));
 
         // 2. When
         StudentAdminResponseDTO.CountUsageListResponseDTO response = studentAdminService.getCountUsageList(ADMIN_ID);

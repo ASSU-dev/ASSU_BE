@@ -1,7 +1,6 @@
 package com.assu.server.domain.admin.dto;
 
 import com.assu.server.domain.admin.entity.Admin;
-import com.assu.server.domain.partnership.entity.Paper;
 import java.util.List;
 import lombok.Builder;
 
@@ -31,13 +30,13 @@ public class StudentAdminResponseDTO {
     @Builder
     public record CountUsageResponseDTO(
             Long usageCount, Long adminId, String adminName, Long storeId, String storeName) {
-        public static CountUsageResponseDTO from(Admin admin, Paper paper, Long total) {
+        public static CountUsageResponseDTO from(Admin admin, StoreUsageWithPaperDTO storeUsage) {
             return CountUsageResponseDTO.builder()
-                    .usageCount(total)
+                    .usageCount(storeUsage.usageCount())
                     .adminId(admin.getId())
                     .adminName(admin.getName())
-                    .storeId(paper.getStore().getId())
-                    .storeName(paper.getStore().getName())
+                    .storeId(storeUsage.storeId())
+                    .storeName(storeUsage.storeName())
                     .build();
         }
     }

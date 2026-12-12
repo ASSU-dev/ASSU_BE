@@ -1,4 +1,4 @@
-package com.assu.server.domain.partnership.dto;
+package com.assu.server.domain.certification.dto;
 
 import com.assu.server.domain.student.entity.PartnershipUsage;
 import com.assu.server.domain.student.entity.Student;

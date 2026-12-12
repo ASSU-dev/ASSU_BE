@@ -1,8 +1,0 @@
-package com.assu.server.domain.partner.service;
-
-import com.assu.server.domain.partner.dto.PartnerResponseDTO;
-
-public interface PartnerService {
-
-    PartnerResponseDTO getRandomAdmin(Long partnerId);
-}

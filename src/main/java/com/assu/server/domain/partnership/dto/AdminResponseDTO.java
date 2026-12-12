@@ -1,4 +1,4 @@
-package com.assu.server.domain.admin.dto;
+package com.assu.server.domain.partnership.dto;
 
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.infra.s3.ImageCdnManager;

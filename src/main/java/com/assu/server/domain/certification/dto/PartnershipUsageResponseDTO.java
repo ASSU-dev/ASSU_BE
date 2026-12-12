@@ -1,4 +1,4 @@
-package com.assu.server.domain.partnership.dto;
+package com.assu.server.domain.certification.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 

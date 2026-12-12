@@ -1,7 +1,7 @@
-package com.assu.server.domain.partner.controller;
+package com.assu.server.domain.partnership.controller;
 
-import com.assu.server.domain.partner.dto.PartnerResponseDTO;
-import com.assu.server.domain.partner.service.PartnerService;
+import com.assu.server.domain.partnership.dto.PartnerResponseDTO;
+import com.assu.server.domain.partnership.service.AdminRecommendService;
 import com.assu.server.global.apiPayload.BaseResponse;
 import com.assu.server.global.apiPayload.code.status.SuccessStatus;
 import com.assu.server.global.apiPayload.code.status.SwaggerErrorCodes;
@@ -21,9 +21,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/partner")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('PARTNER')")
-public class PartnerController {
+public class AdminRecommendController {
 
-    private final PartnerService partnerService;
+    private final AdminRecommendService adminRecommendService;
 
     @Operation(
             summary = "관리자 추천 API",
@@ -41,6 +41,6 @@ public class PartnerController {
     @ApiErrorCodeExamples(SwaggerErrorCodes.PARTNER_RANDOM_ADMIN_RECOMMEND)
     @GetMapping("/admin-recommend")
     public BaseResponse<PartnerResponseDTO> randomAdminRecommend(@AuthenticationPrincipal PrincipalDetails pd) {
-        return BaseResponse.onSuccess(SuccessStatus._OK, partnerService.getRandomAdmin(pd.getId()));
+        return BaseResponse.onSuccess(SuccessStatus._OK, adminRecommendService.getRandomAdmin(pd.getId()));
     }
 }
