@@ -31,9 +31,6 @@ class DomainCycleArchitectureTest {
     private static final Pattern MODULE =
             Pattern.compile("^com\\.assu\\.server\\.((?:domain|global|infra)\\.\\w+)\\..*");
 
-    // 전체 빈을 조립하는 설정 패키지는 모든 모듈을 알아도 되므로(composition root) 순환 판단에서 뺀다
-    private static final Set<String> COMPOSITION_ROOTS = Set.of("global.config");
-
     @Test
     void moduleCyclesShouldNotGrow() throws IOException {
         Set<String> cyclicEdges = findCyclicEdges(collectModuleEdges());
@@ -102,9 +99,7 @@ class DomainCycleArchitectureTest {
 
     private Optional<String> moduleOf(String className) {
         Matcher matcher = MODULE.matcher(className);
-        return matcher.matches()
-                ? Optional.of(matcher.group(1)).filter(module -> !COMPOSITION_ROOTS.contains(module))
-                : Optional.empty();
+        return matcher.matches() ? Optional.of(matcher.group(1)) : Optional.empty();
     }
 
     // 작업 디렉터리와 무관하게 찾도록, 컴파일된 테스트 클래스 위치에서 프로젝트 루트(settings.gradle)를 거슬러 찾는다

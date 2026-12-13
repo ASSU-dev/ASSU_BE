@@ -3,7 +3,7 @@ package com.assu.server.global.exception;
 import com.assu.server.global.apiPayload.BaseResponse;
 import com.assu.server.global.apiPayload.code.ErrorReasonDTO;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
-import com.assu.server.global.util.ClientIpResolver;
+import com.assu.server.global.web.ClientIpResolver;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;

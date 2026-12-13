@@ -1,6 +1,0 @@
-domain.common -> global.exception
-domain.notification -> infra.firebase
-global.exception -> global.util
-global.util -> domain.common
-global.util -> global.exception
-infra.firebase -> domain.notification

@@ -2,6 +2,7 @@ package com.assu.server.domain.notification.service;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -42,7 +43,7 @@ class NotificationListenerTest {
 
     @Test
     void onMessage_whenAllTokensFailWithRetryableErrors_thenSchedulesRetry() throws Exception {
-        when(fcmClient.sendToMemberId(anyLong(), any(), any(), any()))
+        when(fcmClient.sendToMemberId(anyLong(), any(), any(), any(), any()))
                 .thenReturn(new FcmClient.FcmResult(0, 2, 2, List.of()));
 
         listener.onMessage(message(), channel, TAG);
@@ -54,7 +55,7 @@ class NotificationListenerTest {
 
     @Test
     void onMessage_whenSomeTokensSucceed_thenMarksSentWithoutRetry() throws Exception {
-        when(fcmClient.sendToMemberId(anyLong(), any(), any(), any()))
+        when(fcmClient.sendToMemberId(anyLong(), any(), any(), any(), any()))
                 .thenReturn(new FcmClient.FcmResult(1, 1, 1, List.of()));
 
         listener.onMessage(message(), channel, TAG);
@@ -66,7 +67,7 @@ class NotificationListenerTest {
     @Test
     void onMessage_whenMarkSentKeepsFailingAfterDelivery_thenAcksAndRetriesInBackground() throws Exception {
         ReflectionTestUtils.setField(listener, "deferredMarkSentDelayMillis", 10L);
-        when(fcmClient.sendToMemberId(anyLong(), any(), any(), any()))
+        when(fcmClient.sendToMemberId(anyLong(), any(), any(), any(), any()))
                 .thenReturn(new FcmClient.FcmResult(1, 0, 0, List.of()));
         doThrow(new IllegalStateException("db down"))
                 .doThrow(new IllegalStateException("db down"))
@@ -86,7 +87,7 @@ class NotificationListenerTest {
 
     @Test
     void onMessage_whenMarkSentFailsOnce_thenRetriesAndSucceeds() throws Exception {
-        when(fcmClient.sendToMemberId(anyLong(), any(), any(), any()))
+        when(fcmClient.sendToMemberId(anyLong(), any(), any(), any(), any()))
                 .thenReturn(new FcmClient.FcmResult(1, 0, 0, List.of()));
         doThrow(new IllegalStateException("db blip"))
                 .doNothing()
@@ -106,7 +107,7 @@ class NotificationListenerTest {
 
         listener.onMessage(message(), channel, TAG);
 
-        verify(fcmClient, never()).sendToMemberId(anyLong(), any(), any(), any());
+        verify(fcmClient, never()).sendToMemberId(anyLong(), any(), any(), any(), any());
         verify(channel).basicAck(TAG, false);
     }
 
@@ -116,8 +117,20 @@ class NotificationListenerTest {
 
         listener.onMessage(message(), channel, TAG);
 
-        verify(fcmClient, never()).sendToMemberId(anyLong(), any(), any(), any());
+        verify(fcmClient, never()).sendToMemberId(anyLong(), any(), any(), any(), any());
         verify(channel).basicAck(TAG, false);
+    }
+
+    @Test
+    void onMessage_whenOrderNotification_thenSendsWithUrgentTier() throws Exception {
+        when(fcmClient.sendToMemberId(anyLong(), any(), any(), any(), any()))
+                .thenReturn(new FcmClient.FcmResult(1, 0, 0, List.of()));
+        NotificationMessageDTO order = new NotificationMessageDTO(
+                String.valueOf(OUTBOX_ID), RECEIVER_ID, "title", "body", Map.of("type", "ORDER"));
+
+        listener.onMessage(order, channel, TAG);
+
+        verify(fcmClient).sendToMemberId(eq(RECEIVER_ID), eq(FcmClient.PushTier.URGENT), any(), any(), any());
     }
 
     private NotificationMessageDTO message() {

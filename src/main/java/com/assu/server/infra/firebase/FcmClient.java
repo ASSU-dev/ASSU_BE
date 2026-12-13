@@ -3,7 +3,6 @@ package com.assu.server.infra.firebase;
 import com.assu.server.domain.deviceToken.entity.DeviceToken;
 import com.assu.server.domain.deviceToken.repository.DeviceTokenRepository;
 import com.assu.server.domain.deviceToken.service.DeviceTokenService;
-import com.assu.server.domain.notification.entity.enums.NotificationType;
 import com.google.api.core.ApiFuture;
 import com.google.firebase.messaging.AndroidConfig;
 import com.google.firebase.messaging.AndroidNotification;
@@ -47,7 +46,7 @@ public class FcmClient {
      * - 실패 토큰(UNREGISTERED/INVALID_ARGUMENT)은 즉시 비활성화
      * - 결과 요약을 반환
      */
-    public FcmResult sendToMemberId(Long memberId, String title, String body, Map<String, String> data)
+    public FcmResult sendToMemberId(Long memberId, PushTier tier, String title, String body, Map<String, String> data)
             throws TimeoutException, InterruptedException, FirebaseMessagingException, ExecutionException {
         if (memberId == null) throw new IllegalArgumentException("receiverId is null");
 
@@ -66,8 +65,6 @@ public class FcmClient {
         String refId = data != null ? data.getOrDefault("refId", "") : "";
         String deeplink = data != null ? data.getOrDefault("deeplink", "") : "";
         String notificationId = data != null ? data.getOrDefault("notificationId", "") : "";
-
-        PushTier tier = PushTier.of(type);
 
         com.google.firebase.messaging.MulticastMessage msg = com.google.firebase.messaging.MulticastMessage.builder()
                 .addAllTokens(tokens)
@@ -172,7 +169,7 @@ public class FcmClient {
     }
 
     // iOS는 notification 필드가 없으면 표시하지 않고, Android 채널은 앱이 같은 ID로 생성해야 중요도가 적용된다.
-    enum PushTier {
+    public enum PushTier {
         URGENT(AndroidConfig.Priority.HIGH, "chat", "10", "active", true),
         NORMAL(AndroidConfig.Priority.NORMAL, "default", "5", "active", true),
         MARKETING(AndroidConfig.Priority.NORMAL, "marketing", "5", "passive", false);
@@ -194,20 +191,6 @@ public class FcmClient {
             this.apnsPriority = apnsPriority;
             this.interruptionLevel = interruptionLevel;
             this.withSound = withSound;
-        }
-
-        static PushTier of(String type) {
-            NotificationType notificationType;
-            try {
-                notificationType = NotificationType.valueOf(type);
-            } catch (IllegalArgumentException | NullPointerException e) {
-                return NORMAL;
-            }
-            return switch (notificationType) {
-                case CHAT, ORDER -> URGENT;
-                case BACKOFFICE, RECOMMENDATION -> MARKETING;
-                default -> NORMAL;
-            };
         }
 
         AndroidConfig androidConfig() {
