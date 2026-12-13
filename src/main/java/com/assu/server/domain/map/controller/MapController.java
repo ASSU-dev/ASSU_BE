@@ -101,8 +101,8 @@ public class MapController {
             @RequestParam(required = false) StoreCategory storeCategory,
             @RequestParam(required = false) Long adminId,
             @AuthenticationPrincipal PrincipalDetails pd) {
-        Long memberId = pd.getMember().getId();
-        UserRole role = pd.getMember().getRole();
+        Long memberId = pd.getId();
+        UserRole role = pd.getRole();
 
         return switch (role) {
             case STUDENT ->
@@ -166,8 +166,8 @@ public class MapController {
     @GetMapping("/search")
     public BaseResponse<?> getLocationsByKeyword(
             @RequestParam("searchKeyword") @NotNull String keyword, @AuthenticationPrincipal PrincipalDetails pd) {
-        Long memberId = pd.getMember().getId();
-        UserRole role = pd.getMember().getRole();
+        Long memberId = pd.getId();
+        UserRole role = pd.getRole();
 
         return switch (role) {
             case STUDENT -> {

@@ -53,7 +53,7 @@ public class GroupCertificationController {
                         dto.sessionId());
 
                 if (principalDetails != null) {
-                    return certificationService.handleCertification(dto, principalDetails.getMember());
+                    return certificationService.handleCertification(dto, principalDetails.getId());
                 }
             } catch (Exception e) {
                 log.error("### ERROR ### 인증 처리 중 오류 발생: {}", e.getMessage(), e);

@@ -48,7 +48,7 @@ public class ReportController {
     public BaseResponse<ReportResponseDTO.CreateReportResponse> reportContent(
             @AuthenticationPrincipal PrincipalDetails principalDetails,
             @RequestBody @Valid ReportRequestDTO.CreateContentReportRequest request) {
-        Long reporterId = principalDetails.getMember().getId();
+        Long reporterId = principalDetails.getId();
         ReportResponseDTO.CreateReportResponse response = reportService.reportContent(reporterId, request);
         return BaseResponse.onSuccess(SuccessStatus.REPORT_SUCCESS, response);
     }
@@ -72,7 +72,7 @@ public class ReportController {
     public BaseResponse<ReportResponseDTO.CreateReportResponse> reportStudent(
             @AuthenticationPrincipal PrincipalDetails principalDetails,
             @RequestBody @Valid ReportRequestDTO.CreateStudentReportRequest request) {
-        Long reporterId = principalDetails.getMember().getId();
+        Long reporterId = principalDetails.getId();
         ReportResponseDTO.CreateReportResponse response = reportService.reportStudent(reporterId, request);
         return BaseResponse.onSuccess(SuccessStatus.REPORT_SUCCESS, response);
     }

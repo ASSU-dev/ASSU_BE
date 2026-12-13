@@ -2,7 +2,6 @@ package com.assu.server.domain.qr.service;
 
 import static com.assu.server.domain.qr.dto.TemporaryQrRequestDTO.toQr;
 
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.qr.dto.TemporaryQrRequestDTO;
 import com.assu.server.domain.qr.dto.TemporaryQrResponseDTO;
 import com.assu.server.domain.qr.entity.Qr;
@@ -27,17 +26,17 @@ public class TemporaryQrServiceImpl implements TemporaryQrService {
 
     @Override
     @Transactional
-    public void insertData(TemporaryQrRequestDTO dto, Member member) {
-        studentRepository.findById(member.getId()).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_STUDENT));
+    public void insertData(TemporaryQrRequestDTO dto, Long memberId) {
+        studentRepository.findById(memberId).orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_STUDENT));
 
-        Qr qr = toQr(dto, member.getId());
+        Qr qr = toQr(dto, memberId);
         temporaryQrRepository.save(qr);
     }
 
     @Override
-    public List<TemporaryQrResponseDTO> getTemporaryQrData(Member member) {
+    public List<TemporaryQrResponseDTO> getTemporaryQrData(Long memberId) {
         Student student = studentRepository
-                .findById(member.getId())
+                .findById(memberId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_STUDENT));
 
         List<TemporaryQrResponseDTO> result =

@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -15,7 +14,6 @@ import static org.mockito.Mockito.when;
 import com.assu.server.domain.certification.dto.PartnershipFinalRequestDTO;
 import com.assu.server.domain.certification.dto.PartnershipUsageResponseDTO;
 import com.assu.server.domain.common.entity.enums.University;
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.notification.service.NotificationCommandService;
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.partnership.entity.Paper;
@@ -90,11 +88,10 @@ class PartnershipUsageRecordServiceImplTest {
                 500L, ADMIN_ID, "03", "총학생회", "역전할머니 맥주", "생맥주 1잔 무료", 1000L, null, List.of(), null);
         when(contentRepository.findById(1000L)).thenReturn(Optional.empty());
 
-        Member member = mock(Member.class);
-
         // 2. When
         GeneralException exception = assertThrows(
-                GeneralException.class, () -> partnershipUsageRecordService.recordPartnershipUsage(request, member));
+                GeneralException.class,
+                () -> partnershipUsageRecordService.recordPartnershipUsage(request, REQUESTER_ID));
 
         // 3. Then
         assertEquals(ErrorStatus.NO_SUCH_CONTENT, exception.getCode());
@@ -106,11 +103,7 @@ class PartnershipUsageRecordServiceImplTest {
                 500L, ADMIN_ID, "03", "총학생회", "역전할머니 맥주", "생맥주 1잔 무료", 1000L, null, userIds, sessionId);
     }
 
-    private Member requester() {
-        Member member = mock(Member.class);
-        when(member.getId()).thenReturn(1L);
-        return member;
-    }
+    private static final Long REQUESTER_ID = 1L;
 
     private void givenContentOfStore(Long storeId) {
         Store store = Store.builder().id(storeId).partner(partner()).build();
@@ -136,7 +129,7 @@ class PartnershipUsageRecordServiceImplTest {
         when(studentRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(student1, student2));
 
         // when
-        partnershipUsageRecordService.recordPartnershipUsage(usageRequest(List.of(1L, 2L, 3L), null), requester());
+        partnershipUsageRecordService.recordPartnershipUsage(usageRequest(List.of(1L, 2L, 3L), null), REQUESTER_ID);
 
         // then
         verify(studentService, times(1)).addStampIfNotStampedToday(1L);
@@ -168,7 +161,7 @@ class PartnershipUsageRecordServiceImplTest {
 
         // when
         PartnershipUsageResponseDTO response =
-                partnershipUsageRecordService.recordPartnershipUsage(usageRequest(List.of(1L, 2L), null), requester());
+                partnershipUsageRecordService.recordPartnershipUsage(usageRequest(List.of(1L, 2L), null), REQUESTER_ID);
 
         // then
         assertTrue(response.stampApplied());
@@ -190,7 +183,7 @@ class PartnershipUsageRecordServiceImplTest {
 
         // when
         PartnershipUsageResponseDTO response =
-                partnershipUsageRecordService.recordPartnershipUsage(usageRequest(List.of(1L, 2L), null), requester());
+                partnershipUsageRecordService.recordPartnershipUsage(usageRequest(List.of(1L, 2L), null), REQUESTER_ID);
 
         // then
         assertFalse(response.stampApplied());
@@ -208,7 +201,7 @@ class PartnershipUsageRecordServiceImplTest {
                 .thenReturn(List.of(Student.builder().id(1L).build()));
 
         // when
-        partnershipUsageRecordService.recordPartnershipUsage(usageRequest(null, 123L), requester());
+        partnershipUsageRecordService.recordPartnershipUsage(usageRequest(null, 123L), REQUESTER_ID);
 
         // then
         verify(certificationService, times(1)).claimCertifiedParticipants(1L, 500L, 123L, null);
@@ -225,7 +218,7 @@ class PartnershipUsageRecordServiceImplTest {
 
         // when
         PartnershipUsageResponseDTO response =
-                partnershipUsageRecordService.recordPartnershipUsage(usageRequest(List.of(1L, 2L), null), requester());
+                partnershipUsageRecordService.recordPartnershipUsage(usageRequest(List.of(1L, 2L), null), REQUESTER_ID);
 
         // then
         assertFalse(response.stampApplied());
@@ -245,7 +238,7 @@ class PartnershipUsageRecordServiceImplTest {
         // when
         GeneralException exception = assertThrows(
                 GeneralException.class,
-                () -> partnershipUsageRecordService.recordPartnershipUsage(usageRequest(null, null), requester()));
+                () -> partnershipUsageRecordService.recordPartnershipUsage(usageRequest(null, null), REQUESTER_ID));
 
         // then
         assertEquals(ErrorStatus.USAGE_CERTIFICATION_REQUIRED, exception.getCode());
@@ -261,8 +254,7 @@ class PartnershipUsageRecordServiceImplTest {
         // when
         GeneralException exception = assertThrows(
                 GeneralException.class,
-                () -> partnershipUsageRecordService.recordPartnershipUsage(
-                        usageRequest(null, null), mock(Member.class)));
+                () -> partnershipUsageRecordService.recordPartnershipUsage(usageRequest(null, null), REQUESTER_ID));
 
         // then
         assertEquals(ErrorStatus.NO_SUCH_CONTENT, exception.getCode());

@@ -102,7 +102,7 @@ class CertificationServiceImplTest {
         CertificationGroupRequestDTO dto = new CertificationGroupRequestDTO(4, 7L, 45L, 1, 3L);
 
         // when
-        CertificationResponseDTO result = certificationService.getSessionId(dto, member);
+        CertificationResponseDTO result = certificationService.getSessionId(dto, member.getId());
 
         // then
         assertThat(result.sessionId()).isEqualTo(123L);
@@ -118,7 +118,7 @@ class CertificationServiceImplTest {
         CertificationGroupRequestDTO dto = new CertificationGroupRequestDTO(4, 7L, 45L, 1, null);
 
         // when
-        CertificationResponseDTO result = certificationService.getSessionId(dto, member);
+        CertificationResponseDTO result = certificationService.getSessionId(dto, member.getId());
 
         // then
         assertThat(result.sessionId()).isEqualTo(123L);
@@ -134,7 +134,7 @@ class CertificationServiceImplTest {
         CertificationGroupRequestDTO dto = new CertificationGroupRequestDTO(4, 7L, 45L, 1, 3L);
 
         // when & then
-        assertThatThrownBy(() -> certificationService.getSessionId(dto, member))
+        assertThatThrownBy(() -> certificationService.getSessionId(dto, member.getId()))
                 .isInstanceOf(GeneralException.class)
                 .extracting(e -> ((GeneralException) e).getCode())
                 .isEqualTo(ErrorStatus.NO_SUCH_CONTENT);
