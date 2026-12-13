@@ -59,7 +59,7 @@ public class ChatController {
     public BaseResponse<ChatResponseDTO.CreateChatRoomResponseDTO> createChatRoom(
             @AuthenticationPrincipal PrincipalDetails pd,
             @RequestBody ChatRequestDTO.CreateChatRoomRequestDTO request) {
-        Long memberId = pd.getMember().getId();
+        Long memberId = pd.getId();
         return BaseResponse.onSuccess(SuccessStatus._OK, chatService.createChatRoom(request, memberId));
     }
 
@@ -71,7 +71,7 @@ public class ChatController {
     @PreAuthorize("hasAnyRole('ADMIN', 'PARTNER')")
     @GetMapping("/rooms")
     public BaseResponse<List<ChatRoomListResultDTO>> getChatRoomList(@AuthenticationPrincipal PrincipalDetails pd) {
-        Long memberId = pd.getMember().getId();
+        Long memberId = pd.getId();
         return BaseResponse.onSuccess(SuccessStatus._OK, chatService.getChatRoomList(memberId));
     }
 
@@ -114,7 +114,7 @@ public class ChatController {
     @PatchMapping("/rooms/{roomId}/read")
     public BaseResponse<ChatResponseDTO.ReadMessageResponseDTO> readMessage(
             @AuthenticationPrincipal PrincipalDetails pd, @PathVariable Long roomId) {
-        Long memberId = pd.getMember().getId();
+        Long memberId = pd.getId();
         ChatResponseDTO.ReadMessageResponseDTO response = chatService.readMessage(roomId, memberId);
         return BaseResponse.onSuccess(SuccessStatus._OK, response);
     }
@@ -131,7 +131,7 @@ public class ChatController {
     @GetMapping("/rooms/{roomId}/messages")
     public BaseResponse<ChatResponseDTO.ChatHistoryResponseDTO> getChatHistory(
             @AuthenticationPrincipal PrincipalDetails pd, @PathVariable Long roomId) {
-        Long memberId = pd.getMember().getId();
+        Long memberId = pd.getId();
         ChatResponseDTO.ChatHistoryResponseDTO response = chatService.readHistory(roomId, memberId);
         return BaseResponse.onSuccess(SuccessStatus._OK, response);
     }
@@ -149,7 +149,7 @@ public class ChatController {
     @DeleteMapping("/rooms/{roomId}/leave")
     public BaseResponse<ChatResponseDTO.LeaveChattingRoomResponseDTO> leaveChattingRoom(
             @AuthenticationPrincipal PrincipalDetails pd, @PathVariable Long roomId) {
-        Long memberId = pd.getMember().getId();
+        Long memberId = pd.getId();
         return BaseResponse.onSuccess(SuccessStatus._OK, chatService.leaveChattingRoom(roomId, memberId));
     }
 
@@ -166,7 +166,7 @@ public class ChatController {
     @PostMapping("/block")
     public BaseResponse<BlockResponseDTO.BlockMemberDTO> block(
             @AuthenticationPrincipal PrincipalDetails pd, @RequestBody BlockRequestDTO.BlockMemberRequestDTO request) {
-        Long memberId = pd.getMember().getId();
+        Long memberId = pd.getId();
         return BaseResponse.onSuccess(SuccessStatus._OK, blockService.blockMember(memberId, request.opponentId()));
     }
 
@@ -182,7 +182,7 @@ public class ChatController {
     @GetMapping("/check/block/{opponentId}")
     public BaseResponse<BlockResponseDTO.CheckBlockMemberDTO> checkBlock(
             @AuthenticationPrincipal PrincipalDetails pd, @PathVariable Long opponentId) {
-        Long memberId = pd.getMember().getId();
+        Long memberId = pd.getId();
         return BaseResponse.onSuccess(SuccessStatus._OK, blockService.checkBlock(memberId, opponentId));
     }
 
@@ -198,7 +198,7 @@ public class ChatController {
     @DeleteMapping("/unblock")
     public BaseResponse<BlockResponseDTO.BlockMemberDTO> unblock(
             @AuthenticationPrincipal PrincipalDetails pd, @RequestParam Long opponentId) {
-        Long memberId = pd.getMember().getId();
+        Long memberId = pd.getId();
         return BaseResponse.onSuccess(SuccessStatus._OK, blockService.unblockMember(memberId, opponentId));
     }
 
@@ -212,7 +212,7 @@ public class ChatController {
     @GetMapping("/block-list")
     public BaseResponse<List<BlockResponseDTO.BlockMemberDTO>> getBlockList(
             @AuthenticationPrincipal PrincipalDetails pd) {
-        Long memberId = pd.getMember().getId();
+        Long memberId = pd.getId();
         return BaseResponse.onSuccess(SuccessStatus._OK, blockService.getMyBlockList(memberId));
     }
 }

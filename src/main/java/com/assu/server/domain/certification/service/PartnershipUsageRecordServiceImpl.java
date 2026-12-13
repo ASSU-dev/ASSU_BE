@@ -2,7 +2,6 @@ package com.assu.server.domain.certification.service;
 
 import com.assu.server.domain.certification.dto.PartnershipFinalRequestDTO;
 import com.assu.server.domain.certification.dto.PartnershipUsageResponseDTO;
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.notification.service.NotificationCommandService;
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.partnership.entity.Paper;
@@ -38,7 +37,7 @@ public class PartnershipUsageRecordServiceImpl implements PartnershipUsageRecord
 
     @Override
     @Transactional
-    public PartnershipUsageResponseDTO recordPartnershipUsage(PartnershipFinalRequestDTO dto, Member member) {
+    public PartnershipUsageResponseDTO recordPartnershipUsage(PartnershipFinalRequestDTO dto, Long memberId) {
         PaperContent content = contentRepository
                 .findById(dto.contentId())
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_CONTENT));
@@ -52,7 +51,7 @@ public class PartnershipUsageRecordServiceImpl implements PartnershipUsageRecord
 
         // 클라이언트가 보낸 userIds 대신 서버의 인증 기록으로 참여자를 정하고, 인증 한 건당 한 번만 기록한다
         List<Long> participantIds = certificationService.claimCertifiedParticipants(
-                member.getId(), dto.storeId(), dto.sessionId(), dto.userIds());
+                memberId, dto.storeId(), dto.sessionId(), dto.userIds());
         if (participantIds.isEmpty()) {
             return PartnershipUsageResponseDTO.of(false);
         }
@@ -63,7 +62,7 @@ public class PartnershipUsageRecordServiceImpl implements PartnershipUsageRecord
         List<PartnershipUsage> usages = new ArrayList<>();
         for (Student student : studentsToUpdate) {
             boolean isStamped = studentService.addStampIfNotStampedToday(student.getId());
-            if (student.getId().equals(member.getId())) {
+            if (student.getId().equals(memberId)) {
                 isRequesterStamped = isStamped;
             }
             usages.add(dto.toPartnershipUsage(student, paper.getId()));

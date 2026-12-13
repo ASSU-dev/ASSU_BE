@@ -13,7 +13,6 @@ import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
 import com.assu.server.domain.chat.repository.ChatRepository;
 import com.assu.server.domain.common.enums.UserRole;
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import com.assu.server.global.util.PrincipalDetails;
@@ -224,10 +223,8 @@ class StompAuthChannelInterceptorTest {
     }
 
     private Authentication authenticationOf(UserRole role) {
-        PrincipalDetails principal = PrincipalDetails.builder()
-                .role(role)
-                .member(Member.builder().id(MEMBER_ID).role(role).build())
-                .build();
+        PrincipalDetails principal =
+                PrincipalDetails.builder().memberId(MEMBER_ID).role(role).build();
         return new UsernamePasswordAuthenticationToken(principal, null, List.of());
     }
 

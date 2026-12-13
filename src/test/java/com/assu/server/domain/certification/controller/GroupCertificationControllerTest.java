@@ -7,7 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.assu.server.domain.certification.dto.GroupSessionRequestDTO;
 import com.assu.server.domain.certification.service.CertificationService;
-import com.assu.server.domain.member.entity.Member;
+import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import com.assu.server.global.util.PrincipalDetails;
@@ -31,10 +31,8 @@ class GroupCertificationControllerTest {
         meterRegistry = new SimpleMeterRegistry();
         controller = new GroupCertificationController(certificationService, meterRegistry);
 
-        Member member = mock(Member.class);
-        when(member.getId()).thenReturn(1L);
         PrincipalDetails principalDetails =
-                PrincipalDetails.builder().memberId(1L).member(member).build();
+                PrincipalDetails.builder().memberId(1L).role(UserRole.STUDENT).build();
         principal = new UsernamePasswordAuthenticationToken(principalDetails, null);
     }
 

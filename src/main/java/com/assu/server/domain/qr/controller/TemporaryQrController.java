@@ -45,7 +45,7 @@ public class TemporaryQrController {
                             + "  - 성공 시 200(OK)\n")
     public ResponseEntity<BaseResponse<Void>> insertQrData(
             @RequestBody TemporaryQrRequestDTO dto, @AuthenticationPrincipal PrincipalDetails pd) {
-        temporaryQrService.insertData(dto, pd.getMember());
+        temporaryQrService.insertData(dto, pd.getId());
         return ResponseEntity.ok(BaseResponse.onSuccessWithoutData(SuccessStatus._OK));
     }
 
@@ -83,7 +83,7 @@ public class TemporaryQrController {
     public ResponseEntity<BaseResponse<List<TemporaryQrResponseDTO>>> getMyStampData(
             @AuthenticationPrincipal PrincipalDetails pd) {
         return ResponseEntity.ok(BaseResponse.onSuccess(
-                SuccessStatus.TEMPORARY_QR_DATA_SUCCESS, temporaryQrService.getTemporaryQrData(pd.getMember())));
+                SuccessStatus.TEMPORARY_QR_DATA_SUCCESS, temporaryQrService.getTemporaryQrData(pd.getId())));
     }
 
     // @PatchMapping("/stamp")

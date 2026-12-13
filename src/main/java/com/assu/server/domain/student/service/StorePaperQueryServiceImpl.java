@@ -6,7 +6,6 @@ import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.service.AdminService;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.partnership.dto.PaperContentResponseDTO;
 import com.assu.server.domain.partnership.dto.PaperResponseDTO;
 import com.assu.server.domain.partnership.entity.Paper;
@@ -36,13 +35,13 @@ public class StorePaperQueryServiceImpl implements StorePaperQueryService {
     private final StudentRepository studentRepository;
 
     @Override
-    public PaperResponseDTO getStorePaperContent(Long storeId, Member member) {
+    public PaperResponseDTO getStorePaperContent(Long storeId, Long memberId, UserRole role) {
 
         // 역할이 학생이 아닌 경우 : 이미 type별로 ui를 분기 시켜놔서 그럴일 없을 것 같긴 하지만 혹시 몰라서 처리함
-        if (member.getRole() != UserRole.STUDENT) throw new GeneralException(ErrorStatus.NO_STUDENT_TYPE);
+        if (role != UserRole.STUDENT) throw new GeneralException(ErrorStatus.NO_STUDENT_TYPE);
 
         Student student = studentRepository
-                .findById(member.getId())
+                .findById(memberId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_STUDENT));
 
         // 유저의 학교, 단과대, 학부 정보를 조회하여 일치하는 admin을 찾습니다.

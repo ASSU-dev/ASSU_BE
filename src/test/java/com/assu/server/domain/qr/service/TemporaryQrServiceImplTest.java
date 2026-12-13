@@ -58,7 +58,8 @@ class TemporaryQrServiceImplTest {
         // 2. When
         GeneralException exception = assertThrows(
                 GeneralException.class,
-                () -> temporaryQrService.insertData(new TemporaryQrRequestDTO("총학생회", SortByMethod.REVIEW), member));
+                () -> temporaryQrService.insertData(
+                        new TemporaryQrRequestDTO("총학생회", SortByMethod.REVIEW), member.getId()));
 
         // 3. Then
         assertEquals(ErrorStatus.NO_SUCH_STUDENT, exception.getCode());
@@ -75,7 +76,7 @@ class TemporaryQrServiceImplTest {
         when(studentRepository.findById(STUDENT_ID)).thenReturn(Optional.of(student));
 
         // 2. When
-        temporaryQrService.insertData(new TemporaryQrRequestDTO("총학생회", SortByMethod.REVIEW), member);
+        temporaryQrService.insertData(new TemporaryQrRequestDTO("총학생회", SortByMethod.REVIEW), member.getId());
 
         // 3. Then
         ArgumentCaptor<Qr> qrCaptor = ArgumentCaptor.forClass(Qr.class);

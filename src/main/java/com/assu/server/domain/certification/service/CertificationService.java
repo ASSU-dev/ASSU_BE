@@ -6,20 +6,19 @@ import com.assu.server.domain.certification.dto.CertificationProgressResponseDTO
 import com.assu.server.domain.certification.dto.CertificationResponseDTO;
 import com.assu.server.domain.certification.dto.CertificationSessionResponseDTO;
 import com.assu.server.domain.certification.dto.GroupSessionRequestDTO;
-import com.assu.server.domain.member.entity.Member;
 import java.util.List;
 
 public interface CertificationService {
 
-    CertificationResponseDTO getSessionId(CertificationGroupRequestDTO dto, Member member);
+    CertificationResponseDTO getSessionId(CertificationGroupRequestDTO dto, Long memberId);
 
     CertificationSessionResponseDTO getSession(Long sessionId);
 
-    void expireSession(Long sessionId, Member member);
+    void expireSession(Long sessionId, Long memberId);
 
-    CertificationProgressResponseDTO handleCertification(GroupSessionRequestDTO dto, Member member);
+    CertificationProgressResponseDTO handleCertification(GroupSessionRequestDTO dto, Long memberId);
 
-    void certificatePersonal(CertificationPersonalRequestDTO dto, Member member);
+    void certificatePersonal(CertificationPersonalRequestDTO dto, Long memberId);
 
     List<Long> claimCertifiedParticipants(Long requesterId, Long storeId, Long sessionId, List<Long> requestedUserIds);
 }

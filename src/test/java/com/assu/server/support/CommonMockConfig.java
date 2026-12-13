@@ -1,7 +1,5 @@
 package com.assu.server.support;
 
-import com.assu.server.domain.auth.repository.CommonAuthRepository;
-import com.assu.server.domain.auth.repository.SSUAuthRepository;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
 import com.assu.server.domain.member.repository.MemberRepository;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -48,8 +46,6 @@ public class CommonMockConfig {
     @Primary
     public JwtUtil jwtUtil(
             MemberRepository memberRepository,
-            CommonAuthRepository commonAuthRepository,
-            SSUAuthRepository ssuAuthRepository,
             StringRedisTemplate stringRedisTemplate,
             RedisConnectionFactory redisConnectionFactory,
             MeterRegistry meterRegistry) {
@@ -58,8 +54,7 @@ public class CommonMockConfig {
         Mockito.when(stringRedisTemplate.hasKey(Mockito.anyString())).thenReturn(false);
         Mockito.when(stringRedisTemplate.getConnectionFactory()).thenReturn(redisConnectionFactory);
 
-        JwtUtil jwtUtil = new JwtUtil(
-                memberRepository, commonAuthRepository, ssuAuthRepository, stringRedisTemplate, meterRegistry);
+        JwtUtil jwtUtil = new JwtUtil(memberRepository, stringRedisTemplate, meterRegistry);
         ReflectionTestUtils.setField(jwtUtil, "secretKey", "test-only-jwt-secret-not-used-in-any-environment-000000");
         ReflectionTestUtils.setField(jwtUtil, "accessValidSeconds", 3600);
         ReflectionTestUtils.setField(jwtUtil, "backofficeAccessValidSeconds", 1800);

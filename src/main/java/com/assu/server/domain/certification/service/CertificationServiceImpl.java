@@ -13,7 +13,6 @@ import com.assu.server.domain.certification.entity.AssociateCertification;
 import com.assu.server.domain.certification.entity.enums.SessionJoinStatus;
 import com.assu.server.domain.certification.entity.enums.SessionStatus;
 import com.assu.server.domain.certification.repository.AssociateCertificationRepository;
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.partnership.dto.PaperContentResponseDTO;
 import com.assu.server.domain.partnership.entity.PaperContent;
 import com.assu.server.domain.partnership.repository.PaperContentRepository;
@@ -57,17 +56,16 @@ public class CertificationServiceImpl implements CertificationService {
     private static final long USAGE_CLAIM_WINDOW_MINUTES = 30;
 
     @Override
-    public CertificationResponseDTO getSessionId(CertificationGroupRequestDTO dto, Member member) {
-        Long userId = member.getId();
+    public CertificationResponseDTO getSessionId(CertificationGroupRequestDTO dto, Long memberId) {
 
         if (dto.contentId() != null) {
             validateContentBelongsTo(dto.contentId(), dto.storeId(), dto.adminId());
         }
 
         Long sessionId =
-                sessionManager.openSession(dto.storeId(), dto.people(), userId, dto.adminId(), dto.contentId());
+                sessionManager.openSession(dto.storeId(), dto.people(), memberId, dto.adminId(), dto.contentId());
 
-        sessionManager.addUserToSession(sessionId, userId);
+        sessionManager.addUserToSession(sessionId, memberId);
 
         return new CertificationResponseDTO(sessionId);
     }
@@ -103,13 +101,13 @@ public class CertificationServiceImpl implements CertificationService {
     }
 
     @Override
-    public void expireSession(Long sessionId, Member member) {
+    public void expireSession(Long sessionId, Long memberId) {
         if (!sessionManager.exists(sessionId)) {
             throw new GeneralException(ErrorStatus.NO_SUCH_SESSION);
         }
 
         Long ownerId = Long.valueOf(sessionManager.getSessionInfo(sessionId, "ownerId"));
-        if (!ownerId.equals(member.getId())) {
+        if (!ownerId.equals(memberId)) {
             throw new GeneralException(ErrorStatus._FORBIDDEN);
         }
 
@@ -131,8 +129,7 @@ public class CertificationServiceImpl implements CertificationService {
 
     @Override
     @Transactional
-    public CertificationProgressResponseDTO handleCertification(GroupSessionRequestDTO dto, Member member) {
-        Long userId = member.getId();
+    public CertificationProgressResponseDTO handleCertification(GroupSessionRequestDTO dto, Long memberId) {
         Long sessionId = dto.sessionId();
 
         if (!sessionManager.exists(sessionId)) {
@@ -143,7 +140,7 @@ public class CertificationServiceImpl implements CertificationService {
         Long storeId = Long.valueOf(sessionManager.getSessionInfo(sessionId, "storeId"));
         int targetPeople = Integer.parseInt(sessionManager.getSessionInfo(sessionId, "peopleNumber"));
 
-        Student student = findStudent(member);
+        Student student = findStudent(memberId);
         List<Admin> admins =
                 adminService.findMatchingAdmins(student.getUniversity(), student.getDepartment(), student.getMajor());
         boolean matched = admins.stream().anyMatch(admin -> admin.getId().equals(dto.adminId()));
@@ -157,7 +154,8 @@ public class CertificationServiceImpl implements CertificationService {
             return response;
         }
 
-        CertificationSessionManager.JoinResult joinResult = sessionManager.joinSession(sessionId, userId, targetPeople);
+        CertificationSessionManager.JoinResult joinResult =
+                sessionManager.joinSession(sessionId, memberId, targetPeople);
 
         if (joinResult.status() == SessionJoinStatus.DUPLICATE) {
             List<Long> currentCertifiedUserIds = sessionManager.snapshotUserIds(sessionId);
@@ -319,7 +317,7 @@ public class CertificationServiceImpl implements CertificationService {
 
     @Override
     @Transactional
-    public void certificatePersonal(CertificationPersonalRequestDTO dto, Member member) {
+    public void certificatePersonal(CertificationPersonalRequestDTO dto, Long memberId) {
         // store id 추출
         Store store = storeRepository.findById(dto.storeId()).orElseThrow(() -> {
             meterRegistry
@@ -328,16 +326,16 @@ public class CertificationServiceImpl implements CertificationService {
             return new GeneralException(ErrorStatus.NO_SUCH_STORE);
         });
 
-        AssociateCertification personalCertificationData = dto.toPersonalCertification(store, findStudent(member));
+        AssociateCertification personalCertificationData = dto.toPersonalCertification(store, findStudent(memberId));
         associateCertificationRepository.save(personalCertificationData);
         meterRegistry
                 .counter("certification.personal.result", "result", "success", "reason", "none")
                 .increment();
     }
 
-    private Student findStudent(Member member) {
+    private Student findStudent(Long memberId) {
         return studentRepository
-                .findById(member.getId())
+                .findById(memberId)
                 .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_STUDENT));
     }
 }

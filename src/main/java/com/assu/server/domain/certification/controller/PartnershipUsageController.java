@@ -58,8 +58,7 @@ public class PartnershipUsageController {
     @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<BaseResponse<PartnershipUsageResponseDTO>> finalPartnershipRequest(
             @AuthenticationPrincipal PrincipalDetails pd, @RequestBody PartnershipFinalRequestDTO dto) {
-        PartnershipUsageResponseDTO response =
-                partnershipUsageRecordService.recordPartnershipUsage(dto, pd.getMember());
+        PartnershipUsageResponseDTO response = partnershipUsageRecordService.recordPartnershipUsage(dto, pd.getId());
 
         return ResponseEntity.ok(BaseResponse.onSuccess(SuccessStatus.USER_PAPER_REQUEST_SUCCESS, response));
     }

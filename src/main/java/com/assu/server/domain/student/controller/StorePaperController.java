@@ -64,7 +64,7 @@ public class StorePaperController {
     @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<BaseResponse<PaperResponseDTO>> getStorePaperContent(
             @PathVariable Long storeId, @AuthenticationPrincipal PrincipalDetails pd) {
-        PaperResponseDTO result = storePaperQueryService.getStorePaperContent(storeId, pd.getMember());
+        PaperResponseDTO result = storePaperQueryService.getStorePaperContent(storeId, pd.getId(), pd.getRole());
 
         return ResponseEntity.ok(BaseResponse.onSuccess(SuccessStatus.PAPER_STORE_HISTORY_SUCCESS, result));
     }

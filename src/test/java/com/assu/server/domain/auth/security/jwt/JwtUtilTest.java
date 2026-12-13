@@ -2,7 +2,10 @@ package com.assu.server.domain.auth.security.jwt;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -13,9 +16,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.assu.server.domain.auth.exception.CustomAuthException;
+import com.assu.server.domain.common.enums.ActivationStatus;
+import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
+import com.assu.server.global.util.PrincipalDetails;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -25,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,6 +50,8 @@ import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -165,6 +174,75 @@ class JwtUtilTest {
 
         // 3. Then
         assertEquals(ErrorStatus.JWT_ACCESS_TOKEN_REVOKED, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("인증 객체의 role과 권한은 토큰 클레임이 아니라 DB의 현재 role을 따른다")
+    void getAuthentication_whenTokenRoleDiffersFromDb_thenUsesDbRole() {
+        // given
+        String accessToken = buildAccessToken(UUID.randomUUID().toString());
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member(UserRole.ADMIN, ActivationStatus.ACTIVE)));
+
+        // when
+        Authentication authentication = jwtUtil.getAuthentication(accessToken);
+
+        // then
+        PrincipalDetails principal = (PrincipalDetails) authentication.getPrincipal();
+        assertEquals(UserRole.ADMIN, principal.getRole());
+        assertEquals(List.of("ROLE_ADMIN"), authorityNames(authentication));
+        assertEquals(1L, principal.getId());
+        assertEquals("1", principal.getUsername());
+        assertTrue(principal.isEnabled());
+    }
+
+    @Test
+    @DisplayName("비활성 회원의 인증 객체는 enabled가 false다")
+    void getAuthentication_whenMemberInactive_thenPrincipalDisabled() {
+        // given
+        String accessToken = buildAccessToken(UUID.randomUUID().toString());
+        when(memberRepository.findById(1L))
+                .thenReturn(Optional.of(member(UserRole.STUDENT, ActivationStatus.INACTIVE)));
+
+        // when
+        PrincipalDetails principal =
+                (PrincipalDetails) jwtUtil.getAuthentication(accessToken).getPrincipal();
+
+        // then
+        assertFalse(principal.isEnabled());
+    }
+
+    @Test
+    @DisplayName("만료 토큰으로 복원한 인증 객체에는 비밀번호 등 자격 증명이 담기지 않는다")
+    void getAuthenticationFromExpiredAccessToken_thenPrincipalHasNoCredentials() {
+        // given
+        String expiredToken = Jwts.builder()
+                .claims(Map.of("userId", 1, "role", "STUDENT", "authRealm", "COMMON"))
+                .id(UUID.randomUUID().toString())
+                .issuedAt(Date.from(ZonedDateTime.now().minusSeconds(7200).toInstant()))
+                .expiration(Date.from(ZonedDateTime.now().minusSeconds(3600).toInstant()))
+                .signWith(Keys.hmacShaKeyFor(SECRET_KEY.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member(UserRole.STUDENT, ActivationStatus.ACTIVE)));
+
+        // when
+        Authentication authentication = jwtUtil.getAuthenticationFromExpiredAccessToken(expiredToken);
+
+        // then
+        PrincipalDetails principal = (PrincipalDetails) authentication.getPrincipal();
+        assertNull(principal.getPassword());
+        assertNull(authentication.getCredentials());
+        assertEquals(UserRole.STUDENT, principal.getRole());
+        assertEquals(List.of("ROLE_STUDENT"), authorityNames(authentication));
+    }
+
+    private Member member(UserRole role, ActivationStatus activationStatus) {
+        return Member.builder().id(1L).role(role).isActivated(activationStatus).build();
+    }
+
+    private static List<String> authorityNames(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .toList();
     }
 
     @Test
