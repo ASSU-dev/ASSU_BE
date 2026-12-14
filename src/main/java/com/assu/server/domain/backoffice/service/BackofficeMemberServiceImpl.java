@@ -216,14 +216,20 @@ public class BackofficeMemberServiceImpl implements BackofficeMemberService {
             case ADMIN -> BackofficeMemberDetailDTO.fromAdmin(row.member(), row.admin(), row.email());
             case PARTNER ->
                 BackofficeMemberDetailDTO.fromPartner(
-                        row.member(), row.partner(), row.email(), resolveProfileImageUrl(row.member()));
+                        row.member(), row.partner(), row.email(), resolveProfileImageUrl(row.member()), row.storeId());
             case BACKOFFICE -> throw new GeneralException(ErrorStatus.NO_SUCH_MEMBER);
         };
     }
 
     private BackofficeMemberSummaryDTO toSummary(MemberProfileRow row) {
         return BackofficeMemberSummaryDTO.of(
-                row.member(), row.resolveName(), row.email(), row.studentNumber(), row.partner(), row.admin());
+                row.member(),
+                row.resolveName(),
+                row.email(),
+                row.studentNumber(),
+                row.partner(),
+                row.admin(),
+                row.storeId());
     }
 
     private String resolveProfileImageUrl(Member member) {

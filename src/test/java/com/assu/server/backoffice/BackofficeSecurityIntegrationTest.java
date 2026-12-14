@@ -263,6 +263,33 @@ class BackofficeSecurityIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    @DisplayName("BACKOFFICE 토큰으로 가게 검색 가능")
+    void backofficeTokenCanSearchStores() throws Exception {
+        Member backofficeMember = createBackofficeMember("operator4@test.com", "Operator4");
+        String accessToken = jwtUtil.issueBackofficeTokens(
+                        backofficeMember.getId(), "operator4@test.com", UserRole.BACKOFFICE, AuthRealm.COMMON.name())
+                .accessToken();
+
+        mockMvc.perform(get("/backoffice/stores")
+                        .param("keyword", "먹돼지")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("STUDENT 앱 토큰으로 가게 검색 거부")
+    void studentTokenCannotSearchStores() throws Exception {
+        Member student = createStudentMember("student2@test.com");
+        String accessToken = jwtUtil.issueTokens(
+                        student.getId(), "student2@test.com", UserRole.STUDENT, AuthRealm.COMMON.name())
+                .accessToken();
+
+        mockMvc.perform(get("/backoffice/stores").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorStatus.JWT_AUDIENCE_MISMATCH.getCode()));
+    }
+
     private Member createPartnerMember(String email, ActivationStatus status) {
         Member member = memberRepository.save(Member.builder()
                 .role(UserRole.PARTNER)

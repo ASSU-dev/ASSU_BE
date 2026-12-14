@@ -14,7 +14,7 @@ import org.springframework.data.repository.query.Param;
 public interface MemberProfileRepository extends org.springframework.data.repository.Repository<Member, Long> {
 
     @Query("""
-            SELECT new com.assu.server.domain.backoffice.repository.MemberProfileRow(m, s, a, p, b, sa, ca)
+            SELECT new com.assu.server.domain.backoffice.repository.MemberProfileRow(m, s, a, p, b, sa, ca, st.id)
             FROM Member m
             LEFT JOIN Student s ON s.id = m.id
             LEFT JOIN Admin a ON a.id = m.id
@@ -22,12 +22,13 @@ public interface MemberProfileRepository extends org.springframework.data.reposi
             LEFT JOIN BackofficeUser b ON b.id = m.id
             LEFT JOIN SSUAuth sa ON sa.id = m.id
             LEFT JOIN CommonAuth ca ON ca.id = m.id
+            LEFT JOIN Store st ON st.partner.id = m.id
             WHERE m.id = :id
             """)
     Optional<MemberProfileRow> findByMemberId(@Param("id") Long id);
 
     @Query("""
-            SELECT new com.assu.server.domain.backoffice.repository.MemberProfileRow(m, s, a, p, b, sa, ca)
+            SELECT new com.assu.server.domain.backoffice.repository.MemberProfileRow(m, s, a, p, b, sa, ca, st.id)
             FROM Member m
             LEFT JOIN Student s ON s.id = m.id
             LEFT JOIN Admin a ON a.id = m.id
@@ -35,12 +36,13 @@ public interface MemberProfileRepository extends org.springframework.data.reposi
             LEFT JOIN BackofficeUser b ON b.id = m.id
             LEFT JOIN SSUAuth sa ON sa.id = m.id
             LEFT JOIN CommonAuth ca ON ca.id = m.id
+            LEFT JOIN Store st ON st.partner.id = m.id
             WHERE m.id IN :ids
             """)
     List<MemberProfileRow> findAllByMemberIdIn(@Param("ids") Collection<Long> ids);
 
     @Query(value = """
-                    SELECT new com.assu.server.domain.backoffice.repository.MemberProfileRow(m, s, a, p, b, sa, ca)
+                    SELECT new com.assu.server.domain.backoffice.repository.MemberProfileRow(m, s, a, p, b, sa, ca, st.id)
                     FROM Member m
                     LEFT JOIN Student s ON s.id = m.id
                     LEFT JOIN Admin a ON a.id = m.id
@@ -48,6 +50,7 @@ public interface MemberProfileRepository extends org.springframework.data.reposi
                     LEFT JOIN BackofficeUser b ON b.id = m.id
                     LEFT JOIN SSUAuth sa ON sa.id = m.id
                     LEFT JOIN CommonAuth ca ON ca.id = m.id
+                    LEFT JOIN Store st ON st.partner.id = m.id
                     WHERE m.role <> com.assu.server.domain.common.enums.UserRole.BACKOFFICE
                       AND (:role IS NULL OR m.role = :role)
                       AND (:status IS NULL OR m.isActivated = :status)
