@@ -86,7 +86,7 @@ ASSU_BE 이슈에 aiops-fix 라벨
 | `CLAUDE_CODE_OAUTH_TOKEN` | ops Secret | Claude 실행(구독자 계정) | 발급일로부터 약 1년(2026-11-29 발급) | 구독자가 `claude setup-token` 재실행 → Secret 교체 |
 | `GRAFANA_TOKEN` | ops Secret | Loki·Prometheus 조회 (서비스 계정 `aiops-bot`, Viewer) | **2027-07-01** | Grafana → Service accounts → `aiops-bot` → 새 토큰 → Secret 교체 → 옛 토큰 삭제 |
 | dispatch PAT | Grafana Contact point `AIOps GitHub`의 Authorization | Grafana → ops dispatch 호출 | **2027-07-01** | fine-grained PAT 재발급(ASSU-dev, ASSU_BE_ops, Contents RW) → Contact point의 Credentials 교체 → 7장 수동 테스트 |
-| `AIOPS_APP_ID`, `AIOPS_APP_PRIVATE_KEY` | ops·ASSU_BE Secret | App 토큰 발급(실행마다 1시간짜리, 레포 1개 범위, 워크플로별 필요한 권한만) | 없음 | 유출 의심 시 App 설정에서 새 키 생성 → 두 레포 Secret 교체 → 옛 키 삭제 |
+| `AIOPS_APP_ID`(ops), `AIOPS_CLIENT_ID`(ASSU_BE), `AIOPS_APP_PRIVATE_KEY` | ops·ASSU_BE Secret | App 토큰 발급(실행마다 1시간짜리, 레포 1개 범위, 워크플로별 필요한 권한만) | 없음 | 유출 의심 시 App 설정에서 새 키 생성 → 두 레포 Secret 교체 → 옛 키 삭제 |
 | `GRAFANA_URL` | ops Variable | Grafana 주소 | - | - |
 
 > ⚠️ PAT와 Grafana 토큰이 만료되면 **알림은 Discord로만 오고 봇은 조용히 멈춘다.** 2027-06 중에 갱신한다.
