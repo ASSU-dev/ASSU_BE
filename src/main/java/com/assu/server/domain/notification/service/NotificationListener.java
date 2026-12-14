@@ -87,7 +87,9 @@ public class NotificationListener {
     private void sendNotification(NotificationMessageDTO dto, Long outboxId)
             throws FirebaseMessagingException, java.util.concurrent.TimeoutException, InterruptedException,
                     java.util.concurrent.ExecutionException {
-        FcmClient.FcmResult result = fcmClient.sendToMemberId(dto.receiverId(), dto.title(), dto.body(), dto.data());
+        String type = dto.data() != null ? dto.data().getOrDefault("type", "") : "";
+        FcmClient.FcmResult result = fcmClient.sendToMemberId(
+                dto.receiverId(), NotificationPushTiers.of(type), dto.title(), dto.body(), dto.data());
 
         if (outboxId != null) {
             if (result.shouldRetry()) {

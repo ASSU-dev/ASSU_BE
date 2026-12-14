@@ -1,4 +1,4 @@
-package com.assu.server.global.config;
+package com.assu.server.infra.s3;
 
 import java.net.URI;
 import lombok.Getter;

@@ -1,6 +1,5 @@
 package com.assu.server.infra.s3;
 
-import com.assu.server.global.config.AmazonConfig;
 import com.assu.server.global.util.TransactionCallbacks;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;

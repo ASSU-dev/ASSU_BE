@@ -1,4 +1,4 @@
-package com.assu.server.global.util;
+package com.assu.server.global.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 

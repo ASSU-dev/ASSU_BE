@@ -2,7 +2,7 @@ package com.assu.server.global.config;
 
 import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
-import com.assu.server.global.util.ClientIpResolver;
+import com.assu.server.global.web.ClientIpResolver;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
