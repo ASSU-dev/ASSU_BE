@@ -52,7 +52,7 @@ public class CertificationController {
     public ResponseEntity<BaseResponse<CertificationResponseDTO>> getSessionId(
             @AuthenticationPrincipal PrincipalDetails pd, @RequestBody CertificationGroupRequestDTO dto) {
 
-        CertificationResponseDTO result = certificationService.getSessionId(dto, pd.getMember());
+        CertificationResponseDTO result = certificationService.getSessionId(dto, pd.getId());
 
         return ResponseEntity.ok(BaseResponse.onSuccess(SuccessStatus.GROUP_SESSION_CREATE, result));
     }
@@ -82,7 +82,7 @@ public class CertificationController {
             description = "세션 생성자만 인증 세션을 즉시 만료시킬 수 있습니다. 만료 후 해당 세션으로 들어오는 인증 요청은 거절됩니다.")
     public ResponseEntity<BaseResponse<Void>> expireSession(
             @PathVariable Long sessionId, @AuthenticationPrincipal PrincipalDetails pd) {
-        certificationService.expireSession(sessionId, pd.getMember());
+        certificationService.expireSession(sessionId, pd.getId());
 
         return ResponseEntity.ok(BaseResponse.onSuccessWithoutData(SuccessStatus._OK));
     }
@@ -110,7 +110,7 @@ public class CertificationController {
                             + "  - 성공 메시지 반환")
     public ResponseEntity<BaseResponse<String>> personalCertification(
             @AuthenticationPrincipal PrincipalDetails pd, @RequestBody CertificationPersonalRequestDTO dto) {
-        certificationService.certificatePersonal(dto, pd.getMember());
+        certificationService.certificatePersonal(dto, pd.getId());
 
         return ResponseEntity.ok(BaseResponse.onSuccess(SuccessStatus.PERSONAL_CERTIFICATION_SUCCESS, "null"));
     }

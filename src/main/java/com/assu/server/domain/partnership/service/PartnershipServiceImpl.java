@@ -2,14 +2,12 @@ package com.assu.server.domain.partnership.service;
 
 import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.admin.repository.AdminRepository;
-import com.assu.server.domain.certification.service.CertificationService;
 import com.assu.server.domain.chat.dto.ChatRequestDTO;
 import com.assu.server.domain.chat.entity.ChattingRoom;
 import com.assu.server.domain.chat.repository.ChatRepository;
 import com.assu.server.domain.chat.service.ChatService;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
-import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.notification.service.NotificationCommandService;
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.partner.repository.PartnerRepository;
@@ -20,10 +18,8 @@ import com.assu.server.domain.partnership.dto.PartnerPartnershipCheckResponseDTO
 import com.assu.server.domain.partnership.dto.PartnershipDetailResponseDTO;
 import com.assu.server.domain.partnership.dto.PartnershipDraftRequestDTO;
 import com.assu.server.domain.partnership.dto.PartnershipDraftResponseDTO;
-import com.assu.server.domain.partnership.dto.PartnershipFinalRequestDTO;
 import com.assu.server.domain.partnership.dto.PartnershipStatusUpdateRequestDTO;
 import com.assu.server.domain.partnership.dto.PartnershipStatusUpdateResponseDTO;
-import com.assu.server.domain.partnership.dto.PartnershipUsageResponseDTO;
 import com.assu.server.domain.partnership.dto.SuspendedPaperResponseDTO;
 import com.assu.server.domain.partnership.dto.WritePartnershipRequestDTO;
 import com.assu.server.domain.partnership.dto.WritePartnershipResponseDTO;
@@ -35,11 +31,6 @@ import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.repository.StoreRepository;
 import com.assu.server.domain.store.service.StoreRegistrationLock;
-import com.assu.server.domain.student.entity.PartnershipUsage;
-import com.assu.server.domain.student.entity.Student;
-import com.assu.server.domain.student.repository.PartnershipUsageRepository;
-import com.assu.server.domain.student.repository.StudentRepository;
-import com.assu.server.domain.student.service.StudentService;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.DatabaseException;
 import com.assu.server.global.exception.GeneralException;
@@ -63,10 +54,6 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class PartnershipServiceImpl implements PartnershipService {
 
-    private final PartnershipUsageRepository partnershipUsageRepository;
-    private final StudentRepository studentRepository;
-    private final StudentService studentService;
-    private final PaperContentRepository contentRepository;
     private final NotificationCommandService notificationService;
     private final ChatService chatService;
     private final ChatRepository chatRepository;
@@ -79,47 +66,6 @@ public class PartnershipServiceImpl implements PartnershipService {
     private final AmazonS3Manager amazonS3Manager;
     private final DuplicateRequestGuard duplicateRequestGuard;
     private final StoreRegistrationLock storeRegistrationLock;
-    private final CertificationService certificationService;
-
-    @Override
-    @Transactional
-    public PartnershipUsageResponseDTO recordPartnershipUsage(PartnershipFinalRequestDTO dto, Member member) {
-        PaperContent content = contentRepository
-                .findById(dto.contentId())
-                .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_CONTENT));
-        Paper paper = content.getPaper();
-        if (paper.getStore() == null || !paper.getStore().getId().equals(dto.storeId())) {
-            throw new GeneralException(ErrorStatus.NO_SUCH_CONTENT);
-        }
-        Store store = storeRepository
-                .findById(dto.storeId())
-                .orElseThrow(() -> new GeneralException(ErrorStatus.NO_SUCH_STORE));
-
-        // 클라이언트가 보낸 userIds 대신 서버의 인증 기록으로 참여자를 정하고, 인증 한 건당 한 번만 기록한다
-        List<Long> participantIds = certificationService.claimCertifiedParticipants(
-                member.getId(), dto.storeId(), dto.sessionId(), dto.userIds());
-        if (participantIds.isEmpty()) {
-            return PartnershipUsageResponseDTO.of(false);
-        }
-
-        List<Student> studentsToUpdate = studentRepository.findAllById(participantIds);
-
-        boolean isRequesterStamped = false;
-        List<PartnershipUsage> usages = new ArrayList<>();
-        for (Student student : studentsToUpdate) {
-            boolean isStamped = studentService.addStampIfNotStampedToday(student.getId());
-            if (student.getId().equals(member.getId())) {
-                isRequesterStamped = isStamped;
-            }
-            usages.add(dto.toPartnershipUsage(student, paper.getId()));
-        }
-
-        partnershipUsageRepository.saveAll(usages);
-        Partner partner = store.getPartner();
-        Long partnerId = partner.getId();
-        notificationService.sendOrder(partnerId, 0L, dto.tableNumber(), dto.partnershipContent());
-        return PartnershipUsageResponseDTO.of(isRequesterStamped);
-    }
 
     @Override
     @Transactional

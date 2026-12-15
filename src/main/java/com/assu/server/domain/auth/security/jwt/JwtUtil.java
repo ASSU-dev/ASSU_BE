@@ -1,12 +1,7 @@
 package com.assu.server.domain.auth.security.jwt;
 
 import com.assu.server.domain.auth.dto.common.TokensDTO;
-import com.assu.server.domain.auth.entity.CommonAuth;
-import com.assu.server.domain.auth.entity.SSUAuth;
-import com.assu.server.domain.auth.entity.enums.AuthRealm;
 import com.assu.server.domain.auth.exception.CustomAuthException;
-import com.assu.server.domain.auth.repository.CommonAuthRepository;
-import com.assu.server.domain.auth.repository.SSUAuthRepository;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
@@ -43,7 +38,6 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
 /**
@@ -96,8 +90,6 @@ public class JwtUtil {
     private int refreshValidSeconds;
 
     private final MemberRepository memberRepository;
-    private final CommonAuthRepository commonAuthRepository;
-    private final SSUAuthRepository ssuAuthRepository;
     private final RedisTemplate<String, String> redisTemplate;
     private final MeterRegistry meterRegistry;
 
@@ -286,27 +278,12 @@ public class JwtUtil {
 
     private Authentication buildAuthentication(Claims claims) {
         Long memberId = ((Number) claims.get("userId")).longValue();
-        String roleName = (String) claims.get("role");
-        String authRealmName = (String) claims.get("authRealm");
-
-        // DB 조회
         Member member = memberRepository
                 .findById(memberId)
                 .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_SUCH_MEMBER));
         assertNotWithdrawn(member);
 
-        // PrincipalDetails 빌드
-        PrincipalDetails principal = PrincipalDetails.builder()
-                .memberId(member.getId())
-                .username(member.getId().toString())
-                .role(UserRole.valueOf(roleName))
-                .authRealm(AuthRealm.valueOf(authRealmName))
-                .member(member)
-                .enabled(member.getIsActivated().equals(ActivationStatus.ACTIVE))
-                .authorities(List.of(new SimpleGrantedAuthority("ROLE_" + roleName)))
-                .build();
-
-        // UsernamePasswordAuthenticationToken 에 PrincipalDetails 세팅
+        PrincipalDetails principal = toPrincipal(member);
         return new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
     }
 
@@ -323,42 +300,17 @@ public class JwtUtil {
         Member member =
                 memberRepository.findById(userId).orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_MEMBER));
 
-        UserRole role = UserRole.valueOf((String) claims.get("role"));
-        String authRealmString = (String) claims.get("authRealm");
+        PrincipalDetails principal = toPrincipal(member);
+        return new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+    }
 
-        List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
-
-        String username = "";
-        String password = "";
-
-        AuthRealm realm = AuthRealm.valueOf(authRealmString);
-        if (realm == AuthRealm.COMMON) {
-            CommonAuth commonAuth = commonAuthRepository
-                    .findById(member.getId())
-                    .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_MEMBER));
-            username = commonAuth.getEmail();
-            password = commonAuth.getHashedPassword();
-        } else if (realm == AuthRealm.SSU) {
-            SSUAuth ssuAuth = ssuAuthRepository
-                    .findById(member.getId())
-                    .orElseThrow(() -> new CustomAuthException(ErrorStatus.NO_MEMBER));
-            username = ssuAuth.getStudentNumber();
-            password = ""; // 더미 처리
-        }
-
-        // DB에서 조회한 member를 직접 넣어줌
-        PrincipalDetails principal = PrincipalDetails.builder()
-                .member(member)
+    // 권한은 토큰 클레임이 아니라 요청마다 조회한 회원의 현재 role 기준이다
+    private PrincipalDetails toPrincipal(Member member) {
+        return PrincipalDetails.builder()
                 .memberId(member.getId())
-                .username(username)
-                .password(password)
+                .role(member.getRole())
                 .enabled(member.getIsActivated().equals(ActivationStatus.ACTIVE))
-                .role(role)
-                .authRealm(realm)
-                .authorities(authorities)
                 .build();
-
-        return new UsernamePasswordAuthenticationToken(principal, null, authorities);
     }
 
     // ───────────────────────── 블랙리스트(JTI) ─────────────────────────

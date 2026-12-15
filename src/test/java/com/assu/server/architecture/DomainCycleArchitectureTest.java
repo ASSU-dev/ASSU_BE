@@ -28,11 +28,12 @@ class DomainCycleArchitectureTest {
 
     private static final String BASELINE_PATH = "src/test/resources/architecture/domain-cycle-baseline.txt";
     private static final Path BASELINE = resolveBaseline();
-    private static final Pattern DOMAIN = Pattern.compile("^com\\.assu\\.server\\.domain\\.(\\w+)\\..*");
+    private static final Pattern MODULE =
+            Pattern.compile("^com\\.assu\\.server\\.((?:domain|global|infra)\\.\\w+)\\..*");
 
     @Test
-    void domainCyclesShouldNotGrow() throws IOException {
-        Set<String> cyclicEdges = findCyclicEdges(collectDomainEdges());
+    void moduleCyclesShouldNotGrow() throws IOException {
+        Set<String> cyclicEdges = findCyclicEdges(collectModuleEdges());
 
         if (Boolean.getBoolean("archunit.domainCycles.update")) {
             Files.write(BASELINE, cyclicEdges);
@@ -46,25 +47,25 @@ class DomainCycleArchitectureTest {
         resolvedCycles.removeAll(cyclicEdges);
 
         assertThat(newCycles)
-                .as("새로 생긴 도메인 간 순환 의존입니다. 의존 방향을 바꾸거나 이벤트·ID 참조로 끊어 주세요")
+                .as("새로 생긴 모듈(domain·global·infra) 간 순환 의존입니다. 의존 방향을 바꾸거나 이벤트·ID 참조로 끊어 주세요")
                 .isEmpty();
         assertThat(resolvedCycles)
                 .as("순환이 해소된 의존입니다. %s에서 해당 줄을 지워 주세요", BASELINE)
                 .isEmpty();
     }
 
-    private Map<String, Set<String>> collectDomainEdges() {
+    private Map<String, Set<String>> collectModuleEdges() {
         JavaClasses classes = new ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-                .importPackages("com.assu.server.domain");
+                .importPackages("com.assu.server");
         Map<String, Set<String>> edges = new TreeMap<>();
         for (JavaClass javaClass : classes) {
-            Optional<String> source = domainOf(javaClass.getName());
+            Optional<String> source = moduleOf(javaClass.getName());
             if (source.isEmpty()) {
                 continue;
             }
             for (Dependency dependency : javaClass.getDirectDependenciesFromSelf()) {
-                domainOf(dependency.getTargetClass().getName())
+                moduleOf(dependency.getTargetClass().getName())
                         .filter(target -> !target.equals(source.get()))
                         .ifPresent(target -> edges.computeIfAbsent(source.get(), key -> new TreeSet<>())
                                 .add(target));
@@ -96,8 +97,8 @@ class DomainCycleArchitectureTest {
         return false;
     }
 
-    private Optional<String> domainOf(String className) {
-        Matcher matcher = DOMAIN.matcher(className);
+    private Optional<String> moduleOf(String className) {
+        Matcher matcher = MODULE.matcher(className);
         return matcher.matches() ? Optional.of(matcher.group(1)) : Optional.empty();
     }
 

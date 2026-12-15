@@ -13,9 +13,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.exception.CustomAuthException;
-import com.assu.server.domain.partner.repository.PartnerRepository;
+import com.assu.server.domain.auth.service.profile.MemberPhoneReader;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.infra.aligo.client.AligoSmsClient;
 import com.assu.server.infra.aligo.dto.AligoSendResponse;
@@ -53,10 +52,10 @@ class PhoneAuthServiceImplTest {
     private AligoSmsClient aligoSmsClient;
 
     @Mock
-    private PartnerRepository partnerRepository;
+    private MemberPhoneReader partnerPhoneReader;
 
     @Mock
-    private AdminRepository adminRepository;
+    private MemberPhoneReader adminPhoneReader;
 
     private static final String PHONE = "01012345678";
     private static final String MASTER_PHONE = "01000000000";
@@ -69,7 +68,7 @@ class PhoneAuthServiceImplTest {
     void setUp() {
         meterRegistry = new SimpleMeterRegistry();
         phoneAuthService = new PhoneAuthServiceImpl(
-                redisTemplate, aligoSmsClient, partnerRepository, adminRepository, meterRegistry);
+                redisTemplate, aligoSmsClient, List.of(partnerPhoneReader, adminPhoneReader), meterRegistry);
     }
 
     private AligoSendResponse aligoResponse(String resultCode) {
@@ -82,7 +81,7 @@ class PhoneAuthServiceImplTest {
     @DisplayName("이미 가입된 전화번호로 인증번호를 요청하면 EXISTED_PHONE 예외가 발생한다")
     void checkAndSendAuthNumber_ExistingPhone_ThrowsException() {
         // 1. Given (파트너로 이미 가입된 번호)
-        when(partnerRepository.existsByPhoneNumAndMember_DeletedAtIsNull(PHONE)).thenReturn(true);
+        when(partnerPhoneReader.isPhoneInUseByActiveMember(PHONE)).thenReturn(true);
 
         // 2. When
         CustomAuthException exception =
@@ -354,8 +353,8 @@ class PhoneAuthServiceImplTest {
         assertDoesNotThrow(() -> phoneAuthService.checkAndSendAuthNumber(MASTER_PHONE));
 
         // 3. Then
-        verify(partnerRepository, never()).existsByPhoneNumAndMember_DeletedAtIsNull(anyString());
-        verify(adminRepository, never()).existsByPhoneNumAndMember_DeletedAtIsNull(anyString());
+        verify(partnerPhoneReader, never()).isPhoneInUseByActiveMember(anyString());
+        verify(adminPhoneReader, never()).isPhoneInUseByActiveMember(anyString());
         verify(aligoSmsClient, never()).sendSms(anyString(), anyString(), anyString());
     }
 

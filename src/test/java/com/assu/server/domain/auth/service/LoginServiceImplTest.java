@@ -20,11 +20,11 @@ import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.auth.security.adapter.RealmAuthAdapter;
 import com.assu.server.domain.auth.security.jwt.JwtUtil;
 import com.assu.server.domain.auth.security.userdetails.CommonUserDetails;
+import com.assu.server.domain.auth.service.profile.StudentProfileWriter;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
-import com.assu.server.domain.student.repository.StudentRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.exception.GeneralException;
 import io.jsonwebtoken.Claims;
@@ -54,7 +54,7 @@ class LoginServiceImplTest {
     private JwtUtil jwtUtil;
 
     @Mock
-    private StudentRepository studentRepository;
+    private StudentProfileWriter studentProfileWriter;
 
     @Mock
     private UserBasicInfoReader userBasicInfoReader;
@@ -73,7 +73,7 @@ class LoginServiceImplTest {
         loginService = new LoginServiceImpl(
                 authenticationManager,
                 jwtUtil,
-                studentRepository,
+                studentProfileWriter,
                 mock(MemberRepository.class),
                 userBasicInfoReader,
                 new SimpleMeterRegistry(),

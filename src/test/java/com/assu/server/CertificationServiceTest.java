@@ -127,7 +127,7 @@ class CertificationServiceImplTest {
         when(storeRepository.findById(storeId)).thenReturn(Optional.of(mockStore));
 
         // 2. When (실행)
-        assertDoesNotThrow(() -> certificationService.handleCertification(dto, mockMember));
+        assertDoesNotThrow(() -> certificationService.handleCertification(dto, mockMember.getId()));
 
         // 3. Then (검증)
         // - AssociateCertification 저장 확인
@@ -172,7 +172,7 @@ class CertificationServiceImplTest {
         when(sessionManager.joinSession(sessionId, participantId, 4)).thenReturn(joined(1L, participantId));
 
         // 2. When (실행)
-        certificationService.handleCertification(dto, participantMember);
+        certificationService.handleCertification(dto, participantMember.getId());
 
         // 3. Then (구독 경로 및 데이터 검증)
         // - 첫 번째 인자: 구독 경로가 "/certification/progress/100"인지 확인
@@ -228,7 +228,7 @@ class CertificationServiceImplTest {
         when(studentRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(participant1, participant2));
 
         // 2. When (실행)
-        certificationService.handleCertification(dto, mockMember);
+        certificationService.handleCertification(dto, mockMember.getId());
 
         // 3. Then (상세 검증)
 
@@ -267,7 +267,7 @@ class CertificationServiceImplTest {
         CertificationPersonalRequestDTO dto = new CertificationPersonalRequestDTO(storeId, 77L, 3);
 
         // when
-        certificationService.certificatePersonal(dto, member);
+        certificationService.certificatePersonal(dto, member.getId());
 
         // then
         assertEquals(1, count("certification.personal.result", "success", "none"));
@@ -282,7 +282,7 @@ class CertificationServiceImplTest {
         CertificationPersonalRequestDTO dto = new CertificationPersonalRequestDTO(storeId, 77L, 3);
 
         // when
-        assertThrows(GeneralException.class, () -> certificationService.certificatePersonal(dto, member));
+        assertThrows(GeneralException.class, () -> certificationService.certificatePersonal(dto, member.getId()));
 
         // then
         assertEquals(1, count("certification.personal.result", "failure", "store_not_found"));
@@ -298,8 +298,8 @@ class CertificationServiceImplTest {
         GroupSessionRequestDTO dto = new GroupSessionRequestDTO(77L, sessionId);
 
         // when
-        GeneralException exception =
-                assertThrows(GeneralException.class, () -> certificationService.handleCertification(dto, member));
+        GeneralException exception = assertThrows(
+                GeneralException.class, () -> certificationService.handleCertification(dto, member.getId()));
 
         // then
         assertEquals(ErrorStatus.NO_SUCH_SESSION, exception.getCode());
@@ -320,7 +320,7 @@ class CertificationServiceImplTest {
         GroupSessionRequestDTO dto = new GroupSessionRequestDTO(77L, sessionId);
 
         // when
-        CertificationProgressResponseDTO response = certificationService.handleCertification(dto, member);
+        CertificationProgressResponseDTO response = certificationService.handleCertification(dto, member.getId());
 
         // then
         assertEquals("mismatch", response.type());
@@ -346,7 +346,7 @@ class CertificationServiceImplTest {
         GroupSessionRequestDTO dto = new GroupSessionRequestDTO(77L, sessionId);
 
         // when
-        assertThrows(GeneralException.class, () -> certificationService.handleCertification(dto, member));
+        assertThrows(GeneralException.class, () -> certificationService.handleCertification(dto, member.getId()));
 
         // then
         assertEquals(1, count("certification.group.result", "failure", "doubled"));
@@ -371,7 +371,7 @@ class CertificationServiceImplTest {
         GroupSessionRequestDTO dto = new GroupSessionRequestDTO(77L, sessionId);
 
         // when
-        assertThrows(GeneralException.class, () -> certificationService.handleCertification(dto, member));
+        assertThrows(GeneralException.class, () -> certificationService.handleCertification(dto, member.getId()));
 
         // then
         assertEquals(1, count("certification.group.result", "failure", "store_not_found"));
@@ -387,8 +387,8 @@ class CertificationServiceImplTest {
         GroupSessionRequestDTO dto = new GroupSessionRequestDTO(77L, sessionId);
 
         // when
-        GeneralException exception =
-                assertThrows(GeneralException.class, () -> certificationService.handleCertification(dto, member));
+        GeneralException exception = assertThrows(
+                GeneralException.class, () -> certificationService.handleCertification(dto, member.getId()));
 
         // then
         assertEquals(ErrorStatus.SESSION_NOT_OPENED, exception.getCode());
@@ -407,8 +407,8 @@ class CertificationServiceImplTest {
         GroupSessionRequestDTO dto = new GroupSessionRequestDTO(77L, sessionId);
 
         // when
-        GeneralException exception =
-                assertThrows(GeneralException.class, () -> certificationService.handleCertification(dto, member));
+        GeneralException exception = assertThrows(
+                GeneralException.class, () -> certificationService.handleCertification(dto, member.getId()));
 
         // then
         assertEquals(ErrorStatus.NO_SUCH_SESSION, exception.getCode());
@@ -428,8 +428,8 @@ class CertificationServiceImplTest {
         GroupSessionRequestDTO dto = new GroupSessionRequestDTO(77L, sessionId);
 
         // when
-        GeneralException exception =
-                assertThrows(GeneralException.class, () -> certificationService.handleCertification(dto, member));
+        GeneralException exception = assertThrows(
+                GeneralException.class, () -> certificationService.handleCertification(dto, member.getId()));
 
         // then
         assertEquals(ErrorStatus.NO_SUCH_SESSION, exception.getCode());

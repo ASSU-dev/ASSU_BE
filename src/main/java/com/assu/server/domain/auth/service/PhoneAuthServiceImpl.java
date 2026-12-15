@@ -1,8 +1,7 @@
 package com.assu.server.domain.auth.service;
 
-import com.assu.server.domain.admin.repository.AdminRepository;
 import com.assu.server.domain.auth.exception.CustomAuthException;
-import com.assu.server.domain.partner.repository.PartnerRepository;
+import com.assu.server.domain.auth.service.profile.MemberPhoneReader;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.global.util.LogMaskUtil;
 import com.assu.server.global.util.RandomNumberUtil;
@@ -27,8 +26,7 @@ public class PhoneAuthServiceImpl implements PhoneAuthService {
 
     private final StringRedisTemplate redisTemplate;
     private final AligoSmsClient aligoSmsClient;
-    private final PartnerRepository partnerRepository;
-    private final AdminRepository adminRepository;
+    private final List<MemberPhoneReader> memberPhoneReaders;
     private final MeterRegistry meterRegistry;
 
     private static final Duration AUTH_CODE_TTL = Duration.ofMinutes(5); // 인증번호 5분 유효
@@ -229,8 +227,7 @@ public class PhoneAuthServiceImpl implements PhoneAuthService {
             return;
         }
         // 탈퇴 회원의 번호는 재가입 대상이므로 중복으로 보지 않는다
-        if (partnerRepository.existsByPhoneNumAndMember_DeletedAtIsNull(phoneNumber)
-                || adminRepository.existsByPhoneNumAndMember_DeletedAtIsNull(phoneNumber)) {
+        if (memberPhoneReaders.stream().anyMatch(reader -> reader.isPhoneInUseByActiveMember(phoneNumber))) {
             throw new CustomAuthException(ErrorStatus.EXISTED_PHONE);
         }
     }

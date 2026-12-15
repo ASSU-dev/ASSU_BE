@@ -15,7 +15,7 @@ public interface StudentAdminRepository extends JpaRepository<StudentAdmin, Long
     Long countAllByAdminId(@Param("adminId") Long adminId);
 
     @Modifying(flushAutomatically = true)
-    @Query("UPDATE StudentAdmin sa SET sa.student = null WHERE sa.student.id = :studentId")
+    @Query("UPDATE StudentAdmin sa SET sa.studentId = null WHERE sa.studentId = :studentId")
     void anonymizeStudentByStudentId(@Param("studentId") Long studentId);
 
     @Modifying(flushAutomatically = true)

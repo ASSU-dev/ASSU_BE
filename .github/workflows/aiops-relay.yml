@@ -14,7 +14,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ secrets.AIOPS_APP_ID }}
+          client-id: ${{ secrets.AIOPS_CLIENT_ID }}
           private-key: ${{ secrets.AIOPS_APP_PRIVATE_KEY }}
           owner: ASSU-dev
           repositories: ASSU_BE_ops

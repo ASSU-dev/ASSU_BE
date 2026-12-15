@@ -1,6 +1,6 @@
 package com.assu.server.domain.auth.dto.signup.common;
 
-import com.assu.server.domain.map.dto.SelectedPlacePayloadDTO;
+import com.assu.server.domain.common.dto.SelectedPlacePayloadDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

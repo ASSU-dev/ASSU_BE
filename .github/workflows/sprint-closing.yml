@@ -1,18 +1,17 @@
 name: Sprint Closing
-run-name: Sprint Closing · ${{ github.event_name == 'push' && 'refresh' || github.event.schedule == '50 14 * * 2' && 'final' || github.event_name == 'schedule' && 'closing' || inputs.mode }}${{ inputs.dry_run && ' (dry run)' || '' }}
+run-name: Sprint Closing · ${{ github.event_name == 'push' && 'refresh' || github.event_name == 'schedule' && 'closing' || inputs.mode }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 on:
   schedule:
     - cron: '7 1 * * 2'
-    - cron: '50 14 * * 2'
   push:
     branches: [develop]
   workflow_dispatch:
     inputs:
       mode:
-        description: 'closing: 종료 알림, final: 최종 알림, refresh: 배포 PR 본문만 갱신'
+        description: 'closing: 종료 알림, refresh: 배포 PR 본문만 갱신'
         type: choice
-        options: [closing, final, refresh]
+        options: [closing, refresh]
         default: closing
       dry_run:
         description: 'PR·Discord 없이 결과만 출력'
@@ -46,19 +45,33 @@ jobs:
         with:
           sparse-checkout: .github/scripts
 
+      - name: Sprint bot token
+        id: sprint-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.SPRINT_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.SPRINT_BOT_PRIVATE_KEY }}
+          owner: ASSU-dev
+          repositories: ASSU_BE
+          permission-organization-projects: write
+          permission-pull-requests: write
+          permission-issues: write
+          permission-contents: read
+          permission-actions: read
+
       - name: Run sprint closing
         uses: actions/github-script@v9
         env:
           SPRINT_DISCORD_WEBHOOK_URL: ${{ secrets.SPRINT_DISCORD_WEBHOOK_URL }}
           SPRINT_MEMBERS: ${{ secrets.SPRINT_MEMBERS }}
         with:
-          github-token: ${{ secrets.PROJECT_TOKEN }}
+          github-token: ${{ steps.sprint-token.outputs.token }}
           script: |
             const closing = require('./.github/scripts/sprint-closing.js');
             await closing({
               github,
               core,
-              mode: '${{ github.event_name == 'push' && 'refresh' || github.event.schedule == '50 14 * * 2' && 'final' || github.event_name == 'schedule' && 'closing' || inputs.mode }}',
+              mode: '${{ github.event_name == 'push' && 'refresh' || github.event_name == 'schedule' && 'closing' || inputs.mode }}',
               dryRun: ${{ inputs.dry_run == true }},
               notifyOnly: ${{ inputs.notify_only == true }},
               muteMentions: ${{ inputs.mute_mentions == true }},

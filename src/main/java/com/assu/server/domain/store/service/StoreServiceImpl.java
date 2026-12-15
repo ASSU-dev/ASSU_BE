@@ -1,6 +1,5 @@
 package com.assu.server.domain.store.service;
 
-import com.assu.server.domain.certification.repository.QRCertificationRepository;
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.partner.repository.PartnerRepository;
 import com.assu.server.domain.store.dto.StoreResponseDTO;
@@ -8,7 +7,6 @@ import com.assu.server.domain.store.dto.TodayBestResponseDTO;
 import com.assu.server.domain.store.entity.Store;
 import com.assu.server.domain.store.exception.CustomStoreException;
 import com.assu.server.domain.store.repository.StoreRepository;
-import com.assu.server.domain.student.repository.PartnershipUsageRepository;
 import com.assu.server.global.apiPayload.code.status.ErrorStatus;
 import com.assu.server.infra.s3.ImageCdnManager;
 import com.assu.server.infra.s3.ImageSize;
@@ -18,7 +16,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,8 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class StoreServiceImpl implements StoreService {
     private final StoreRepository storeRepository;
     private final PartnerRepository partnerRepository;
-    private final PartnershipUsageRepository partnershipUsageRepository;
-    private final QRCertificationRepository qrCertificationRepository;
     private final ImageCdnManager imageCdnManager;
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
@@ -115,18 +110,6 @@ public class StoreServiceImpl implements StoreService {
                 .map(row -> new StoreResponseDTO.WeeklyRankResponseDTO(row.getStoreRank(), row.getUsageCount()))
                 .toList();
         return new StoreResponseDTO.ListWeeklyRankResponseDTO(storeId, storeName, items);
-    }
-
-    @Override
-    public StoreResponseDTO.StampRankingListDTO getStampRanking() {
-        List<QRCertificationRepository.StampRankingRow> rows = qrCertificationRepository.findDailyStampRanking();
-
-        List<StoreResponseDTO.StampRankingDTO> rankings = rows.stream()
-                .map(row ->
-                        new StoreResponseDTO.StampRankingDTO(row.getStoreId(), row.getStoreName(), row.getStampCount()))
-                .collect(Collectors.toList());
-
-        return new StoreResponseDTO.StampRankingListDTO(rankings);
     }
 
     private static LocalDate currentWeekStart() {

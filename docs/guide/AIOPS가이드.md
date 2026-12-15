@@ -14,7 +14,7 @@ prod에서 5xx가 나면 봇이 로그·지표와 develop 코드를 보고 **원
 [1단계: 자동]
 Grafana "5xx 에러 발생"(prod, 라벨 aiops=5xx)
   ├→ Discord (다른 알람과 동일)
-  └→ Contact point "AIOps GitHub" → ASSU_BE_ops repository_dispatch(grafana-5xx)
+  └→ Contact point "AIOps GitHub" → Lambda assu-aiops-dispatch(서명 검증) → ASSU_BE_ops repository_dispatch(grafana-5xx)
        aiops-analyze.yml
          1. 지문 = sha1(uri|status|exception) 앞 12자리
          2. 같은 지문의 열린 aiops 이슈가 있으면 "다시 발생" 댓글만 달고 끝 (Claude 실행 안 함)
@@ -76,7 +76,8 @@ ASSU_BE 이슈에 aiops-fix 라벨
 | 라벨 | `aiops`(봇 이슈 표시), `aiops-fix`(수정 승인) |
 | GitHub App | `assu-be-aiops-bot`. 권한 Contents·Issues·Pull requests 쓰기만, ASSU_BE·ASSU_BE_ops에만 설치. 워크플로마다 토큰 권한을 더 좁힌다: 중계 `permission-contents: write`, analyze `permission-issues: write`, fix는 세 권한 모두 |
 | 알람 규칙 | `manifest/monitoring/alerting/assu-slo.json`의 `5xx 에러 발생` (라벨 `aiops=5xx`, `by (uri, status, exception)`) |
-| Grafana 라우팅 | Contact point `AIOps GitHub`(webhook, resolved 미발송, custom payload)와 알림 정책 경로 2개. git 밖(UI/API)에서 관리한다 (모니터링가이드 2-2) |
+| Grafana 라우팅 | Contact point `AIOps GitHub`(webhook → Lambda Function URL, HMAC 서명, resolved 미발송, custom payload)와 알림 정책 경로 2개. git 밖(UI/API)에서 관리한다 (모니터링가이드 2-2) |
+| dispatch 중계 | Lambda `assu-aiops-dispatch` (`infra/aiops-dispatch/`). 서명 확인 후 GitHub App `assu-aiops-dispatch-bot`(ASSU_BE_ops만, Contents 쓰기)으로 1시간 토큰을 받아 dispatch하고 바로 폐기한다 (#794) |
 | 실행 로그 | ops 레포 Actions. 원본 로그와 분석 과정은 여기에만 남는다(조직 멤버만 열람) |
 
 ## 5. 비밀값과 만료
@@ -85,11 +86,12 @@ ASSU_BE 이슈에 aiops-fix 라벨
 |---|---|---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | ops Secret | Claude 실행(구독자 계정) | 발급일로부터 약 1년(2026-11-29 발급) | 구독자가 `claude setup-token` 재실행 → Secret 교체 |
 | `GRAFANA_TOKEN` | ops Secret | Loki·Prometheus 조회 (서비스 계정 `aiops-bot`, Viewer) | **2027-07-01** | Grafana → Service accounts → `aiops-bot` → 새 토큰 → Secret 교체 → 옛 토큰 삭제 |
-| dispatch PAT | Grafana Contact point `AIOps GitHub`의 Authorization | Grafana → ops dispatch 호출 | **2027-07-01** | fine-grained PAT 재발급(ASSU-dev, ASSU_BE_ops, Contents RW) → Contact point의 Credentials 교체 → 7장 수동 테스트 |
-| `AIOPS_APP_ID`, `AIOPS_APP_PRIVATE_KEY` | ops·ASSU_BE Secret | App 토큰 발급(실행마다 1시간짜리, 레포 1개 범위, 워크플로별 필요한 권한만) | 없음 | 유출 의심 시 App 설정에서 새 키 생성 → 두 레포 Secret 교체 → 옛 키 삭제 |
+| `AIOPS_DISPATCH_CLIENT_ID`, `AIOPS_DISPATCH_PRIVATE_KEY` | Parameter Store `/assu/shared/github/` | Lambda가 `assu-aiops-dispatch-bot` 토큰 발급(호출마다 1시간짜리, ASSU_BE_ops·contents:write, 사용 후 폐기) | 없음 | `infra/aiops-dispatch/README.md` 키 교체 |
+| `AIOPS_DISPATCH_HMAC_SECRET` | Parameter Store + Contact point `AIOps GitHub`의 HMAC Secret | Grafana 요청 서명 검증 | 없음 | 두 곳을 같이 바꾸고 `deploy.sh` 재실행 → 7장 수동 테스트 |
+| `AIOPS_APP_ID`(ops), `AIOPS_CLIENT_ID`(ASSU_BE), `AIOPS_APP_PRIVATE_KEY` | ops·ASSU_BE Secret | App 토큰 발급(실행마다 1시간짜리, 레포 1개 범위, 워크플로별 필요한 권한만) | 없음 | 유출 의심 시 App 설정에서 새 키 생성 → 두 레포 Secret 교체 → 옛 키 삭제 |
 | `GRAFANA_URL` | ops Variable | Grafana 주소 | - | - |
 
-> ⚠️ PAT와 Grafana 토큰이 만료되면 **알림은 Discord로만 오고 봇은 조용히 멈춘다.** 2027-06 중에 갱신한다.
+> ⚠️ Grafana 토큰이 만료되면 **알림은 Discord로만 오고 봇은 조용히 멈춘다.** 2027-06 중에 갱신한다. dispatch는 2026-12-14부터 개인 PAT 대신 App 토큰이라 만료가 없다(#794).
 
 ## 6. 제한과 비용
 
@@ -115,6 +117,7 @@ gh workflow run aiops-fix.yml -R ASSU-dev/ASSU_BE_ops -f issue=<번호>
 
 # 웹훅만 확인: Grafana → Contact points → AIOps GitHub → Test
 #   테스트 알림에는 uri 라벨이 없어서 워크플로가 이슈 없이 바로 끝난다(정상)
+#   Lambda 로그 /aws/lambda/assu-aiops-dispatch 에 "dispatched"가 남는다
 ```
 
 - 봇만 잠시 끄기: ops 레포 Actions에서 `AIOps analyze` 워크플로를 Disable한다. Discord 5xx 알림은 그대로 온다.
@@ -128,7 +131,7 @@ gh workflow run aiops-fix.yml -R ASSU-dev/ASSU_BE_ops -f issue=<번호>
 
 | 증상 | 원인·확인 |
 |---|---|
-| 5xx 알림은 Discord에 왔는데 ops 실행이 없음 | Contact point `AIOps GitHub` 전송 실패. PAT 만료·권한(ASSU_BE_ops Contents RW) 확인. Grafana → Alerting → Contact points에서 오류 표시 확인 |
+| 5xx 알림은 Discord에 왔는데 ops 실행이 없음 | Contact point `AIOps GitHub` 전송 실패. Grafana → Alerting → Contact points의 오류 표시와 Lambda 로그(`/aws/lambda/assu-aiops-dispatch`)를 본다. `rejected: signature`면 HMAC Secret이 Parameter Store와 다름, 오류 로그면 `assu-aiops-dispatch-bot` 설치·키 확인 |
 | 5xx 알림이 Discord에만 오고 AIOps로 안 감(규칙 변경 후) | `assu-slo.json`의 5xx 규칙에서 라벨 `aiops=5xx`가 빠졌거나 `notification_settings`가 다시 들어감. 직접 지정이 있으면 정책 라우팅을 타지 않는다 |
 | 실행은 있는데 `Skip non-firing`에서 끝남 | payload에 uri가 없음. 규칙 쿼리의 `by (uri, status, exception)`과 정책 group by가 바뀌지 않았는지 확인 |
 | `App token` 단계 실패 | App 설치가 풀렸거나 레포 선택에서 빠짐, 또는 키 교체 후 Secret 미반영. 워크플로가 요청한 `permission-*`이 App 설치 권한에 없어도 실패한다 |

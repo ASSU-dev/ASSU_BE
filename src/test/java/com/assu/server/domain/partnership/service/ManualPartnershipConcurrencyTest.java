@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.assu.server.domain.admin.entity.Admin;
+import com.assu.server.domain.common.dto.SelectedPlacePayloadDTO;
 import com.assu.server.domain.common.entity.enums.University;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
-import com.assu.server.domain.map.dto.SelectedPlacePayloadDTO;
 import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.partnership.dto.ManualPartnershipRequestDTO;
 import com.assu.server.domain.partnership.dto.ManualPartnershipResponseDTO;

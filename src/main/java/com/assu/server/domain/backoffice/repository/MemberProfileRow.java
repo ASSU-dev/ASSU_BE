@@ -15,7 +15,8 @@ public record MemberProfileRow(
         Partner partner,
         BackofficeUser backofficeUser,
         SSUAuth ssuAuth,
-        CommonAuth commonAuth) {
+        CommonAuth commonAuth,
+        Long storeId) {
 
     public String resolveName() {
         return switch (member.getRole()) {

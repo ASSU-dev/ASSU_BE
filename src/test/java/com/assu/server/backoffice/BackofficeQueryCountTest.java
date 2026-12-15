@@ -6,9 +6,12 @@ import com.assu.server.domain.admin.entity.Admin;
 import com.assu.server.domain.auth.entity.CommonAuth;
 import com.assu.server.domain.auth.entity.SSUAuth;
 import com.assu.server.domain.backoffice.dto.BackofficeHomeAutoRecommendResponseDTO;
+import com.assu.server.domain.backoffice.dto.BackofficeMemberDetailDTO;
 import com.assu.server.domain.backoffice.dto.BackofficeMemberSummaryDTO;
+import com.assu.server.domain.backoffice.dto.BackofficeStoreSearchResponseDTO;
 import com.assu.server.domain.backoffice.service.BackofficeHomeCurationService;
 import com.assu.server.domain.backoffice.service.BackofficeMemberService;
+import com.assu.server.domain.backoffice.service.BackofficeStoreService;
 import com.assu.server.domain.common.dto.PageResponseDTO;
 import com.assu.server.domain.common.entity.enums.Department;
 import com.assu.server.domain.common.entity.enums.University;
@@ -23,6 +26,7 @@ import com.assu.server.domain.student.entity.Student;
 import com.assu.server.support.CommonMockConfig;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -50,6 +54,9 @@ class BackofficeQueryCountTest {
 
     @Autowired
     private BackofficeHomeCurationService backofficeHomeCurationService;
+
+    @Autowired
+    private BackofficeStoreService backofficeStoreService;
 
     @Autowired
     private EntityManager em;
@@ -87,6 +94,8 @@ class BackofficeQueryCountTest {
         Student student = persistStudent(false);
         Admin admin = persistAdmin(true);
         Partner partner = persistPartner(true, false);
+        Store store = persistStoreOf(partner, ActivationStatus.ACTIVE);
+        Partner partnerWithoutStore = persistPartner(false, false);
         Student withdrawnStudent = persistStudent(true);
         em.flush();
         em.clear();
@@ -111,10 +120,93 @@ class BackofficeQueryCountTest {
         assertThat(byId.get(partner.getId()).email()).isEqualTo("member" + partner.getId() + "@assu.com");
         assertThat(byId.get(partner.getId()).isLicenseVerified()).isTrue();
         assertThat(byId.get(partner.getId()).studentNumber()).isNull();
+        assertThat(byId.get(partner.getId()).storeId()).isEqualTo(store.getId());
+        assertThat(byId.get(partnerWithoutStore.getId()).storeId()).isNull();
+        assertThat(byId.get(student.getId()).storeId()).isNull();
+        assertThat(byId.get(admin.getId()).storeId()).isNull();
         assertThat(deleted.items())
                 .extracting(BackofficeMemberSummaryDTO::memberId)
                 .contains(withdrawnStudent.getId())
                 .doesNotContain(student.getId());
+    }
+
+    @Test
+    void getMemberDetail_whenPartnerHasStore_thenReturnsStoreId() {
+        // given
+        Partner partner = persistPartner(true, false);
+        Store store = persistStoreOf(partner, ActivationStatus.ACTIVE);
+        em.flush();
+        em.clear();
+
+        // when
+        BackofficeMemberDetailDTO detail = backofficeMemberService.getMemberDetail(partner.getId());
+
+        // then
+        assertThat(detail.partner().storeId()).isEqualTo(store.getId());
+    }
+
+    @Test
+    void searchActiveStores_queryCountDoesNotGrowWithStores() {
+        // given
+        persistRatedStores(2);
+        long small = countQueries("searchActiveStores(k=2)", () -> backofficeStoreService.searchActiveStores(null));
+        persistRatedStores(2);
+
+        // when
+        long large = countQueries("searchActiveStores(k=4)", () -> backofficeStoreService.searchActiveStores(null));
+
+        // then
+        assertThat(large).isEqualTo(small);
+        assertThat(large).isLessThanOrEqualTo(1);
+    }
+
+    @Test
+    void searchActiveStores_returnsOnlyActiveStoresWithPartnershipFlag() {
+        // given
+        Store withPartnership = persistNamedStore("먹돼지", ActivationStatus.ACTIVE);
+        persistPaper(withPartnership);
+        Store withoutPartnership = persistNamedStore("먹돼지 2호점", ActivationStatus.ACTIVE);
+        Store inactiveSameName = persistNamedStore("먹돼지", ActivationStatus.INACTIVE);
+        persistPaper(inactiveSameName);
+        persistNamedStore("메타코미디클럽 홍대", ActivationStatus.ACTIVE);
+        em.flush();
+        em.clear();
+
+        // when
+        List<BackofficeStoreSearchResponseDTO> result = backofficeStoreService.searchActiveStores(" 먹돼지 ");
+
+        // then
+        assertThat(result)
+                .extracting(BackofficeStoreSearchResponseDTO::storeId)
+                .containsExactly(withPartnership.getId(), withoutPartnership.getId());
+        assertThat(result.get(0).hasActivePartnership()).isTrue();
+        assertThat(result.get(0).partnerId())
+                .isEqualTo(withPartnership.getPartner().getId());
+        assertThat(result.get(1).hasActivePartnership()).isFalse();
+    }
+
+    @Test
+    void searchActiveStores_whenKeywordHasWildcard_thenMatchesLiterally() {
+        // given
+        Store percentStore = persistNamedStore("100% 과일", ActivationStatus.ACTIVE);
+        persistNamedStore("과일가게", ActivationStatus.ACTIVE);
+        Store bangStore = persistNamedStore("굿모닝!", ActivationStatus.ACTIVE);
+        em.flush();
+        em.clear();
+
+        // when
+        List<BackofficeStoreSearchResponseDTO> percent = backofficeStoreService.searchActiveStores("%");
+        List<BackofficeStoreSearchResponseDTO> underscore = backofficeStoreService.searchActiveStores("_");
+        List<BackofficeStoreSearchResponseDTO> blank = backofficeStoreService.searchActiveStores(" ");
+        List<BackofficeStoreSearchResponseDTO> bang = backofficeStoreService.searchActiveStores("!");
+
+        // then
+        assertThat(percent)
+                .extracting(BackofficeStoreSearchResponseDTO::storeId)
+                .containsExactly(percentStore.getId());
+        assertThat(underscore).isEmpty();
+        assertThat(blank).hasSize(3);
+        assertThat(bang).extracting(BackofficeStoreSearchResponseDTO::storeId).containsExactly(bangStore.getId());
     }
 
     @Test
@@ -188,7 +280,7 @@ class BackofficeQueryCountTest {
         for (int i = 0; i < count; i++) {
             persistStudent(false);
             persistAdmin(i % 2 == 0);
-            persistPartner(i % 2 == 0, false);
+            persistStoreOf(persistPartner(i % 2 == 0, false), ActivationStatus.ACTIVE);
         }
     }
 
@@ -211,6 +303,27 @@ class BackofficeQueryCountTest {
                 .partner(persistPartner(false, partnerWithdrawn))
                 .name("가게" + sequence)
                 .rate(rate)
+                .isActivate(storeStatus)
+                .build();
+        em.persist(store);
+        return store;
+    }
+
+    private Store persistStoreOf(Partner partner, ActivationStatus storeStatus) {
+        sequence++;
+        Store store = Store.builder()
+                .partner(partner)
+                .name("가게" + sequence)
+                .isActivate(storeStatus)
+                .build();
+        em.persist(store);
+        return store;
+    }
+
+    private Store persistNamedStore(String name, ActivationStatus storeStatus) {
+        Store store = Store.builder()
+                .partner(persistPartner(false, false))
+                .name(name)
                 .isActivate(storeStatus)
                 .build();
         em.persist(store);
