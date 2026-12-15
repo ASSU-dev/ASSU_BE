@@ -31,11 +31,11 @@ public record BackofficeMemberDetailDTO(
     }
 
     public static BackofficeMemberDetailDTO fromPartner(
-            Member member, Partner partner, String email, String profileImageUrl) {
+            Member member, Partner partner, String email, String profileImageUrl, Long storeId) {
         return new BackofficeMemberDetailDTO(
                 BackofficeMemberBaseDetailDTO.from(member),
                 null,
                 null,
-                BackofficePartnerProfileDetailDTO.from(partner, email, profileImageUrl));
+                BackofficePartnerProfileDetailDTO.from(partner, email, profileImageUrl, storeId));
     }
 }

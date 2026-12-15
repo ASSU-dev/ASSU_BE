@@ -19,9 +19,18 @@ public record BackofficeMemberSummaryDTO(
         @Schema(description = "탈퇴 시각") LocalDateTime deletedAt,
         @Schema(description = "가입 시각") LocalDateTime createdAt,
         @Schema(description = "사업자등록증 검증 여부 (Partner)") Boolean isLicenseVerified,
-        @Schema(description = "인감 검증 여부 (Admin)") Boolean isSignVerified) {
+        @Schema(description = "인감 검증 여부 (Admin)") Boolean isSignVerified,
+
+        @Schema(description = "가게 ID (Partner만, 푸시 가게 상세 deeplink에 넣는 값)", example = "66")
+        Long storeId) {
     public static BackofficeMemberSummaryDTO of(
-            Member member, String name, String email, String studentNumber, Partner partner, Admin admin) {
+            Member member,
+            String name,
+            String email,
+            String studentNumber,
+            Partner partner,
+            Admin admin,
+            Long storeId) {
         Boolean isLicenseVerified = partner != null ? partner.getIsLicenseVerified() : null;
         Boolean isSignVerified = admin != null ? admin.getIsSignVerified() : null;
 
@@ -35,6 +44,7 @@ public record BackofficeMemberSummaryDTO(
                 member.getDeletedAt(),
                 member.getCreatedAt(),
                 isLicenseVerified,
-                isSignVerified);
+                isSignVerified,
+                storeId);
     }
 }
