@@ -11,7 +11,7 @@ on:
         type: boolean
         default: false
       once:
-        description: '12시간 안에 이미 성공했으면 건너뛰기 (외부 예약 호출용)'
+        description: '6일 안에 이미 성공했으면 건너뛰기 (외부 예약 호출용)'
         type: boolean
         default: false
       today:
