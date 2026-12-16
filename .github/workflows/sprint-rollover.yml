@@ -2,8 +2,6 @@ name: Sprint Rollover
 run-name: Sprint Rollover${{ inputs.dry_run && ' (dry run)' || '' }}
 
 on:
-  schedule:
-    - cron: '7 15 * * 2'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -11,7 +9,7 @@ on:
         type: boolean
         default: false
       once:
-        description: '6일 안에 이미 성공했으면 건너뛰기 (외부 예약 호출용)'
+        description: '6일 안에 이미 성공했으면 건너뛰기 (EventBridge 예약 호출용)'
         type: boolean
         default: false
       today:
@@ -63,7 +61,7 @@ jobs:
               core,
               dryRun: ${{ inputs.dry_run == true }},
               today: process.env.ROLLOVER_TODAY || undefined,
-              once: ${{ github.event_name == 'schedule' || inputs.once == true }},
+              once: ${{ inputs.once == true }},
               runId: context.runId,
               webhookUrl: process.env.SPRINT_DISCORD_WEBHOOK_URL,
               membersJson: process.env.SPRINT_MEMBERS,
