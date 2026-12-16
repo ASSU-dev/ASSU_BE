@@ -112,3 +112,92 @@ sys.exit(0 if ok else f"{rule} targets mismatch: {targets}")
 
 route sprint-closing '{"workflow":"sprint-closing.yml","ref":"develop","inputs":{"mode":"closing","once":"true"}}'
 route sprint-rollover '{"workflow":"sprint-rollover.yml","ref":"develop","inputs":{"once":"true"}}'
+
+NOTIFY_FUNCTION=assu-sprint-alarm-notify
+NOTIFY_ROLE=assu-sprint-alarm-notify-lambda
+TOPIC=assu-sprint-dispatch-alarm
+WEBHOOK_PARAM=/assu/shared/discord/SPRINT_DISCORD_WEBHOOK_URL
+
+if ! aws ssm get-parameter --name "$WEBHOOK_PARAM" --query Parameter.Name --output text >/dev/null 2>&1; then
+  echo "Parameter Store ${WEBHOOK_PARAM}가 없습니다. README의 '실패 알람' 절을 보고 먼저 만드세요." >&2
+  exit 1
+fi
+
+if ! aws iam get-role --role-name "$NOTIFY_ROLE" >/dev/null 2>&1; then
+  aws iam create-role --role-name "$NOTIFY_ROLE" \
+    --description "Sprint dispatch alarm -> Discord sprint channel (#799)" \
+    --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}' >/dev/null
+  aws iam attach-role-policy --role-name "$NOTIFY_ROLE" \
+    --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+  echo "notify role created, waiting for IAM propagation"
+  sleep 10
+fi
+
+aws iam put-role-policy --role-name "$NOTIFY_ROLE" --policy-name read-sprint-webhook --policy-document "$(cat <<JSON
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "ssm:GetParameter",
+      "Resource": "arn:aws:ssm:${REGION}:${ACCOUNT}:parameter${WEBHOOK_PARAM}"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"kms:ViaService": "ssm.${REGION}.amazonaws.com"}}
+    }
+  ]
+}
+JSON
+)"
+
+NOTIFY_ZIP=$(mktemp -d)/notify.zip
+(cd "$DIR" && zip -q "$NOTIFY_ZIP" alarm-notify.mjs)
+
+if aws lambda get-function --function-name "$NOTIFY_FUNCTION" >/dev/null 2>&1; then
+  aws lambda update-function-code --function-name "$NOTIFY_FUNCTION" --zip-file "fileb://$NOTIFY_ZIP" >/dev/null
+else
+  aws lambda create-function --function-name "$NOTIFY_FUNCTION" \
+    --runtime nodejs24.x --handler alarm-notify.handler --architectures arm64 \
+    --memory-size 128 --timeout 10 \
+    --role "arn:aws:iam::${ACCOUNT}:role/${NOTIFY_ROLE}" \
+    --description "Sprint dispatch alarm -> Discord sprint channel (#799)" \
+    --zip-file "fileb://$NOTIFY_ZIP" >/dev/null
+fi
+aws lambda wait function-updated-v2 --function-name "$NOTIFY_FUNCTION"
+
+NOTIFY_LOG_GROUP="/aws/lambda/${NOTIFY_FUNCTION}"
+aws logs create-log-group --log-group-name "$NOTIFY_LOG_GROUP" >/dev/null 2>&1 || true
+aws logs put-retention-policy --log-group-name "$NOTIFY_LOG_GROUP" --retention-in-days 90
+
+NOTIFY_ARN=$(aws lambda get-function --function-name "$NOTIFY_FUNCTION" --query Configuration.FunctionArn --output text)
+TOPIC_ARN=$(aws sns create-topic --name "$TOPIC" --query TopicArn --output text)
+
+if ! err=$(aws lambda add-permission --function-name "$NOTIFY_FUNCTION" --statement-id sns-alarm \
+  --action lambda:InvokeFunction --principal sns.amazonaws.com \
+  --source-arn "$TOPIC_ARN" --source-account "$ACCOUNT" 2>&1 >/dev/null); then
+  if [[ "$err" != *ResourceConflictException* ]]; then
+    echo "$err" >&2
+    exit 1
+  fi
+fi
+aws sns subscribe --topic-arn "$TOPIC_ARN" --protocol lambda --notification-endpoint "$NOTIFY_ARN" >/dev/null
+
+alarm() {
+  local name=$1 namespace=$2 metric=$3 dimension=$4 description=$5
+  aws cloudwatch put-metric-alarm --alarm-name "$name" --alarm-description "$description" \
+    --namespace "$namespace" --metric-name "$metric" --dimensions "$dimension" \
+    --statistic Sum --period 300 --evaluation-periods 1 --threshold 1 \
+    --comparison-operator GreaterThanOrEqualToThreshold --treat-missing-data notBreaching \
+    --alarm-actions "$TOPIC_ARN"
+  echo "alarm $name -> $TOPIC_ARN"
+}
+
+alarm sprint-dispatch-lambda-errors AWS/Lambda Errors "Name=FunctionName,Value=${FUNCTION}" \
+  "Lambda ${FUNCTION}가 GitHub workflow_dispatch 호출에 실패했습니다."
+alarm sprint-closing-failed-invocations AWS/Events FailedInvocations "Name=RuleName,Value=sprint-closing" \
+  "EventBridge 규칙 sprint-closing(화 10:07 KST)이 Lambda를 호출하지 못했습니다."
+alarm sprint-rollover-failed-invocations AWS/Events FailedInvocations "Name=RuleName,Value=sprint-rollover" \
+  "EventBridge 규칙 sprint-rollover(수 00:07 KST)가 Lambda를 호출하지 못했습니다."
