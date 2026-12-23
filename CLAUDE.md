@@ -92,7 +92,7 @@ src/main/java/com/assu/server/
 │   ├── member/          # 공통 회원 (프로필 이미지)
 │   ├── notification/    # 알림 (FCM, RabbitMQ Outbox)
 │   ├── partner/         # 제휴업체
-│   ├── partnership/     # 제휴 계약 (Paper, PaperContent, Goods)
+│   ├── partnership/     # 제휴 계약 (Paper, PaperContent)
 │   ├── qr/              # QR 코드 (임시 QR, 딥링크 리다이렉트)
 │   ├── report/          # 신고
 │   ├── review/          # 가게 리뷰
@@ -144,7 +144,7 @@ src/main/java/com/assu/server/
 | member | 공통 회원 프로필 이미지 관리 (S3) |
 | notification | FCM 푸시 알림. Outbox 패턴으로 RabbitMQ 경유 발송 |
 | partner | 제휴업체 계정. `SUSPEND` 상태로 가입 후 백오피스 승인 필요 |
-| partnership | 제휴 계약 (Paper). 계약서 내용(PaperContent), 제공 상품(Goods) |
+| partnership | 제휴 계약 (Paper). 계약서 내용(PaperContent) |
 | qr | 임시 QR 스탬프, QR 딥링크 리다이렉트 (Thymeleaf) |
 | report | 리뷰/채팅 신고. 백오피스에서 처리 |
 | review | 학생의 가게 리뷰 및 사진 |
