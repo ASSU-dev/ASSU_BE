@@ -25,7 +25,6 @@ import com.assu.server.domain.partnership.dto.WritePartnershipRequestDTO;
 import com.assu.server.domain.partnership.dto.WritePartnershipResponseDTO;
 import com.assu.server.domain.partnership.entity.Paper;
 import com.assu.server.domain.partnership.entity.PaperContent;
-import com.assu.server.domain.partnership.repository.GoodsRepository;
 import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.store.entity.Store;
@@ -59,7 +58,6 @@ public class PartnershipServiceImpl implements PartnershipService {
     private final ChatRepository chatRepository;
     private final PaperRepository paperRepository;
     private final PaperContentRepository paperContentRepository;
-    private final GoodsRepository goodsRepository;
     private final AdminRepository adminRepository;
     private final PartnerRepository partnerRepository;
     private final StoreRepository storeRepository;
@@ -84,9 +82,6 @@ public class PartnershipServiceImpl implements PartnershipService {
 
         List<PaperContent> existingContents = paperContentRepository.findByPaperIdOrderByIdAsc(request.paperId());
         if (!existingContents.isEmpty()) {
-            List<Long> contentIds =
-                    existingContents.stream().map(PaperContent::getId).toList();
-            goodsRepository.deleteAllByContentIds(contentIds);
             paperContentRepository.deleteAll(existingContents);
         }
 
@@ -318,13 +313,9 @@ public class PartnershipServiceImpl implements PartnershipService {
                 paperRepository.findById(paperId).orElseThrow(() -> new DatabaseException(ErrorStatus.NO_SUCH_PAPER));
         assertPaperAccess(paper, memberId, role);
 
-        // 0. paperContent + goods 삭제
+        // 0. paperContent 삭제
         List<PaperContent> contentsToDelete = paperContentRepository.findByPaperIdOrderByIdAsc(paperId);
         if (contentsToDelete != null && !contentsToDelete.isEmpty()) {
-            List<Long> contentIds =
-                    contentsToDelete.stream().map(PaperContent::getId).toList();
-
-            goodsRepository.deleteAllByContentIds(contentIds);
             paperContentRepository.deleteAll(contentsToDelete);
         }
 
@@ -364,10 +355,6 @@ public class PartnershipServiceImpl implements PartnershipService {
 
         List<PaperContent> contentsToDelete = paperContentRepository.findByPaperIdOrderByIdAsc(paperId);
         if (contentsToDelete != null && !contentsToDelete.isEmpty()) {
-            List<Long> contentIds =
-                    contentsToDelete.stream().map(PaperContent::getId).toList();
-
-            goodsRepository.deleteAllByContentIds(contentIds);
             paperContentRepository.deleteAll(contentsToDelete);
         }
 

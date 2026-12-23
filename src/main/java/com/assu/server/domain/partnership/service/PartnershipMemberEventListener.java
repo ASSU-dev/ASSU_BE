@@ -5,7 +5,6 @@ import com.assu.server.domain.auth.event.MemberRestoredEvent;
 import com.assu.server.domain.auth.event.MemberWithdrawnEvent;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
-import com.assu.server.domain.partnership.repository.GoodsRepository;
 import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.infra.s3.S3FileCleaner;
@@ -30,7 +29,6 @@ public class PartnershipMemberEventListener {
 
     private final PaperRepository paperRepository;
     private final PaperContentRepository paperContentRepository;
-    private final GoodsRepository goodsRepository;
     private final PaperStudentDataPort paperStudentDataPort;
     private final S3FileCleaner s3FileCleaner;
 
@@ -90,7 +88,6 @@ public class PartnershipMemberEventListener {
             detachDeletedParty.accept(List.copyOf(keptIds));
         }
         if (!deletedIds.isEmpty()) {
-            goodsRepository.deleteAllByPaperIdIn(deletedIds);
             paperContentRepository.deleteAllByPaperIdIn(deletedIds);
             paperRepository.deleteAllByIdIn(deletedIds);
         }
