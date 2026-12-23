@@ -37,7 +37,6 @@ import com.assu.server.domain.partnership.dto.PartnershipStatusUpdateResponseDTO
 import com.assu.server.domain.partnership.dto.WritePartnershipRequestDTO;
 import com.assu.server.domain.partnership.entity.Paper;
 import com.assu.server.domain.partnership.entity.PaperContent;
-import com.assu.server.domain.partnership.repository.GoodsRepository;
 import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.store.entity.Store;
@@ -81,9 +80,6 @@ class PartnershipServiceImplTest {
     private PaperContentRepository paperContentRepository;
 
     @Mock
-    private GoodsRepository goodsRepository;
-
-    @Mock
     private AdminRepository adminRepository;
 
     @Mock
@@ -113,7 +109,6 @@ class PartnershipServiceImplTest {
                 chatRepository,
                 paperRepository,
                 paperContentRepository,
-                goodsRepository,
                 adminRepository,
                 partnerRepository,
                 storeRepository,
@@ -533,7 +528,7 @@ class PartnershipServiceImplTest {
         assertEquals(ErrorStatus._FORBIDDEN, exception.getCode());
         assertNull(paper.getPartnershipPeriodEnd());
         assertEquals(ActivationStatus.ACTIVE, paper.getIsActivated());
-        verifyNoInteractions(paperContentRepository, goodsRepository);
+        verifyNoInteractions(paperContentRepository);
     }
 
     // ===== checkPartnershipWithPartner =====
@@ -645,8 +640,8 @@ class PartnershipServiceImplTest {
     }
 
     @Test
-    @DisplayName("제안서 삭제 시 연결된 제휴 내용과 상품이 먼저 삭제된다")
-    void deletePartnership_WithContents_DeletesContentsAndGoods() {
+    @DisplayName("제안서 삭제 시 연결된 제휴 내용이 먼저 삭제된다")
+    void deletePartnership_WithContents_DeletesContents() {
         // 1. Given
         Partner partner = partner();
         Store store = Store.builder().id(500L).partner(partner).build();
@@ -665,7 +660,6 @@ class PartnershipServiceImplTest {
         partnershipService.deletePartnership(PAPER_ID, ADMIN_ID, UserRole.ADMIN);
 
         // 3. Then
-        verify(goodsRepository, times(1)).deleteAllByContentIds(List.of(1000L));
         verify(paperContentRepository, times(1)).deleteAll(List.of(content));
         verify(paperRepository, times(1)).delete(paper);
         // partner가 있는 제휴이므로 매장은 삭제되지 않음
