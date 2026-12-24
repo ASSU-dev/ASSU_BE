@@ -4,7 +4,6 @@ plugins {
 	id 'io.spring.dependency-management' version '1.1.7'
 	id 'org.hibernate.orm' version '6.6.58.Final'
 	id 'com.diffplug.spotless' version '8.12.0'
-    id 'org.jetbrains.kotlin.jvm'
 }
 
 group = 'com.assu'
@@ -66,14 +65,9 @@ dependencies {
 
 	// rabbit mq
 	implementation 'org.springframework.boot:spring-boot-starter-amqp'
-	testImplementation 'org.springframework.amqp:spring-rabbit-test'
 
 	// webflux; webclient
 	implementation 'org.springframework.boot:spring-boot-starter-webflux'
-
-	// batch
-	implementation 'org.springframework.boot:spring-boot-starter-batch'
-	testImplementation 'org.springframework.batch:spring-batch-test'
 
 	//Jwt
 	implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
@@ -81,6 +75,7 @@ dependencies {
 	implementation 'io.jsonwebtoken:jjwt-jackson:0.13.0'
 
 	// GSON
+	// firebase가 2.14.0을 요구하나 Spring Boot BOM은 2.13.2를 강제해 버전 고정
 	implementation 'com.google.code.gson:gson:2.15.0'
 
 	// S3
@@ -126,24 +121,16 @@ dependencies {
 
 	// JSON 처리
 	implementation 'com.fasterxml.jackson.core:jackson-databind'
-    implementation group: 'org.javassist', name: 'javassist', version: '3.33.0-GA'
-    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8"
 
 	// 공간 데이터
 	implementation("org.hibernate.orm:hibernate-spatial")
 	implementation("org.locationtech.jts:jts-core:1.20.0")
 
 	// fcm
-	implementation 'com.squareup.okhttp3:okhttp:5.5.1'
-	//implementation 'com.fasterxml.jackson.core:jackson-databind'
 	implementation 'com.google.auth:google-auth-library-oauth2-http:1.58.0'
 	implementation('com.google.firebase:firebase-admin:9.12.0') {
 		exclude group: 'com.fasterxml.jackson.dataformat', module: 'jackson-dataformat-xml'
 	}
-
-	// amqp
-	implementation("org.springframework.boot:spring-boot-starter-amqp")
-	implementation("com.fasterxml.jackson.core:jackson-databind")
 
 	// health-check, metrics
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
@@ -156,6 +143,10 @@ dependencies {
 	implementation 'io.micrometer:micrometer-tracing-bridge-otel'
 	implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
 	implementation 'net.ttddyy.observation:datasource-micrometer-spring-boot:1.5.1'
+	// OTLP 트레이스 전송이 사용, 선언 제거 시 BOM 4.12.0으로 내려감
+	implementation 'com.squareup.okhttp3:okhttp:5.5.1'
+	// okhttp 5가 2.x를 요구하나 Spring Boot BOM은 1.9.25를 강제해 버전 고정
+	implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.5.0'
 
 	// scheduler lock
 	implementation 'net.javacrumbs.shedlock:shedlock-spring:7.12.0'

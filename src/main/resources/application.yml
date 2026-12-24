@@ -15,11 +15,6 @@ spring:
     multipart:
       max-file-size: 100MB
       max-request-size: 100MB
-  batch:
-    jdbc:
-      initialize-schema: never
-    job:
-      enabled: false
 #  config:
 #    import:
 #      - optional:classpath:application-secret.yml
