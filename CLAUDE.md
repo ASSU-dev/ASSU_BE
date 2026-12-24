@@ -13,7 +13,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   3. 방향 제안 및 트레이드오프 제시
   4. **"개발해줘", "작성해줘", "구현해줘"** 등 명시적 요청이 있을 때만 코드 작성
 - 여러 기능 항목이 포함된 이슈를 구현할 때는 항목 하나씩 처리한다 (분석 → 질문 → 방향 → 승인 → 구현).
-- 브랜치 작업은 **항상 `git worktree`** 로 분리된 디렉토리에서 진행한다. 메인 작업 트리에서 `git checkout`/`git switch`로 브랜치를 전환하지 않는다 (동시에 도는 다른 세션과 충돌 방지). 방법은 아래 Git Convention > Worktree 참고.
+- 브랜치 작업 방식은 동시에 쓰는 Claude 세션 수에 따라 다르다. 방법은 아래 Git Convention > Worktree 참고.
+  - **세션 여러 개 동시 사용**: 반드시 `git worktree`로 분리된 디렉토리에서 진행한다. 메인 작업 트리에서 `git checkout`/`git switch`로 브랜치를 전환하지 않는다 (다른 세션과 충돌 방지).
+  - **세션 하나만 사용**: 메인 작업 트리에서 `git switch`로 브랜치를 전환해도 된다.
+  - 사용자가 세션 하나라고 밝히지 않았으면 여러 개로 보고 worktree를 쓴다.
 
 ---
 
@@ -428,7 +431,7 @@ hotfix/#390-fix-prod-token-expiry
 
 ### Worktree
 
-브랜치는 메인 작업 트리에서 전환하지 않고 `.claude/worktrees/` 아래 워크트리로 만든다. 디렉토리명은 브랜치명의 `/#`를 `-`로 바꾼 값.
+Claude 세션을 여러 개 동시에 쓸 때는 브랜치를 메인 작업 트리에서 전환하지 않고 `.claude/worktrees/` 아래 워크트리로 만든다. 사용자가 세션 하나라고 밝히지 않았으면 이 방식을 쓴다. 디렉토리명은 브랜치명의 `/#`를 `-`로 바꾼 값.
 
 ```bash
 git fetch origin develop
@@ -445,6 +448,13 @@ git submodule update --init config
 ```bash
 git fetch origin main
 git worktree add -b hotfix/#390-fix-prod-token-expiry .claude/worktrees/hotfix-390-fix-prod-token-expiry origin/main
+```
+
+세션을 하나만 쓸 때는 메인 작업 트리에서 바로 전환해도 된다. 전환 전에 `git status --short`로 커밋 안 된 변경이 없는지 확인하고, 있으면 어떻게 할지 사용자에게 먼저 묻는다.
+
+```bash
+git fetch origin develop
+git switch -c feat/#123-add-review-api origin/develop
 ```
 
 ### Commit
