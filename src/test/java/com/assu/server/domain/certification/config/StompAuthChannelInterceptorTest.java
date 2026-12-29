@@ -85,6 +85,24 @@ class StompAuthChannelInterceptorTest {
     }
 
     @Test
+    void preSend_whenRefreshTokenUsedForConnect_thenRejects() {
+        // given
+        Claims claims = mock(Claims.class);
+        when(jwtUtil.getTokenFromHeader(BEARER)).thenReturn(TOKEN);
+        when(jwtUtil.validateToken(TOKEN)).thenReturn(claims);
+        doThrow(new CustomAuthException(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH))
+                .when(jwtUtil)
+                .assertTokenType(claims, JwtUtil.ACCESS_TOKEN_TYPE);
+
+        // when & then
+        assertThatThrownBy(() -> interceptor.preSend(connectMessage(BEARER), channel))
+                .isInstanceOf(GeneralException.class)
+                .extracting(ex -> ((GeneralException) ex).getCode())
+                .isEqualTo(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH);
+        verify(jwtUtil, never()).getAuthentication(TOKEN);
+    }
+
+    @Test
     void preSend_whenValidToken_thenSetsUser() {
         // given
         Claims claims = mock(Claims.class);
@@ -98,6 +116,7 @@ class StompAuthChannelInterceptorTest {
 
         // then
         verify(jwtUtil).assertNotBlacklisted(TOKEN);
+        verify(jwtUtil).assertTokenType(claims, JwtUtil.ACCESS_TOKEN_TYPE);
         verify(jwtUtil).assertAudience(claims, JwtUtil.AUD_APP);
         assertThat(StompHeaderAccessor.wrap(result).getUser()).isSameAs(authentication);
     }
