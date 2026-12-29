@@ -189,8 +189,7 @@ class JwtUtilTest {
 
         // when
         CustomAuthException exception = assertThrows(
-                CustomAuthException.class,
-                () -> jwtUtil.assertTokenType(refreshClaims, JwtUtil.ACCESS_TOKEN_TYPE));
+                CustomAuthException.class, () -> jwtUtil.assertTokenType(refreshClaims, JwtUtil.ACCESS_TOKEN_TYPE));
 
         // then
         assertEquals(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH, exception.getCode());
@@ -207,8 +206,7 @@ class JwtUtilTest {
 
         // when
         CustomAuthException exception = assertThrows(
-                CustomAuthException.class,
-                () -> jwtUtil.assertTokenType(accessClaims, JwtUtil.REFRESH_TOKEN_TYPE));
+                CustomAuthException.class, () -> jwtUtil.assertTokenType(accessClaims, JwtUtil.REFRESH_TOKEN_TYPE));
 
         // then
         assertEquals(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH, exception.getCode());
@@ -218,15 +216,14 @@ class JwtUtilTest {
     @DisplayName("토큰 종류 클레임이 없는 기존 토큰은 Access·Refresh 어느 쪽으로도 통과하지 못한다")
     void assertTokenType_whenLegacyTokenWithoutTokenType_thenThrowsMismatch() {
         // given
-        Claims legacyClaims = jwtUtil.validateToken(buildAccessToken(UUID.randomUUID().toString()));
+        Claims legacyClaims =
+                jwtUtil.validateToken(buildAccessToken(UUID.randomUUID().toString()));
 
         // when
         CustomAuthException asAccess = assertThrows(
-                CustomAuthException.class,
-                () -> jwtUtil.assertTokenType(legacyClaims, JwtUtil.ACCESS_TOKEN_TYPE));
+                CustomAuthException.class, () -> jwtUtil.assertTokenType(legacyClaims, JwtUtil.ACCESS_TOKEN_TYPE));
         CustomAuthException asRefresh = assertThrows(
-                CustomAuthException.class,
-                () -> jwtUtil.assertTokenType(legacyClaims, JwtUtil.REFRESH_TOKEN_TYPE));
+                CustomAuthException.class, () -> jwtUtil.assertTokenType(legacyClaims, JwtUtil.REFRESH_TOKEN_TYPE));
 
         // then
         assertEquals(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH, asAccess.getCode());
