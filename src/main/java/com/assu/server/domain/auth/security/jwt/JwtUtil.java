@@ -73,9 +73,13 @@ public class JwtUtil {
             """, String.class);
     private static final int SCAN_BATCH_SIZE = 100;
     private static final String ISSUED_AT_MILLIS_CLAIM = "iatMillis";
+    private static final String TOKEN_TYPE_CLAIM = "tokenType";
 
     public static final String AUD_APP = "app";
     public static final String AUD_BACKOFFICE = "backoffice";
+
+    public static final String ACCESS_TOKEN_TYPE = "access";
+    public static final String REFRESH_TOKEN_TYPE = "refresh";
 
     @Value("${jwt.secret}")
     public String secretKey;
@@ -115,12 +119,14 @@ public class JwtUtil {
      * @param claims       토큰 클레임
      * @param validSeconds 유효 기간(초)
      * @param jti          JWT ID(고유 식별자)
+     * @param tokenType    토큰 타입
      * @return 서명된 토큰 문자열
      */
-    private String generateToken(Map<String, Object> claims, int validSeconds, String jti) {
+    private String generateToken(Map<String, Object> claims, int validSeconds, String jti, String tokenType) {
         long issuedAtMillis = System.currentTimeMillis();
         Map<String, Object> tokenClaims = new HashMap<>(claims);
         tokenClaims.put(ISSUED_AT_MILLIS_CLAIM, issuedAtMillis);
+        tokenClaims.put(TOKEN_TYPE_CLAIM, tokenType);
         return Jwts.builder()
                 .header()
                 .add("typ", "JWT")
@@ -165,8 +171,8 @@ public class JwtUtil {
         String refreshJti = UUID.randomUUID().toString();
 
         int accessSeconds = AUD_BACKOFFICE.equals(audience) ? backofficeAccessValidSeconds : accessValidSeconds;
-        String accessToken = generateToken(baseClaims, accessSeconds, accessJti);
-        String refreshToken = generateToken(baseClaims, refreshValidSeconds, refreshJti);
+        String accessToken = generateToken(baseClaims, accessSeconds, accessJti, ACCESS_TOKEN_TYPE);
+        String refreshToken = generateToken(baseClaims, refreshValidSeconds, refreshJti, REFRESH_TOKEN_TYPE);
 
         String refreshKey = String.format("refresh:%d:%s", memberId, refreshJti);
         redisTemplate.opsForValue().set(refreshKey, refreshToken, refreshValidSeconds, TimeUnit.SECONDS);
@@ -251,6 +257,13 @@ public class JwtUtil {
         String audience = resolveAudience(claims);
         if (!requiredAudience.equals(audience)) {
             throw new CustomAuthException(ErrorStatus.JWT_AUDIENCE_MISMATCH);
+        }
+    }
+
+    public void assertTokenType(Claims claims, String requiredTokenType) {
+        String tokenType = claims.get(TOKEN_TYPE_CLAIM, String.class);
+        if (!requiredTokenType.equals(tokenType)) {
+            throw new CustomAuthException(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH);
         }
     }
 

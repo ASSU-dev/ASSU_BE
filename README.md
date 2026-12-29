@@ -111,7 +111,7 @@ src/main/java/com/assu/server/
 │   ├── member/                 # 공통 회원 (프로필 이미지)
 │   ├── notification/           # 알림 (FCM, RabbitMQ Outbox)
 │   ├── partner/                # 제휴업체
-│   ├── partnership/            # 제휴 계약 (Paper, PaperContent, Goods)
+│   ├── partnership/            # 제휴 계약 (Paper, PaperContent)
 │   ├── qr/                     # QR 코드 (임시 QR, 딥링크 리다이렉트)
 │   ├── report/                 # 신고
 │   ├── review/                 # 가게 리뷰

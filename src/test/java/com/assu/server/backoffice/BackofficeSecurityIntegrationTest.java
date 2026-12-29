@@ -1,6 +1,7 @@
 package com.assu.server.backoffice;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -111,6 +112,52 @@ class BackofficeSecurityIntegrationTest {
             assertThat(log.getBackofficeMemberId()).isEqualTo(backofficeMember.getId());
             assertThat(log.getRequestUri()).isEqualTo("/backoffice/students/sync");
         });
+    }
+
+    @Test
+    @DisplayName("BACKOFFICE Refresh 토큰을 Authorization에 넣으면 /backoffice/students/sync 접근 거부")
+    void backofficeRefreshTokenCannotAccessSyncEndpoint() throws Exception {
+        Member backofficeMember = createBackofficeMember("backoffice@test.com", "Operator");
+        String refreshToken = jwtUtil.issueBackofficeTokens(
+                        backofficeMember.getId(), "backoffice@test.com", UserRole.BACKOFFICE, AuthRealm.COMMON.name())
+                .refreshToken();
+
+        mockMvc.perform(post("/backoffice/students/sync").header("Authorization", "Bearer " + refreshToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH.getCode()));
+
+        verify(studentService, never()).syncUserPapersForAllStudents();
+        assertThat(backofficeAuditLogRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("백오피스 토큰 재발급 시 Authorization 자리에 Refresh 토큰을 넣으면 거부")
+    void backofficeRefreshRejectsRefreshTokenInAuthorizationHeader() throws Exception {
+        Member backofficeMember = createBackofficeMember("backoffice@test.com", "Operator");
+        String refreshToken = jwtUtil.issueBackofficeTokens(
+                        backofficeMember.getId(), "backoffice@test.com", UserRole.BACKOFFICE, AuthRealm.COMMON.name())
+                .refreshToken();
+
+        mockMvc.perform(post("/auth/backoffice/tokens/refresh")
+                        .header("Authorization", "Bearer " + refreshToken)
+                        .header("RefreshToken", refreshToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH.getCode()));
+    }
+
+    @Test
+    @DisplayName("백오피스 토큰 재발급 시 RefreshToken 헤더에 Access 토큰을 넣으면 거부")
+    void backofficeRefreshRejectsAccessTokenInRefreshTokenHeader() throws Exception {
+        Member backofficeMember = createBackofficeMember("backoffice@test.com", "Operator");
+        String accessToken = jwtUtil.issueBackofficeTokens(
+                        backofficeMember.getId(), "backoffice@test.com", UserRole.BACKOFFICE, AuthRealm.COMMON.name())
+                .accessToken();
+
+        mockMvc.perform(post("/auth/backoffice/tokens/refresh")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .header("RefreshToken", accessToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH.getCode()));
     }
 
     @Test

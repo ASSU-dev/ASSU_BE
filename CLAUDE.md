@@ -13,7 +13,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   3. 방향 제안 및 트레이드오프 제시
   4. **"개발해줘", "작성해줘", "구현해줘"** 등 명시적 요청이 있을 때만 코드 작성
 - 여러 기능 항목이 포함된 이슈를 구현할 때는 항목 하나씩 처리한다 (분석 → 질문 → 방향 → 승인 → 구현).
-- 브랜치 작업은 **항상 `git worktree`** 로 분리된 디렉토리에서 진행한다. 메인 작업 트리에서 `git checkout`/`git switch`로 브랜치를 전환하지 않는다 (동시에 도는 다른 세션과 충돌 방지). 방법은 아래 Git Convention > Worktree 참고.
+- 브랜치 작업 방식은 동시에 쓰는 Claude 세션 수에 따라 다르다. 방법은 아래 Git Convention > Worktree 참고.
+  - **세션 여러 개 동시 사용**: 반드시 `git worktree`로 분리된 디렉토리에서 진행한다. 메인 작업 트리에서 `git checkout`/`git switch`로 브랜치를 전환하지 않는다 (다른 세션과 충돌 방지).
+  - **세션 하나만 사용**: 메인 작업 트리에서 `git switch`로 브랜치를 전환해도 된다.
+  - 사용자가 세션 하나라고 밝히지 않았으면 여러 개로 보고 worktree를 쓴다.
 
 ---
 
@@ -92,7 +95,7 @@ src/main/java/com/assu/server/
 │   ├── member/          # 공통 회원 (프로필 이미지)
 │   ├── notification/    # 알림 (FCM, RabbitMQ Outbox)
 │   ├── partner/         # 제휴업체
-│   ├── partnership/     # 제휴 계약 (Paper, PaperContent, Goods)
+│   ├── partnership/     # 제휴 계약 (Paper, PaperContent)
 │   ├── qr/              # QR 코드 (임시 QR, 딥링크 리다이렉트)
 │   ├── report/          # 신고
 │   ├── review/          # 가게 리뷰
@@ -144,7 +147,7 @@ src/main/java/com/assu/server/
 | member | 공통 회원 프로필 이미지 관리 (S3) |
 | notification | FCM 푸시 알림. Outbox 패턴으로 RabbitMQ 경유 발송 |
 | partner | 제휴업체 계정. `SUSPEND` 상태로 가입 후 백오피스 승인 필요 |
-| partnership | 제휴 계약 (Paper). 계약서 내용(PaperContent), 제공 상품(Goods) |
+| partnership | 제휴 계약 (Paper). 계약서 내용(PaperContent) |
 | qr | 임시 QR 스탬프, QR 딥링크 리다이렉트 (Thymeleaf) |
 | report | 리뷰/채팅 신고. 백오피스에서 처리 |
 | review | 학생의 가게 리뷰 및 사진 |
@@ -428,7 +431,7 @@ hotfix/#390-fix-prod-token-expiry
 
 ### Worktree
 
-브랜치는 메인 작업 트리에서 전환하지 않고 `.claude/worktrees/` 아래 워크트리로 만든다. 디렉토리명은 브랜치명의 `/#`를 `-`로 바꾼 값.
+Claude 세션을 여러 개 동시에 쓸 때는 브랜치를 메인 작업 트리에서 전환하지 않고 `.claude/worktrees/` 아래 워크트리로 만든다. 사용자가 세션 하나라고 밝히지 않았으면 이 방식을 쓴다. 디렉토리명은 브랜치명의 `/#`를 `-`로 바꾼 값.
 
 ```bash
 git fetch origin develop
@@ -445,6 +448,13 @@ git submodule update --init config
 ```bash
 git fetch origin main
 git worktree add -b hotfix/#390-fix-prod-token-expiry .claude/worktrees/hotfix-390-fix-prod-token-expiry origin/main
+```
+
+세션을 하나만 쓸 때는 메인 작업 트리에서 바로 전환해도 된다. 전환 전에 `git status --short`로 커밋 안 된 변경이 없는지 확인하고, 있으면 어떻게 할지 사용자에게 먼저 묻는다.
+
+```bash
+git fetch origin develop
+git switch -c feat/#123-add-review-api origin/develop
 ```
 
 ### Commit
@@ -546,7 +556,7 @@ git worktree add -b hotfix/#390-fix-prod-token-expiry .claude/worktrees/hotfix-3
 | `sprint-rollover.yml` | 수 00:07 KST | 다음 스프린트가 없으면 4주치 일괄 생성, 지난 스프린트의 미완료 카드를 현재 스프린트로 이동, Discord 전환 알림(지난 스프린트 완료·릴리스 노트, 이월, 이번 스프린트) |
 | `cd-prod-argocd.yml` | main push | prod 배포 후 `v.N` 태그와 Release(자동 릴리스 노트) 생성 |
 
-두 워크플로는 예약 실행이나 `once` 입력으로 실행되면, 12시간 안에 같은 실행(closing은 같은 모드)이 이미 성공했을 때 건너뛴다 (외부 스케줄러와 예약 실행이 겹쳐도 알림은 한 번). 수동 재발송은 `once`를 체크하지 않는다. 예약 호출은 AWS EventBridge 규칙(`sprint-closing`, `sprint-rollover`) → Lambda `assu-sprint-dispatch`가 맡는다 (`infra/sprint-dispatch/`). 워크플로와 Lambda 모두 조직 GitHub App `assu-sprint-bot` 토큰을 쓴다.
+예약 실행은 GitHub `schedule`을 쓰지 않고 AWS EventBridge 규칙(`sprint-closing`, `sprint-rollover`) → Lambda `assu-sprint-dispatch`만 맡는다 (`infra/sprint-dispatch/`). GitHub `schedule`은 실행이 빠지거나 16~19시간 늦게 와서 중복 알림을 만들어 지웠다(#799). EventBridge 호출은 `once` 입력을 넣어, 6일 안에 같은 실행(closing은 같은 모드)이 이미 성공했으면 건너뛴다 (재시도로 두 번 실행돼도 알림은 한 번, 주 1회 실행이라 다음 주 실행은 막지 않음). 수동 재발송은 `once`를 체크하지 않는다. 워크플로와 Lambda 모두 조직 GitHub App `assu-sprint-bot` 토큰을 쓴다.
 
 ---
 

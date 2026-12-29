@@ -12,7 +12,6 @@ import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.partnership.dto.WritePartnershipResponseDTO;
 import com.assu.server.domain.partnership.entity.Paper;
 import com.assu.server.domain.partnership.entity.PaperContent;
-import com.assu.server.domain.partnership.repository.GoodsRepository;
 import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.store.entity.Store;
@@ -48,9 +47,6 @@ class BackofficePartnershipServiceImplTest {
 
     @Mock
     private StoreRepository storeRepository;
-
-    @Mock
-    private GoodsRepository goodsRepository;
 
     @Mock
     private AmazonS3Manager amazonS3Manager;

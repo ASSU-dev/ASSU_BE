@@ -30,10 +30,8 @@ import com.assu.server.domain.member.entity.Member;
 import com.assu.server.domain.member.repository.MemberRepository;
 import com.assu.server.domain.partner.entity.Partner;
 import com.assu.server.domain.partner.repository.PartnerRepository;
-import com.assu.server.domain.partnership.entity.Goods;
 import com.assu.server.domain.partnership.entity.Paper;
 import com.assu.server.domain.partnership.entity.PaperContent;
-import com.assu.server.domain.partnership.repository.GoodsRepository;
 import com.assu.server.domain.partnership.repository.PaperContentRepository;
 import com.assu.server.domain.partnership.repository.PaperRepository;
 import com.assu.server.domain.partnership.service.PaperQueryService;
@@ -104,9 +102,6 @@ class MemberHardDeleteIntegrationTest {
     private PaperContentRepository paperContentRepository;
 
     @Autowired
-    private GoodsRepository goodsRepository;
-
-    @Autowired
     private UserPaperRepository userPaperRepository;
 
     @Autowired
@@ -161,7 +156,6 @@ class MemberHardDeleteIntegrationTest {
     private final List<Long> certificationIds = new ArrayList<>();
     private final List<Long> paperIds = new ArrayList<>();
     private final List<Long> contentIds = new ArrayList<>();
-    private final List<Long> goodsIds = new ArrayList<>();
     private final List<Long> userPaperIds = new ArrayList<>();
     private final List<Long> roomIds = new ArrayList<>();
     private final List<Long> messageIds = new ArrayList<>();
@@ -177,8 +171,6 @@ class MemberHardDeleteIntegrationTest {
         userPaperRepository.deleteAllById(userPaperRepository.findAllById(userPaperIds).stream()
                 .map(UserPaper::getId)
                 .toList());
-        goodsRepository.deleteAllById(
-                goodsRepository.findAllById(goodsIds).stream().map(Goods::getId).toList());
         paperContentRepository.deleteAllById(paperContentRepository.findAllById(contentIds).stream()
                 .map(PaperContent::getId)
                 .toList());
@@ -230,10 +222,10 @@ class MemberHardDeleteIntegrationTest {
             Paper partnerOnlyPaper = createPaper(admin, partner, null, null);
             Paper unrelatedPaper = createPaper(admin, null, createStore(null), "contracts/unrelated.pdf");
 
-            PaperContent partnerContent = createContentWithGoods(partnerPaper);
-            PaperContent manualContent = createContentWithGoods(storeManualPaper);
-            createContentWithGoods(partnerOnlyPaper);
-            PaperContent unrelatedContent = createContentWithGoods(unrelatedPaper);
+            PaperContent partnerContent = createContent(partnerPaper);
+            PaperContent manualContent = createContent(storeManualPaper);
+            createContent(partnerOnlyPaper);
+            PaperContent unrelatedContent = createContent(unrelatedPaper);
             createUserPaper(student, partnerPaper, partnerContent);
             createUserPaper(student, storeManualPaper, manualContent);
             UserPaper unrelatedUserPaper = createUserPaper(student, unrelatedPaper, unrelatedContent);
@@ -269,7 +261,6 @@ class MemberHardDeleteIntegrationTest {
         assertThat(paperRepository.findById(fixture.keptPaperId())).isPresent();
         assertThat(userPaperRepository.findById(fixture.keptUserPaperId())).isPresent();
         assertThat(userPaperRepository.findAllById(userPaperIds)).hasSize(1);
-        assertThat(goodsRepository.findAllById(goodsIds)).hasSize(1);
 
         assertThat(chatRepository.findById(fixture.roomId())).isEmpty();
         assertThat(messageRepository.findAllById(messageIds)).isEmpty();
@@ -306,11 +297,10 @@ class MemberHardDeleteIntegrationTest {
             Student student = studentOf(createStudentMember());
 
             Paper adminPaper = createPaper(admin, partner, store, "contracts/admin-paper.pdf");
-            PaperContent adminContent = createContentWithGoods(adminPaper);
+            PaperContent adminContent = createContent(adminPaper);
             createUserPaper(student, adminPaper, adminContent);
             Paper otherAdminPaper = createPaper(adminOf(createAdminMember(null)), partner, store, null);
-            UserPaper otherUserPaper =
-                    createUserPaper(student, otherAdminPaper, createContentWithGoods(otherAdminPaper));
+            UserPaper otherUserPaper = createUserPaper(student, otherAdminPaper, createContent(otherAdminPaper));
 
             ChattingRoom room = createRoomWithMessages(admin, partner);
             studentAdminRepository.save(StudentAdmin.builder()
@@ -352,7 +342,6 @@ class MemberHardDeleteIntegrationTest {
         assertThat(userPaperRepository.findAllById(userPaperIds))
                 .extracting(UserPaper::getId)
                 .containsExactly(fixture.keptUserPaperId());
-        assertThat(goodsRepository.findAllById(goodsIds)).hasSize(1);
 
         assertThat(chatRepository.findById(fixture.roomId())).isEmpty();
         assertThat(messageRepository.findAllById(messageIds)).isEmpty();
@@ -377,7 +366,7 @@ class MemberHardDeleteIntegrationTest {
             Student student = studentOf(createStudentMember());
 
             Paper adminPaper = createPaper(admin, partner, store, "contracts/backoffice-deleted.pdf");
-            createUserPaper(student, adminPaper, createContentWithGoods(adminPaper));
+            createUserPaper(student, adminPaper, createContent(adminPaper));
             ChattingRoom room = createRoomWithMessages(admin, partner);
             studentAdminRepository.save(StudentAdmin.builder()
                     .studentId(student.getId())
@@ -415,7 +404,6 @@ class MemberHardDeleteIntegrationTest {
         assertThat(adminRepository.findById(fixture.memberId())).isEmpty();
         assertThat(paperRepository.findAllById(fixture.deletedPaperIds())).isEmpty();
         assertThat(paperContentRepository.findAllById(contentIds)).isEmpty();
-        assertThat(goodsRepository.findAllById(goodsIds)).isEmpty();
         assertThat(userPaperRepository.findAllById(userPaperIds)).isEmpty();
         assertThat(chatRepository.findById(fixture.roomId())).isEmpty();
         assertThat(messageRepository.findAllById(messageIds)).isEmpty();
@@ -476,9 +464,9 @@ class MemberHardDeleteIntegrationTest {
             Student student = studentOf(createStudentMember());
 
             Paper usedPaper = createPaper(adminOf(adminMember), partnerOf(partnerMember), store, "contracts/used.pdf");
-            PaperContent usedContent = createContentWithGoods(usedPaper);
+            PaperContent usedContent = createContent(usedPaper);
             Paper unusedPaper = createPaper(adminOf(adminMember), partnerOf(partnerMember), store, null);
-            createContentWithGoods(unusedPaper);
+            createContent(unusedPaper);
 
             PartnershipUsage usage = partnershipUsageRepository.save(PartnershipUsage.builder()
                     .student(student)
@@ -519,7 +507,7 @@ class MemberHardDeleteIntegrationTest {
             Store store = createStore(partnerOf(partnerMember));
             Student student = studentOf(createStudentMember());
             Paper usedPaper = createPaper(adminOf(createAdminMember(null)), partnerOf(partnerMember), store, null);
-            PaperContent usedContent = createContentWithGoods(usedPaper);
+            PaperContent usedContent = createContent(usedPaper);
 
             PartnershipUsage usage = partnershipUsageRepository.save(PartnershipUsage.builder()
                     .student(student)
@@ -561,7 +549,7 @@ class MemberHardDeleteIntegrationTest {
             Store store = createStore(partner);
 
             Paper paper = createPaper(admin, partner, store, null);
-            createUserPaper(student, paper, createContentWithGoods(paper));
+            createUserPaper(student, paper, createContent(paper));
             Review review = createReview(student, partner, store);
             AssociateCertification certification = createCertification(student, partner, store);
             Suggestion suggestion = suggestionRepository.save(Suggestion.builder()
@@ -615,7 +603,7 @@ class MemberHardDeleteIntegrationTest {
             Store store = createStore(partner);
             Admin admin = adminOf(createAdminMember(null));
             Paper paper = createPaper(admin, partner, store, "contracts/rollback-paper.pdf");
-            createContentWithGoods(paper);
+            createContent(paper);
             ChattingRoom room = createRoomWithMessages(admin, partner);
 
             return new Fixture(
@@ -746,17 +734,13 @@ class MemberHardDeleteIntegrationTest {
         return paper;
     }
 
-    private PaperContent createContentWithGoods(Paper paper) {
+    private PaperContent createContent(Paper paper) {
         PaperContent content = paperContentRepository.save(PaperContent.builder()
                 .paper(paper)
                 .benefit("음료 10% 할인")
                 .minPeople(1)
-                .goods(new ArrayList<>())
                 .build());
         contentIds.add(content.getId());
-        Goods goods = goodsRepository.save(
-                Goods.builder().content(content).belonging("아메리카노").build());
-        goodsIds.add(goods.getId());
         return content;
     }
 

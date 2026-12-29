@@ -15,6 +15,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.assu.server.domain.auth.dto.common.TokensDTO;
 import com.assu.server.domain.auth.exception.CustomAuthException;
 import com.assu.server.domain.common.enums.ActivationStatus;
 import com.assu.server.domain.common.enums.UserRole;
@@ -158,6 +159,75 @@ class JwtUtilTest {
         // then
         assertEquals(JwtUtil.AUD_APP, jwtUtil.resolveAudience(claims));
         assertDoesNotThrow(() -> jwtUtil.assertAudience(claims, JwtUtil.AUD_APP));
+    }
+
+    @Test
+    @DisplayName("발급한 Access·Refresh 토큰에는 각자의 토큰 종류가 담기고 그 종류로만 검증을 통과한다")
+    void issueTokens_thenEachTokenCarriesItsOwnTokenType() {
+        // given
+        ReflectionTestUtils.setField(jwtUtil, "refreshValidSeconds", 1209600);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        // when
+        TokensDTO tokens = jwtUtil.issueTokens(MEMBER_ID, "20231234", UserRole.STUDENT, "SSU");
+
+        // then
+        Claims accessClaims = jwtUtil.validateToken(tokens.accessToken());
+        Claims refreshClaims = jwtUtil.validateToken(tokens.refreshToken());
+        assertDoesNotThrow(() -> jwtUtil.assertTokenType(accessClaims, JwtUtil.ACCESS_TOKEN_TYPE));
+        assertDoesNotThrow(() -> jwtUtil.assertTokenType(refreshClaims, JwtUtil.REFRESH_TOKEN_TYPE));
+    }
+
+    @Test
+    @DisplayName("Refresh 토큰을 Access 토큰 자리에 쓰면 토큰 종류 불일치로 거부한다")
+    void assertTokenType_whenRefreshTokenUsedAsAccess_thenThrowsMismatch() {
+        // given
+        ReflectionTestUtils.setField(jwtUtil, "refreshValidSeconds", 1209600);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        TokensDTO tokens = jwtUtil.issueTokens(MEMBER_ID, "20231234", UserRole.STUDENT, "SSU");
+        Claims refreshClaims = jwtUtil.validateToken(tokens.refreshToken());
+
+        // when
+        CustomAuthException exception = assertThrows(
+                CustomAuthException.class, () -> jwtUtil.assertTokenType(refreshClaims, JwtUtil.ACCESS_TOKEN_TYPE));
+
+        // then
+        assertEquals(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("Access 토큰을 Refresh 토큰 자리에 쓰면 토큰 종류 불일치로 거부한다")
+    void assertTokenType_whenAccessTokenUsedAsRefresh_thenThrowsMismatch() {
+        // given
+        ReflectionTestUtils.setField(jwtUtil, "refreshValidSeconds", 1209600);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        TokensDTO tokens = jwtUtil.issueTokens(MEMBER_ID, "20231234", UserRole.STUDENT, "SSU");
+        Claims accessClaims = jwtUtil.validateToken(tokens.accessToken());
+
+        // when
+        CustomAuthException exception = assertThrows(
+                CustomAuthException.class, () -> jwtUtil.assertTokenType(accessClaims, JwtUtil.REFRESH_TOKEN_TYPE));
+
+        // then
+        assertEquals(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("토큰 종류 클레임이 없는 기존 토큰은 Access·Refresh 어느 쪽으로도 통과하지 못한다")
+    void assertTokenType_whenLegacyTokenWithoutTokenType_thenThrowsMismatch() {
+        // given
+        Claims legacyClaims =
+                jwtUtil.validateToken(buildAccessToken(UUID.randomUUID().toString()));
+
+        // when
+        CustomAuthException asAccess = assertThrows(
+                CustomAuthException.class, () -> jwtUtil.assertTokenType(legacyClaims, JwtUtil.ACCESS_TOKEN_TYPE));
+        CustomAuthException asRefresh = assertThrows(
+                CustomAuthException.class, () -> jwtUtil.assertTokenType(legacyClaims, JwtUtil.REFRESH_TOKEN_TYPE));
+
+        // then
+        assertEquals(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH, asAccess.getCode());
+        assertEquals(ErrorStatus.JWT_TOKEN_TYPE_MISMATCH, asRefresh.getCode());
     }
 
     @Test

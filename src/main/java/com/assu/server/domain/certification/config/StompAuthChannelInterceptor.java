@@ -58,6 +58,7 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
             // HTTP JwtAuthFilter와 같은 검사를 해야 탈퇴·로그아웃된 토큰이 웹소켓으로 우회하지 못한다
             jwtUtil.assertNotBlacklisted(token);
             Claims claims = jwtUtil.validateToken(token);
+            jwtUtil.assertTokenType(claims, JwtUtil.ACCESS_TOKEN_TYPE);
             jwtUtil.assertNotRevoked(claims);
             jwtUtil.assertAudience(claims, JwtUtil.AUD_APP);
 

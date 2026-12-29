@@ -1,0 +1,1 @@
+ALTER TABLE IF EXISTS goods DROP FOREIGN KEY IF EXISTS FKqoq5m3cnmqi9wjcomvjwckiyp;

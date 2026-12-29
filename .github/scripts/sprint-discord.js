@@ -1,6 +1,6 @@
 const OWNER = 'ASSU-dev';
 const REPO = 'ASSU_BE';
-const ONCE_WINDOW_HOURS = 12;
+const ONCE_WINDOW_DAYS = 6;
 
 const cleanTitle = (title) => (title ?? '(제목 없음)').replace(/^\[[^\]]*\]\s*/, '');
 const cardRef = ({ content }) => (content?.url ? `[#${content.number}](${content.url}) ` : '');
@@ -51,18 +51,18 @@ async function notifyDiscord(core, webhookUrl, payload, muteMentions = false) {
 }
 
 async function skipIfRecentlySucceeded({ github, core, workflowFile, runName, runId }) {
-  const since = new Date(Date.now() - ONCE_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
-  const { data } = await github.rest.actions.listWorkflowRuns({
+  const since = new Date(Date.now() - ONCE_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
     owner: OWNER,
     repo: REPO,
     workflow_id: workflowFile,
     status: 'success',
     created: `>=${since}`,
-    per_page: 50,
+    per_page: 100,
   });
-  const previous = data.workflow_runs.find((run) => run.id !== runId && run.display_title === runName);
+  const previous = runs.find((run) => run.id !== runId && run.display_title === runName);
   if (previous) {
-    core.info(`once: ${ONCE_WINDOW_HOURS}시간 안에 "${runName}" 실행이 이미 성공해 건너뜁니다 (${previous.html_url}).`);
+    core.info(`once: ${ONCE_WINDOW_DAYS}일 안에 "${runName}" 실행이 이미 성공해 건너뜁니다 (${previous.html_url}).`);
   }
   return Boolean(previous);
 }

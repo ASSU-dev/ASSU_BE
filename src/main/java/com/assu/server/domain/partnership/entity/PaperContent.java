@@ -1,7 +1,6 @@
 package com.assu.server.domain.partnership.entity;
 
 import com.assu.server.domain.common.entity.BaseEntity;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -10,14 +9,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
-import java.util.ArrayList;
-import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Getter
@@ -44,11 +39,6 @@ public class PaperContent extends BaseEntity {
 
     @Column(name = "min_people")
     private Integer minPeople;
-
-    // goods 테이블 삭제 전까지 FK 정리를 위해 매핑만 유지한다
-    @BatchSize(size = 100)
-    @OneToMany(mappedBy = "content", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<Goods> goods = new ArrayList<>();
 
     public String toDisplayText() {
         String text =

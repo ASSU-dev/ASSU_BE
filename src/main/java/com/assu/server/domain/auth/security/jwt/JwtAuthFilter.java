@@ -95,6 +95,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             String accessToken = jwtUtil.getTokenFromHeader(authorizationHeader);
             jwtUtil.assertNotBlacklisted(accessToken);
             Claims claims = jwtUtil.validateToken(accessToken);
+            jwtUtil.assertTokenType(claims, JwtUtil.ACCESS_TOKEN_TYPE);
             jwtUtil.assertNotRevoked(claims);
             assertAudienceForRequest(requestUri, claims);
 
@@ -127,10 +128,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
             String accessToken = jwtUtil.getTokenFromHeader(authorizationHeader);
             Claims accessClaims = jwtUtil.validateTokenOnlySignature(accessToken);
+            jwtUtil.assertTokenType(accessClaims, JwtUtil.ACCESS_TOKEN_TYPE);
             jwtUtil.assertNotBlacklisted(accessToken);
 
             jwtUtil.validateRefreshToken(refreshToken);
             Claims refreshClaims = jwtUtil.validateTokenOnlySignature(refreshToken);
+            jwtUtil.assertTokenType(refreshClaims, JwtUtil.REFRESH_TOKEN_TYPE);
             // 다른 사람의 Access 토큰과 짝지어 탈취한 RT를 쓰지 못하게 한다
             if (!Objects.equals(accessClaims.get("userId"), refreshClaims.get("userId"))) {
                 throw new CustomAuthException(ErrorStatus.REFRESH_TOKEN_NOT_EQUAL);
