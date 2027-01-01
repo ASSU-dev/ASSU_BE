@@ -63,7 +63,7 @@ public record StoreMapResponseDTO(
                 store.getId(),
                 store.getName(),
                 store.getAddress() != null ? store.getAddress() : store.getDetailAddress(),
-                store.getRate(),
+                0,
                 hasPartner,
                 store.getLatitude(),
                 store.getLongitude(),

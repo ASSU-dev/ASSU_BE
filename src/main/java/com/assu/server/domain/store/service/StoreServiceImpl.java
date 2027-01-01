@@ -50,7 +50,7 @@ public class StoreServiceImpl implements StoreService {
                 store.getLatitude(),
                 store.getLongitude(),
                 store.getStoreCategory() != null ? store.getStoreCategory().name() : null,
-                store.getRate(),
+                0,
                 partner != null ? partner.getPhoneNum() : null,
                 partner != null,
                 profileUrl,
